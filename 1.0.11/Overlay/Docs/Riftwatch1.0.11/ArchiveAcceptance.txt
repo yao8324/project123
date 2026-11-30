@@ -1,0 +1,12 @@
+127.0.0.1 - - [30/Nov/2026 18:49:07] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [30/Nov/2026 18:49:07] "GET /files/manual HTTP/1.1" 200 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "POST /api/files HTTP/1.1" 403 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "POST /api/files HTTP/1.1" 201 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "GET /files/869aa9bb5d3e4bfbb504f2b56c75e756 HTTP/1.1" 200 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "GET /files/869aa9bb5d3e4bfbb504f2b56c75e756 HTTP/1.1" 206 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "GET /files/869aa9bb5d3e4bfbb504f2b56c75e756?download=1 HTTP/1.1" 200 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "GET /files/869aa9bb5d3e4bfbb504f2b56c75e756 HTTP/1.1" 416 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "GET /api/files HTTP/1.1" 401 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "GET /api/files HTTP/1.1" 200 -
+127.0.0.1 - - [30/Nov/2026 18:49:08] "GET /files/869aa9bb5d3e4bfbb504f2b56c75e756 HTTP/1.1" 200 -
+PASS: local browser endpoint, manual, upload, list, download, range handling, cross-origin rejection, authentication and persistence across restart

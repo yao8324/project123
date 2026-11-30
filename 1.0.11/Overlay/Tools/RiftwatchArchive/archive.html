@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>守望档案馆</title>
+<style nonce="{{NONCE}}">
+:root { color-scheme: dark; background: #141918; color: #f3ecda; font-family: system-ui,sans-serif; }
+body { max-width: 60rem; margin: 3rem auto; padding: 0 1.25rem; }
+h1 { font-size: 2.4rem; color: #ead5a9; margin-bottom: .5rem; }
+p, small { color: #b9c0ad; }
+section { border-top: 1px solid #434a41; padding: 1rem 0; }
+input,button,a { font: inherit; }
+button,input[type=search] { background: #252c26; color: #fff6df; border: 1px solid #646c58; padding: .5rem .75rem; border-radius: .35rem; }
+button, a { cursor: pointer; }
+a { color: #eed9ac; }
+form, article { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+article { border-bottom: 1px solid #434a41; padding: .85rem 0; }
+article div { flex: 1 1 16rem; overflow-wrap: anywhere; }
+small { display: block; margin-top: .2rem; }
+#status { min-height: 1.5rem; }
+video, img, iframe { display: block; max-width: 100%; margin-top: 1rem; }
+iframe { width: 100%; height: 70vh; border: 1px solid #646c58; background: #fff; }
+</style>
+<header><h1>守望档案馆</h1><p>查阅维护手册与修复报告，保存这次任务留下的资料。</p></header>
+<section>
+  <form id="upload">
+    <input id="file" type="file" aria-label="选择档案" accept=".txt,.md,.pdf,.png,.jpg,.jpeg,.webp,.mp4,.webm" required>
+    <button id="send">上传档案</button>
+  </form>
+  <p id="status" role="status"></p>
+</section>
+<section>
+  <label for="search">查找档案</label>
+  <input id="search" type="search" placeholder="输入文件名">
+  <div id="files"></div>
+</section>
+<section id="preview" hidden></section>
+<script nonce="{{NONCE}}">
+const byId = id => document.getElementById(id);
+const files = byId('files');
+const status = byId('status');
+let entries = [];
+const element = (tag, text) => {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  return node;
+};
+function preview(record) {
+  const section = byId('preview');
+  const url = '/files/' + encodeURIComponent(record.id);
+  const media = element(record.mime.startsWith('video/') ? 'video' :
+    record.mime.startsWith('image/') ? 'img' : 'iframe');
+  if (media.tagName === 'VIDEO') media.controls = true;
+  if (media.tagName === 'IMG') media.alt = record.name;
+  if (media.tagName === 'IFRAME') {
+    media.title = record.name;
+    if (record.mime !== 'application/pdf') media.setAttribute('sandbox', '');
+  }
+  media.src = url;
+  const close = element('button', '关闭预览');
+  close.onclick = () => {
+    section.replaceChildren();
+    section.hidden = true;
+  };
+  section.replaceChildren(element('h2', record.name), close, media);
+  section.hidden = false;
+  section.scrollIntoView({behavior:'smooth'});
+}
+function draw() {
+  files.replaceChildren();
+  const query = byId('search').value.trim().toLocaleLowerCase();
+  for (const record of entries.filter(item => item.name.toLocaleLowerCase().includes(query))) {
+    const row = element('article');
+    const description = element('div');
+    const kind = record.name.split('.').pop().toUpperCase();
+    description.append(element('strong', record.name),
+      element('small', record.created ? kind + ' · ' + new Date(record.created).toLocaleString() : '预置档案 · ' + kind));
+    const open = element('button', '预览');
+    open.onclick = () => preview(record);
+    const download = element('a', '下载');
+    download.href = '/files/' + encodeURIComponent(record.id) + '?download=1';
+    row.append(description, open, download);
+    files.append(row);
+  }
+  if (!files.childElementCount) files.append(element('p', '没有匹配的档案。'));
+}
+async function refresh() {
+  const result = await fetch('/api/files');
+  if (!result.ok) throw new Error('档案列表暂时无法读取。');
+  entries = await result.json();
+  draw();
+}
+byId('search').oninput = draw;
+byId('upload').onsubmit = async event => {
+  event.preventDefault();
+  const file = byId('file').files[0];
+  if (!file || file.size === 0 || file.size > 64 * 1024 * 1024) {
+    status.textContent = '请选择 1 字节至 64 MiB 的文件。';
+    return;
+  }
+  byId('send').disabled = true;
+  status.textContent = '正在上传…';
+  try {
+    const response = await fetch('/api/files', {
+      method:'POST', headers:{'X-Filename':encodeURIComponent(file.name)},
+      body:file
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    byId('upload').reset();
+    status.textContent = '已归档。';
+    await refresh();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    byId('send').disabled = false;
+  }
+};
+refresh().catch(error => { status.textContent = error.message; });
+</script>
+</html>
+

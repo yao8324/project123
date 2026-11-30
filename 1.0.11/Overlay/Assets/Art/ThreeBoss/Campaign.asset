@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e3ef2d43ec3f46efb0bb0715ef4c404, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArcaneArchive.Core.CampaignDefinition
+  book: {fileID: 11400000, guid: b401509a51d564c19b20b1c2eb6eaa40, type: 2}
+  chapters:
+  - title: "第一章 · 固定锚点"
+    externalScene: SoulbinderComplete
+    introduction: "修复领队：井底的三个锚点正被缚魂者反向驱动。它在借这些锚点召集怪物。小组需要重接外环的时间，现场就交给你了。\n\n关闭锚点可以阻止补召。击败缚魂者后，去北侧控制台处理残留灵魂，给修复小组发出安全信号。\n\n左键发射秘文弹。右键按下吞印、按住格挡。Shift 冲刺。"
+    aftermath: "控制台发出了外环安全信号。小组已接上被扯断的符文，正在等你把中继接通。\n\n领队在通讯里提醒你：内环还有一道古老的看守术式。裂隙污染了控制核心，它正在攻击靠近的修复人员。"
+    repairTask: "接通外环中继"
+    repairDetail: "三根锚杖已归位。请在大厅接通外环中继，把安全信号传给修复小组。"
+    relayOffset: {x: -2.4, y: -2.35}
+    combat: {fileID: 0}
+    arena: {fileID: 0}
+    knight: {fileID: 0}
+  - title: "第二章 · 重启封锁环"
+    externalScene: 
+    introduction: "外环中继已接通，封印修复进度 35%。修复小组要在内环接续符文，必须先解除典狱长的攻击术式。内环封锁期间，他们无法撤到安全区。\n\n你让小组在石柱后等候，独自走进封锁环。典狱长举起武器，反复念着最后一道错误指令：「封印完整。驱逐一切靠近者。」\n\n左键连斩，右键格挡或弹反，数字键 1–4 使用技能。"
+    aftermath: "典狱长的攻击术式终于停下。小组已经接回内环，等你校验回路后就能进入圣堂。\n\n地面再次震动。裂隙那侧有什么正顶着最后一道门。领队让所有人留在岗位，请你守住核心，直到最后一枚符文合拢。"
+    repairTask: "校验内环中继"
+    repairDetail: "典狱长的守护指令已经解除。请在大厅校验内环的回路，确认圣堂已收到修复信号。"
+    relayOffset: {x: 2.4, y: -2.35}
+    combat: {fileID: 11400000, guid: 1868d2b08dbe74f78bb69a9cf77abb3c, type: 2}
+    arena: {fileID: 2872713533465359254, guid: 704037558e32c4a549a1a638fca0a9c9, type: 3}
+    knight: {fileID: 0}
+  - title: "第三章 · 坚守核心"
+    externalScene: 
+    introduction: "封印修复到 90% 时，裂隙夺走了圣堂卫士的空甲。金色羽翼撑开石门，裂隙化身踏进圣堂，朝修复台走去。\n\n领队：核心符文必须一气刻完。我需要你把它引离修复台。\n\n你拔剑迎上去，站到怪物和修复小组之间。"
+    aftermath: "黄金羽翼崩落，裂隙化身退回门后。修复小组已撤出核心区，正在等待最后一次校验。\n\n通讯安静片刻。领队开始清点人数，修复台后的每一位守印人都回应了。"
+    repairTask: "登记核心封印"
+    repairDetail: "核心已经停稳。请回到大厅的记录台确认修复完成，给守印人发出最后的收工信号。"
+    relayOffset: {x: 0, y: -4.25}
+    combat: {fileID: 0}
+    arena: {fileID: 0}
+    knight: {fileID: 11400000, guid: fc958bda6c3ca4b9b989506510aa807b, type: 2}
+  prologueTitle: "序章 · 封印破裂"
+  prologue: "数百年前，守印人把异界生物封在守望塔下。后来巡检停了，符文一代代失修，旧维护档案也逐渐散失。
+
+昨夜，一次地震撕开了地下的封印。居民撤离后，修复小组抵达守望塔。你是受命赶来的守望者，负责在他们修复时守住现场。"
+  archiveTitle: "守望档案馆"
+  archiveIntro: "修复领队：三层符文的接续顺序已经散失。守望档案馆还保存着古代手册的副本。请打开维护手册，确认从哪一层开始。"
+  manualTitle: "第一封印维护手册"
+  manual: "第一步：固定外环锚点，隔绝裂隙回流。
+第二步：接续内环符文，恢复封锁回路。
+第三步：接合圣堂核心。核心启动后，守望者须持续掩护修复台，直到封印合拢。"
+  sealStone: {fileID: 2100000, guid: ebbef8a77819b4ae785a4dc9afeaeeb1, type: 2}
+  endingTitle: "终幕 · 新的守望"
+  ending: "天亮时，修复小组在守望塔重新挂上了巡检表。你把本次修复的顺序、危险征兆和下次复检日期写进报告，归入守望档案馆。
+
+你在交接页的最后加了一行：「下一次巡检，从外环锚点开始。」"
+  reportTitle: "本次封印修复报告"
+  report: "结果：外环锚点固定，内环回路恢复，圣堂核心闭合。修复小组全员安全。
+
+巡检：下周复查三处外环锚点，重新标定内环回路。地震后优先检查核心符文是否错位。"
