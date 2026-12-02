@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using ArcaneArchive.Interaction;
+using ArcaneArchive.Knowledge;
+using ArcaneArchive.Player;
+using ArcaneArchive.Visuals;
+using TMPro;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.UI;
+
+namespace ArcaneArchive.UI
+{
+    public sealed partial class RecoveryMenu
+    {
+        private sealed class WorldName
+        {
+            public RectTransform rect;
+            public TMP_Text label;
+        }
+
+        private Camera guidanceCamera;
+        private WorldName shelfName, circleName, storyName, shelfDirection;
+        private LineRenderer circleHighlight;
+        private DemoBookTarget[] namedBooks;
+        private readonly Dictionary<DemoBookTarget, WorldName> bookNames = new();
+        private readonly HashSet<DemoBookRecord> shownBookRecords = new();
+        private ArchiveShelfGuide shelfGuide;
+        private ArchiveShelfMap shelfMap;
+        private NavMeshPath shelfPath;
+        private Vector3[] shelfRoute = Array.Empty<Vector3>();
+        private float refreshRouteAt;
+        private GameObject carriedBookVisual;
+        private SwordShieldView archiveCarryView;
+        private float bookManifestedAt;
+
+        private void UpdateWorldGuidance()
+        {
+            if (!canvasObject || IsOpen || (Encounter && Encounter.IsActive))
+            {
+                foreach (var entry in bookNames.Values) SetVisible(entry, false);
+                SetVisible(shelfName, false);
+                SetVisible(circleName, false);
+                SetVisible(storyName, false);
+                SetVisible(shelfDirection, false);
+                HideShelfRoute();
+                if (archiveShelf) archiveShelf.SetHighlightVisible(false);
+                if (circleHighlight) circleHighlight.enabled = false;
+                if (carriedBookVisual) carriedBookVisual.SetActive(false);
+                return;
+            }
+
+            if (!guidanceCamera) guidanceCamera = player.GetComponentInChildren<Camera>(true);
+            if (!guidanceCamera) return;
+            UpdateBookNames();
+            if (!archiveShelf) return;
+
+            bool carrying = archiveShelf.IsPending;
+            archiveShelf.SetHighlightVisible(carrying);
+            UpdateCarriedBook(carrying);
+            bool seeking = SeekingMemoryCircle;
+            bool storyTarget = HasStoryTarget;
+            SetCircleHighlight(seeking);
+            Vector3 goal = storyTarget ? StoryApproach : seeking ? MemoryCircleCenter : archiveShelf.ApproachPoint;
+            if (carrying || seeking || storyTarget)
+            {
+                if (Time.unscaledTime >= refreshRouteAt)
+                {
+                    shelfPath ??= new NavMeshPath();
+                    shelfRoute = archiveShelf.GetRoute(player.transform.position, goal, shelfPath);
+                    refreshRouteAt = Time.unscaledTime + .20f;
+                }
+                PresentShelfRoute(goal);
+            }
+            else
+            {
+                HideShelfRoute();
+            }
+
+            bool named = PlaceWorldName(ref shelfName, "SealShelfName", ForbiddenBookSealStand.DisplayName,
+                archiveShelf.NamePoint, archiveShelf.FocusPoint, archiveShelf.transform, carrying ? 19 : 4.2f);
+            if (memoryCircle && seeking)
+                named = PlaceWorldName(ref circleName, "MemoryCircleName", MemoryCircleName,
+                    MemoryCircleCenter + Vector3.up * 1.15f, MemoryCircleCenter + Vector3.up * .08f, memoryCircle.transform, 22);
+            else SetVisible(circleName, false);
+            if (storyTarget)
+                named = PlaceWorldName(ref storyName, "ArchiveStoryName", StoryTarget.title,
+                    StoryTarget.position + Vector3.up * 1.21f, StoryTarget.position + Vector3.up * .40f, StoryTargetObject, 22);
+            else SetVisible(storyName, false);
+            if ((carrying || seeking || storyTarget) && !named)
+            {
+                Vector3 target = shelfRoute.Length > 1 ? shelfRoute[1] : goal;
+                Vector3 direction = Vector3.ProjectOnPlane(target - player.transform.position, Vector3.up);
+                float angle = Vector3.SignedAngle(Vector3.ProjectOnPlane(guidanceCamera.transform.forward, Vector3.up),
+                    direction, Vector3.up);
+                string cue = angle > 26 ? "→ " : angle < -26 ? "← " : "↑ ";
+                shelfDirection ??= CreateWorldName("SealShelfDirection", new Vector2(260, 40));
+                shelfDirection.rect.anchorMin = shelfDirection.rect.anchorMax = new Vector2(.5f, 1f);
+                shelfDirection.rect.anchoredPosition = new Vector2(0, -86);
+                SetText(shelfDirection, cue + (storyTarget ? StoryTarget.title : seeking ? MemoryCircleName : ForbiddenBookSealStand.DisplayName) +
+                    "  ·  " + Mathf.CeilToInt(Vector3.Distance(player.transform.position, goal)) + " m");
+                SetVisible(shelfDirection, true);
+            }
+            else SetVisible(shelfDirection, false);
+        }
+
+        private void UpdateBookNames()
+        {
+            namedBooks ??= FindObjectsByType<DemoBookTarget>(FindObjectsSortMode.None);
+            shownBookRecords.Clear();
+            foreach (var book in namedBooks)
+            {
+                if (!book) continue;
+                bookNames.TryGetValue(book, out var name);
+                var record = book.Record;
+                var target = book.GetComponentInChildren<Collider>();
+                if (!book.isActiveAndEnabled || !record || !target || shownBookRecords.Contains(record))
+                {
+                    SetVisible(name, false);
+                    continue;
+                }
+
+                var bounds = target.bounds;
+                Vector3 above = new Vector3(bounds.center.x, bounds.max.y + .18f, bounds.center.z);
+                if (PlaceWorldName(ref name, "BookWorldName", record.title, above, bounds.center, book.transform, 3.8f))
+                    shownBookRecords.Add(record);
+                if (name != null) bookNames[book] = name;
+            }
+        }
+
+        private bool PlaceWorldName(ref WorldName name, string objectName, string text,
+            Vector3 point, Vector3 sightPoint, Transform owner, float distance)
+        {
+            var cameraPosition = guidanceCamera.transform.position;
+            var viewport = guidanceCamera.WorldToViewportPoint(point);
+            bool visible = viewport.z > 0 && viewport.x > .13f && viewport.x < .87f &&
+                viewport.y > .08f && viewport.y < .91f && (sightPoint - cameraPosition).sqrMagnitude < distance * distance;
+            if (visible) visible = InteractionSight.IsClear(player.transform, cameraPosition, sightPoint, owner);
+            if (!visible)
+            {
+                SetVisible(name, false);
+                return false;
+            }
+
+            name ??= CreateWorldName(objectName, new Vector2(196, 38));
+            var rootRect = (RectTransform)canvasObject.transform;
+            var safeViewport = new Vector2(viewport.x, Mathf.Min(viewport.y, .84f));
+            name.rect.anchoredPosition = Vector2.Scale(safeViewport - new Vector2(.5f, .5f), rootRect.rect.size);
+            SetText(name, text);
+            SetVisible(name, true);
+            return true;
+        }
+
+        private WorldName CreateWorldName(string name, Vector2 size)
+        {
+            var card = BookPanel(canvasObject.transform, name, Vector2.zero, BookPanelSize.Small, size);
+            card.GetComponent<Image>().raycastTarget = false;
+            var label = Label(card.transform, "", Vector2.zero, size - new Vector2(14, 4), 18, paper);
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Ellipsis;
+            return new WorldName { rect = (RectTransform)card.transform, label = label };
+        }
+
+        private static void SetText(WorldName name, string text)
+        {
+            if (name.label.text != text) name.label.text = text;
+        }
+
+        private static void SetVisible(WorldName name, bool visible)
+        {
+            if (name != null && name.rect && name.rect.gameObject.activeSelf != visible)
+                name.rect.gameObject.SetActive(visible);
+        }
+
+        private void PresentShelfRoute(Vector3 goal)
+        {
+            if (!shelfMap)
+            {
+                var mapObject = new GameObject("ArchiveShelfMinimap", typeof(RectTransform), typeof(ArchiveShelfMap));
+                mapObject.transform.SetParent(canvasObject.transform, false);
+                shelfMap = mapObject.GetComponent<ArchiveShelfMap>();
+                shelfMap.raycastTarget = false;
+                var rect = shelfMap.rectTransform;
+                rect.anchorMin = rect.anchorMax = Vector2.one;
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.anchoredPosition = new Vector2(-93, -91);
+                rect.sizeDelta = new Vector2(142, 142);
+            }
+
+            shelfMap.gameObject.SetActive(true);
+            shelfMap.Present(player.transform.position, guidanceCamera.transform.forward, goal, shelfRoute);
+            if (shelfRoute.Length == 0 || !archiveShelf.HighlightMaterial)
+            {
+                if (shelfGuide) shelfGuide.gameObject.SetActive(false);
+                return;
+            }
+            if (!shelfGuide)
+            {
+                var guide = new GameObject("ArchiveShelfGuide");
+                guide.transform.SetParent(archiveShelf.transform, false);
+                shelfGuide = guide.AddComponent<ArchiveShelfGuide>();
+                shelfGuide.Initialize(archiveShelf.HighlightMaterial);
+            }
+
+            shelfGuide.gameObject.SetActive(true);
+            shelfGuide.Present(shelfRoute);
+        }
+
+        private void HideShelfRoute()
+        {
+            if (shelfGuide) shelfGuide.gameObject.SetActive(false);
+            if (shelfMap) shelfMap.gameObject.SetActive(false);
+            refreshRouteAt = 0;
+        }
+
+        private void SetCircleHighlight(bool visible)
+        {
+            if (visible && !circleHighlight && archiveShelf.HighlightMaterial)
+            {
+                var circle = new GameObject("MemoryCircleHighlight");
+                circle.transform.SetParent(memoryCircle.transform, false);
+                circleHighlight = circle.AddComponent<LineRenderer>();
+                circleHighlight.sharedMaterial = archiveShelf.HighlightMaterial;
+                circleHighlight.loop = true;
+                circleHighlight.startWidth = circleHighlight.endWidth = .036f;
+                circleHighlight.positionCount = 64;
+                for (int i = 0; i < circleHighlight.positionCount; i++)
+                {
+                    float angle = i * 2 * Mathf.PI / circleHighlight.positionCount;
+                    circleHighlight.SetPosition(i, MemoryCircleCenter +
+                        new Vector3(Mathf.Cos(angle) * MemoryCircleRadius, .035f, Mathf.Sin(angle) * MemoryCircleRadius));
+                }
+            }
+            if (circleHighlight) circleHighlight.enabled = visible;
+        }
+
+        private void UpdateCarriedBook(bool carrying)
+        {
+            if (!carrying) return;
+            var eye = guidanceCamera.transform;
+            if (!carriedBookVisual && carriedBookPrefab)
+            {
+                archiveCarryView = player.GetComponentInChildren<SwordShieldView>(true);
+                carriedBookVisual = Instantiate(carriedBookPrefab, eye);
+                carriedBookVisual.name = "CarriedForbiddenBook";
+                foreach (var collider in carriedBookVisual.GetComponentsInChildren<Collider>(true))
+                    collider.enabled = false;
+                if (archiveCarryView && archiveCarryView.presentationCamera)
+                {
+                    int layer = archiveCarryView.gameObject.layer;
+                    foreach (var piece in carriedBookVisual.GetComponentsInChildren<Transform>(true))
+                        piece.gameObject.layer = layer;
+                }
+            }
+            if (!carriedBookVisual) return;
+            carriedBookVisual.SetActive(true);
+            float growth = Mathf.SmoothStep(.05f, 1f, (Time.unscaledTime - bookManifestedAt) / .48f);
+            carriedBookVisual.transform.localScale = Vector3.one * (.43f * growth);
+            Vector3 palm = archiveCarryView && archiveCarryView.shieldPivot ?
+                archiveCarryView.shieldPivot.position : eye.TransformPoint(new Vector3(.28f, -.28f, .51f));
+            carriedBookVisual.transform.SetPositionAndRotation(
+                palm + eye.up * (.095f + .028f * (1 - growth)) + eye.forward * .10f - eye.right * .035f,
+                eye.rotation * Quaternion.Euler(-42f, -18f, 12f));
+        }
+
+        private void ClearCarriedBookPresentation()
+        {
+            if (carriedBookVisual) carriedBookVisual.SetActive(false);
+        }
+    }
+}
