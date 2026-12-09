@@ -1,9 +1,0 @@
-{
-  "duration": 78.98616790771484,
-  "sourceFrames": 416,
-  "bytes": 21317635,
-  "audio": false,
-  "timing": "Variable frame duration from actual capture timestamps; no padding to reach a story duration",
-  "resolution": "1280x720",
-  "scope": "Production scene/controller/input/interaction class with test-only event adapters and safe transfers; not the five-event story system or human playtest"
-}

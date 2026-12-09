@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2694c5b1f7c1e2048a982b19d2a6b6f0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ArcaneArchive.Knowledge.DemoBookRecord
+  id: "riftwatch-three-chapters"
+  title: "裂隙守望  /  RIFTWATCH"
+  category: "守望档案馆"
+  fileType: 
+  keywords: 
+  summary: "封印崩裂。守住修复小组，直到三层符文重新接合。"
+  previewText: 
+  coverColor: {r: 0.2, g: 0.35, b: 0.32, a: 1}
+  opensTrial: 1

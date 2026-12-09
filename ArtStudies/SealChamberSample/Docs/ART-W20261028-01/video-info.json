@@ -1,9 +1,0 @@
-{
-  "duration": 102.6818,
-  "sourceFrames": 1006,
-  "bytes": 8818238,
-  "audio": false,
-  "timing": "Variable frame duration from actual capture timestamps; no padding to reach a story duration",
-  "resolution": "960x540",
-  "scope": "Editor batch rendering on this machine; not standalone target-platform acceptance. Capture frames excluded from timing."
-}

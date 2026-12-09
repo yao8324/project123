@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace ArcaneArchive.Knowledge
+{
+    internal sealed class ForbiddenBook
+    {
+        public string Id { get; }
+        public string Title { get; }
+        public string Text { get; }
+        public bool IsSealed { get; internal set; }
+
+        internal ForbiddenBook(string id, string title, string text, bool isSealed)
+        {
+            Id = id;
+            Title = title;
+            Text = text;
+            IsSealed = isSealed;
+        }
+    }
+
+    // Archive records live under persistentDataPath and are keyed by file content.
+    internal sealed class ForbiddenBookArchive
+    {
+        public const int MaximumBytes = 256 * 1024;
+        private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
+        private readonly string directory;
+
+        public ForbiddenBookArchive(string directory)
+        {
+            this.directory = directory;
+        }
+
+        public ForbiddenBook ImportFile(string path, out bool alreadyArchived)
+        {
+            var extension = Path.GetExtension(path);
+            if (!string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("请选择 TXT 或 Markdown（.md）文件。");
+
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (stream.Length > MaximumBytes)
+                throw new InvalidDataException("文件超过 256 KB，请选择更短的文本。");
+
+            using var reader = new BinaryReader(stream);
+            var bytes = reader.ReadBytes((int)stream.Length);
+            return Import(Path.GetFileNameWithoutExtension(path), bytes, out alreadyArchived);
+        }
+
+        public ForbiddenBook ImportSample(string title, string text, out bool alreadyArchived)
+        {
+            return Import(title, Utf8.GetBytes(text), out alreadyArchived);
+        }
+
+        private ForbiddenBook Import(string title, byte[] bytes, out bool alreadyArchived)
+        {
+            if (bytes.Length == 0 || bytes.Length > MaximumBytes)
+                throw new InvalidDataException("请选择不超过 256 KB 的非空文本。");
+
+            string text;
+            try
+            {
+                text = Utf8.GetString(bytes).TrimStart('\uFEFF');
+            }
+            catch (DecoderFallbackException)
+            {
+                throw new InvalidDataException("文件不是有效的 UTF-8 文本，请转换编码后重试。");
+            }
+
+            if (string.IsNullOrWhiteSpace(text) || text.IndexOf('\0') >= 0)
+                throw new InvalidDataException("文件没有可阅读的文本内容。");
+
+            using var sha = SHA256.Create();
+            var id = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+            var record = Path.Combine(directory, id + ".book");
+            Directory.CreateDirectory(directory);
+            alreadyArchived = File.Exists(record);
+            if (!alreadyArchived)
+            {
+                var temporary = record + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    using (var writer = new BinaryWriter(File.Open(temporary, FileMode.CreateNew), Utf8))
+                    {
+                        writer.Write(string.IsNullOrWhiteSpace(title) ? "无题禁书" : title);
+                        writer.Write(text);
+                    }
+
+                    try { File.Move(temporary, record); }
+                    catch (IOException) when (File.Exists(record)) { alreadyArchived = true; }
+                }
+                finally
+                {
+                    if (File.Exists(temporary)) File.Delete(temporary);
+                }
+            }
+
+            return ReadRecord(record);
+        }
+
+        public List<ForbiddenBook> Search(string query)
+        {
+            var results = new List<ForbiddenBook>();
+            if (!Directory.Exists(directory)) return results;
+            var term = query.Trim();
+            foreach (var record in Directory.EnumerateFiles(directory, "*.book"))
+            {
+                var book = ReadRecord(record);
+                if (term.Length == 0 ||
+                    book.Title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    book.Text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                    results.Add(book);
+            }
+            results.Sort((left, right) => StringComparer.CurrentCultureIgnoreCase.Compare(left.Title, right.Title));
+            return results;
+        }
+
+        private ForbiddenBook ReadRecord(string record)
+        {
+            var id = Path.GetFileNameWithoutExtension(record);
+            using var stored = new BinaryReader(File.OpenRead(record), Utf8);
+            return new ForbiddenBook(id, stored.ReadString(), stored.ReadString(), File.Exists(SealPath(id)));
+        }
+
+        public void Seal(ForbiddenBook book)
+        {
+            using (File.Open(SealPath(book.Id), FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read)) { }
+            book.IsSealed = true;
+        }
+
+        private string SealPath(string id) => Path.Combine(directory, id + ".sealed");
+    }
+}

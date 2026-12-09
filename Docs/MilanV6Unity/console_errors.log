@@ -1,0 +1,106 @@
+2026/11/11 18:00:09 ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <d49d4cb128564ee1b54a84338c98d353>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <e1f614c5eede4689988594bcb9796955>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <e1f614c5eede4689988594bcb9796955>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at <8c0bcab5a3cf47549b7148fa2785366a>:0)
+
+2026/11/11 18:01:14 ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <d49d4cb128564ee1b54a84338c98d353>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <e1f614c5eede4689988594bcb9796955>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <e1f614c5eede4689988594bcb9796955>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at <8c0bcab5a3cf47549b7148fa2785366a>:0)
+
+2026/11/11 19:45:49 ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <d49d4cb128564ee1b54a84338c98d353>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <e1f614c5eede4689988594bcb9796955>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <e1f614c5eede4689988594bcb9796955>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at <8c0bcab5a3cf47549b7148fa2785366a>:0)
+
+2026/11/11 19:48:18 ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <d49d4cb128564ee1b54a84338c98d353>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <e1f614c5eede4689988594bcb9796955>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <e1f614c5eede4689988594bcb9796955>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at <8c0bcab5a3cf47549b7148fa2785366a>:0)
+
+2026/11/11 19:50:25 ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <d49d4cb128564ee1b54a84338c98d353>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <e1f614c5eede4689988594bcb9796955>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <e1f614c5eede4689988594bcb9796955>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at <8c0bcab5a3cf47549b7148fa2785366a>:0)
+
+2026/11/11 19:50:25 No graphic device is available to initialize the view.
+UnityEditor.EditorApplicationLayout:SetPlaymodeLayout ()
+
+2026/11/11 19:50:25 No graphic device is available to show the window.
+UnityEditor.EditorApplicationLayout:SetPlaymodeLayout ()
+
+2026/11/11 19:50:25 No graphic device is available to initialize the view.
+UnityEditor.EditorApplicationLayout:SetPlaymodeLayout ()
+
+2026/11/11 19:52:43 ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <d49d4cb128564ee1b54a84338c98d353>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <e1f614c5eede4689988594bcb9796955>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <e1f614c5eede4689988594bcb9796955>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at <fe6344d3175d418bbae3fd579bdde162>:0)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at <8c0bcab5a3cf47549b7148fa2785366a>:0)
+
+2026/11/11 20:44:03 Error while saving Prefab: 'Assets/Art/SealedDuelArena20261104/Prefabs/SealedDuelArena.prefab'. You are trying to save a Prefab with a missing script. This is not allowed.
+Please change the script or remove it from the GameObject 'SealedDuelArena'.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+GenerateCleaverRig:Run () (at Assets/Scripts/Core/Soulbinder/Editor/GenerateCleaverRig.cs:41)
+
+2026/11/11 20:44:03 Error while saving Prefab: 'Assets/Art/SealedDuelArena20261104/Prefabs/SealedDuelArena.prefab'. You are trying to save a Prefab with a missing script. This is not allowed.
+Please change the script or remove it from the GameObject 'Crystal_Power_Sanctums'.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+GenerateCleaverRig:Run () (at Assets/Scripts/Core/Soulbinder/Editor/GenerateCleaverRig.cs:41)
+
+2026/11/11 20:44:03 Error while saving Prefab: 'Assets/Art/SealedDuelArena20261104/Prefabs/SealedDuelArena.prefab'. You are trying to save a Prefab with a missing script. This is not allowed.
+Please change the script or remove it from the GameObject 'Crystal_Power_Sanctums'.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+GenerateCleaverRig:Run () (at Assets/Scripts/Core/Soulbinder/Editor/GenerateCleaverRig.cs:41)
+
+2026/11/11 20:44:03 Error while saving Prefab: 'Assets/Art/SealedDuelArena20261104/Prefabs/SealedDuelArena.prefab'. You are trying to save a Prefab with a missing script. This is not allowed.
+Please change the script or remove it from the GameObject 'Crystal_Power_Sanctums'.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+GenerateCleaverRig:Run () (at Assets/Scripts/Core/Soulbinder/Editor/GenerateCleaverRig.cs:41)
+
+2026/11/11 20:44:03 Error while saving Prefab: 'Assets/Art/SealedDuelArena20261104/Prefabs/SealedDuelArena.prefab'. You are trying to save a Prefab with a missing script. This is not allowed.
+Please change the script or remove it from the GameObject 'Attackable_Chain_Crystal_0'.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+GenerateCleaverRig:Run () (at Assets/Scripts/Core/Soulbinder/Editor/GenerateCleaverRig.cs:41)
+
+2026/11/11 20:44:03 Error while saving Prefab: 'Assets/Art/SealedDuelArena20261104/Prefabs/SealedDuelArena.prefab'. You are trying to save a Prefab with a missing script. This is not allowed.
+Please change the script or remove it from the GameObject 'Attackable_Chain_Crystal_1'.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+GenerateCleaverRig:Run () (at Assets/Scripts/Core/Soulbinder/Editor/GenerateCleaverRig.cs:41)
+
+2026/11/11 20:44:03 Error while saving Prefab: 'Assets/Art/SealedDuelArena20261104/Prefabs/SealedDuelArena.prefab'. You are trying to save a Prefab with a missing script. This is not allowed.
+Please change the script or remove it from the GameObject 'Attackable_Chain_Crystal_2'.
+UnityEngine.StackTraceUtility:ExtractStackTrace ()
+GenerateCleaverRig:Run () (at Assets/Scripts/Core/Soulbinder/Editor/GenerateCleaverRig.cs:41)
+
+2026/11/12 16:50:24 Error building Player because scripts had compiler errors
+
