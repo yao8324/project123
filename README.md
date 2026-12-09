@@ -1,3 +1,21 @@
+# 云端记忆图书馆 / 裂隙守望
+
+本仓库保存 Unity 工程、Windows 试玩包和历史交付。按用途选择入口，再跟随对应版本的说明。
+
+| 用途 | 版本与入口 | 打开方式 |
+| --- | --- | --- |
+| 继续开发《裂隙守望》剧情 | [1.0.14 剧情试玩修订](https://github.com/yao8324/project123/blob/program/1.0.14/README.md) | 按说明把 `program` 上的更新应用到 1.0.12 源码底包，使用 Unity `6000.3.24f1` 打开还原后的工程 |
+| 获取完整 Unity 底包 | [1.0.12 源码分卷](1.0.12-Source/README.md) | 下载 Git LFS 分卷和校验文件，再运行还原脚本 |
+| 在 Windows 直接试玩 | [1.0.10 Windows x64 完整版](https://github.com/yao8324/project123/blob/exe/完整版/当前完整版/README.md) | 下载并完整解压 ZIP，从解压目录运行游戏 |
+| 查历史版本与发布 | [1.0.1–1.0.8 源码归档](https://github.com/yao8324/project123/tree/lixiang) · [GitHub Releases](https://github.com/yao8324/project123/releases) | 按对应版本的 README 查 Unity 版本、入口和验收记录 |
+
+还原 1.0.14 后，从 `Assets/Scenes/IMMonster_ThreeBoss_Book.unity` 进入《裂隙守望》故事书页。**云端记忆图书馆双模式原型的工程与提交待登记**。认领馆藏、首页、引导或房间电脑任务时，先确认交接版本包含 `Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity`。
+
+[分支、版本和协作索引](Docs/RepositoryGuide.md) · [历史协作说明](协作说明.md)
+
+<details>
+<summary>查看历史 main 的开发、玩法与验收记录</summary>
+
 # 最新完整 Unity 源码 · 1.0.12
 
 2026 年 12 月 1 日 · [下载完整工程与查看还原步骤](1.0.12-Source/README.md)
@@ -96,5 +114,7 @@ git lfs pull
 现有空中暂停下落、隔墙吞印、近墙发射越墙、墙裙碰撞不包络及旧UI身份泄露问题保留在[已知问题](发布记录/v0.1.0/已知问题.md)，由本周任务处理。原36项检查通过不能覆盖这些已确认缺陷。
 
 协作入口：[任务总览](团队任务/README.md) · [本周总计划](团队任务/周计划/20261028/本周总计划.md) · [简单协作说明](协作说明.md)。个人分支以本版main为共同起点，历史分支`lixiang`保持归档。
+
+</details>
 
 </details>
