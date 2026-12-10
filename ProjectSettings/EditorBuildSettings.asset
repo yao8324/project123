@@ -6,6 +6,15 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity
+    guid: 71cba5e5e026f484eaba01d58764c9ab
+  - enabled: 1
+    path: Assets/CloudMemoryLibrary/Scenes/MemoryLibraryVisit.unity
+    guid: 66a1adf21e2ec0146a4ad33be9059ea1
+  - enabled: 1
+    path: Assets/CloudMemoryLibrary/Scenes/MemoryLibraryRoom.unity
+    guid: 4b7fb67db9df23a4aa4ce2896dc6a7d8
+  - enabled: 1
     path: Assets/Scenes/IMMonster_ThreeBoss_Book.unity
     guid: 9afc0dc3dab564967926503b489a0f87
   - enabled: 0

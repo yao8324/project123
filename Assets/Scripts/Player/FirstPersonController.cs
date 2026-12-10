@@ -61,6 +61,7 @@ namespace ArcaneArchive.Player
         private bool isOnGroundSurface;
         private bool wasOnGroundSurface;
         private bool jumpConsumed;
+        private bool poseOverride;
         private bool waitForInputRelease;
         private int inputReleaseFrames;
         private bool MovementInputAllowed => GameplayInputEnabled && !waitForInputRelease;
@@ -133,6 +134,7 @@ namespace ArcaneArchive.Player
 
         private void Update()
         {
+            if (poseOverride) return;
             // Preserve position, gravity velocity, crouch and jump/landing state during a pause.
             // Input suppression alone must not allow gravity to advance behind the menu.
             if (SimulationPaused)
@@ -170,6 +172,14 @@ namespace ArcaneArchive.Player
             if (groundSampleInitialized && groundedNow && !IsGrounded) LandSequence++;
             IsGrounded = groundedNow;
             groundSampleInitialized = true;
+        }
+
+        /// <summary>Hands camera positioning and collision to an authored interaction until it releases the pose.</summary>
+        public void SetPoseOverride(bool active)
+        {
+            poseOverride = active;
+            if (active && Dash) Dash.Cancel(false);
+            characterController.enabled = !active;
         }
 
         public void SetGameplayInputEnabled(bool enabled)

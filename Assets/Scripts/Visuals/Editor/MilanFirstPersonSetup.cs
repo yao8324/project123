@@ -45,7 +45,7 @@ namespace ArcaneArchive.Visuals.Editor
             EditorUtility.SetDirty(instance);
         }
 
-        private static Camera AttachPresentationCamera(Camera camera, GameObject instance)
+        internal static Camera AttachPresentationCamera(Camera camera, GameObject instance = null)
         {
             const string layerName = "FirstPersonViewModel";
             int layer = LayerMask.NameToLayer(layerName);
@@ -59,8 +59,9 @@ namespace ArcaneArchive.Visuals.Editor
                 if (layer < 0) throw new InvalidOperationException("No free layer for the first-person viewmodel.");
                 tags.ApplyModifiedPropertiesWithoutUndo();
             }
-            foreach (Transform child in instance.GetComponentsInChildren<Transform>(true))
-            { child.gameObject.layer = layer; PrefabUtility.RecordPrefabInstancePropertyModifications(child.gameObject); }
+            if (instance)
+                foreach (Transform child in instance.GetComponentsInChildren<Transform>(true))
+                { child.gameObject.layer = layer; PrefabUtility.RecordPrefabInstancePropertyModifications(child.gameObject); }
             var baseData = camera.GetUniversalAdditionalCameraData();
             var stack = baseData.cameraStack;
             if (stack == null) throw new InvalidOperationException("The active URP renderer must support camera stacking.");

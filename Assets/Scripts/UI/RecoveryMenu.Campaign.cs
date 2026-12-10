@@ -110,7 +110,9 @@ namespace ArcaneArchive.UI
             BookButton(front,"在线档案馆",new Vector2(-285,-181),new Vector2(130,37),campaign.OpenSharedArchive);
             if(campaign.HasReport)
                 BookButton(front,"查看修复报告",new Vector2(-142,-181),new Vector2(135,37),campaign.OpenReport);
-            if(CurrentPage==Page.Menu)
+            if (MemoryLibraryFlow.CanReturnToBedroom)
+                BookButton(front,"返回房间",new Vector2(9,-181),new Vector2(112,37),MemoryLibraryFlow.ReturnToBedroom);
+            else if(CurrentPage==Page.Menu)
                 BookButton(front,"退出游戏",new Vector2(9,-181),new Vector2(112,37),()=>ShowPage(Page.Exit));
             BookButton(front,"记忆上传阵",new Vector2(150,-181),new Vector2(135,37),BeginArchiveExploration);
             BookButton(front,"检索馆藏",new Vector2(294,-181),new Vector2(120,37),()=>ShowPage(Page.Search));

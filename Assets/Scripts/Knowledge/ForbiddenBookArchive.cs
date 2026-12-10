@@ -36,6 +36,11 @@ namespace ArcaneArchive.Knowledge
 
         public ForbiddenBook ImportFile(string path, out bool alreadyArchived)
         {
+            return Import(Path.GetFileNameWithoutExtension(path), ReadTextBytes(path), out alreadyArchived);
+        }
+
+        internal static byte[] ReadTextBytes(string path)
+        {
             var extension = Path.GetExtension(path);
             if (!string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase))
@@ -46,8 +51,7 @@ namespace ArcaneArchive.Knowledge
                 throw new InvalidDataException("文件超过 256 KB，请选择更短的文本。");
 
             using var reader = new BinaryReader(stream);
-            var bytes = reader.ReadBytes((int)stream.Length);
-            return Import(Path.GetFileNameWithoutExtension(path), bytes, out alreadyArchived);
+            return reader.ReadBytes(MaximumBytes + 1);
         }
 
         public ForbiddenBook ImportSample(string title, string text, out bool alreadyArchived)
@@ -57,22 +61,7 @@ namespace ArcaneArchive.Knowledge
 
         private ForbiddenBook Import(string title, byte[] bytes, out bool alreadyArchived)
         {
-            if (bytes.Length == 0 || bytes.Length > MaximumBytes)
-                throw new InvalidDataException("请选择不超过 256 KB 的非空文本。");
-
-            string text;
-            try
-            {
-                text = Utf8.GetString(bytes).TrimStart('\uFEFF');
-            }
-            catch (DecoderFallbackException)
-            {
-                throw new InvalidDataException("文件不是有效的 UTF-8 文本，请转换编码后重试。");
-            }
-
-            if (string.IsNullOrWhiteSpace(text) || text.IndexOf('\0') >= 0)
-                throw new InvalidDataException("文件没有可阅读的文本内容。");
-
+            string text = DecodeText(bytes);
             using var sha = SHA256.Create();
             var id = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
             var record = Path.Combine(directory, id + ".book");
@@ -99,6 +88,27 @@ namespace ArcaneArchive.Knowledge
             }
 
             return ReadRecord(record);
+        }
+
+        internal static string DecodeText(byte[] bytes)
+        {
+            if (bytes.Length == 0 || bytes.Length > MaximumBytes)
+                throw new InvalidDataException("请选择不超过 256 KB 的非空文本。");
+
+            string text;
+            try
+            {
+                text = Utf8.GetString(bytes).TrimStart('\uFEFF');
+            }
+            catch (DecoderFallbackException)
+            {
+                throw new InvalidDataException("文件不是有效的 UTF-8 文本，请转换编码后重试。");
+            }
+
+            if (string.IsNullOrWhiteSpace(text) || text.IndexOf('\0') >= 0)
+                throw new InvalidDataException("文件没有可阅读的文本内容。");
+
+            return text;
         }
 
         public List<ForbiddenBook> Search(string query)
