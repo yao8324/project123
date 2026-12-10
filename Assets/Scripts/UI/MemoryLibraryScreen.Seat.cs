@@ -51,7 +51,7 @@ namespace ArcaneArchive.UI
         {
             if (seated)
             {
-                SetPrompt($"已就坐   ·   [{key}] 操作电脑   ·   [Esc] 起身");
+                SetPrompt($"已就坐   ·   [{key}] 操作电脑   ·   [{player.Bindings.Display("Menu")}] 起身");
                 if (interact) ShowComputer();
                 return;
             }

@@ -96,20 +96,48 @@ namespace ArcaneArchive.Visuals.Editor
             double settle = Time.realtimeSinceStartupAsDouble + 2;
             while (!player.IsGrounded && Time.realtimeSinceStartupAsDouble < settle) yield return null;
             Check(player.IsGrounded, $"Library spawn stands on the book deck. Player {player.transform.position}, t={Time.time:F3}, dt={Time.deltaTime:F5}, frame={Time.frameCount}.");
-            Click("载入示例馆藏");
-            Check(GameObject.Find("馆藏 01") && GameObject.Find("馆藏 02"), "Demo files appear as physical books.");
             var field = screen.GetType().GetField("catalogue", Private);
             string scratch = Path.Combine(Output, "Verification-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(scratch);
             field.SetValue(screen, Activator.CreateInstance(field.FieldType, Path.Combine(scratch, "Saved")));
+            var importFiles = screen.GetType().GetMethod("ImportFiles", Private);
+            string ImportStatus() => GameObject.Find("Import status").GetComponent<TMP_Text>().text;
 
             string txt = Path.Combine(scratch, "Arrival.txt"), md = Path.Combine(scratch, "Windows.md");
             string bad = Path.Combine(scratch, "Ignored.py");
+            string empty = Path.Combine(scratch, "Empty.txt");
             File.WriteAllText(txt, "Visitors hear the bells.");
             string markdown = "# Lookout\n\nCloudlight drifts past the library. **Original Markdown**";
             File.WriteAllText(md, markdown);
             File.WriteAllText(bad, "not part of this collection");
-            screen.GetType().GetMethod("ImportFiles", Private).Invoke(screen, new object[] { new[] { txt, md, bad } });
+            File.WriteAllText(empty, "");
+
+            importFiles.Invoke(screen, new object[] { Array.Empty<string>() });
+            Check(ImportStatus().Contains("已取消选择") && FindButton("载入示例馆藏") && !FindButton("继续参观"),
+                "Cancelling an empty selection leaves recovery actions available.");
+            importFiles.Invoke(screen, new object[] { new[] { empty } });
+            Check(ImportStatus().Contains("0 本书，1 份文件未载入") &&
+                GameObject.Find("Import details").GetComponent<TMP_Text>().text.Contains("Empty.txt"),
+                "An empty text file shows its filename and the failed import count.");
+
+            Click("载入示例馆藏");
+            Check(GameObject.Find("馆藏 01") && GameObject.Find("馆藏 02") &&
+                ImportStatus().Contains("2 本示例书籍") && !GameObject.Find("Import details"),
+                "Demo books appear, with a success message replacing the error.");
+
+            importFiles.Invoke(screen, new object[] { new[] { txt, md } });
+            Check(ImportStatus().Contains("已载入 2 本书") && FindButton("继续参观"),
+                "A fully successful import stays visible until the visitor continues.");
+            var existingBook = GameObject.Find("馆藏 02");
+            importFiles.Invoke(screen, new object[] { Array.Empty<string>() });
+            Check(ImportStatus().Contains("已取消选择") && GameObject.Find("馆藏 02") == existingBook && FindButton("继续参观"),
+                "Cancelling a new selection keeps the current catalogue available.");
+
+            importFiles.Invoke(screen, new object[] { new[] { txt, md, bad } });
+            Check(ImportStatus().Contains("2 本书，1 份文件未载入") &&
+                GameObject.Find("Import details").GetComponent<TMP_Text>().text.Contains("Ignored.py"),
+                "A partial import shows both counts and identifies the rejected file.");
+            Capture("00_Import_Feedback");
             Click("继续参观");
             Check(GameObject.Find("馆藏 01") && GameObject.Find("馆藏 02") && !GameObject.Find("馆藏 03"),
                 "Two local text files generate two books; unsupported format is skipped.");
@@ -158,11 +186,9 @@ namespace ArcaneArchive.Visuals.Editor
             for (int untilFrame = Time.frameCount + 3; Time.frameCount < untilFrame;) yield return null;
             Keys();
             Click("打开上次的本地馆藏");
-            Check(GameObject.Find("馆藏 02") && !GameObject.Find("馆藏 03"), "Saved local catalogue can be reopened.");
-            for (int untilFrame = Time.frameCount + 3; Time.frameCount < untilFrame;) yield return null;
-            Keys(Key.Escape);
-            for (int untilFrame = Time.frameCount + 3; Time.frameCount < untilFrame;) yield return null;
-            Keys();
+            Check(GameObject.Find("馆藏 02") && !GameObject.Find("馆藏 03") &&
+                ImportStatus().Contains("已重新打开 2 本书") && FindButton("继续参观"),
+                "Reopening the saved catalogue shows its count and the continue action.");
             Click("返回主菜单");
 
             while (SceneManager.GetActiveScene().name != MemoryLibraryFlow.Menu) yield return null;

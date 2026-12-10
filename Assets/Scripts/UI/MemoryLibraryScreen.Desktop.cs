@@ -43,6 +43,9 @@ namespace ArcaneArchive.UI
             background.raycastTarget = false;
 
             DesktopIcon(card, "档案文件", new Vector2(-419, 191), new Vector2(142, 82), DesktopItem.Files, true);
+            if (desktopWindow == DesktopWindow.None)
+                LeftDesktopText(card, "Open archive hint", "双击「档案文件」查找《裂隙守望》",
+                    new Vector2(-303, 129), new Vector2(366, 34), DesktopCloud);
             var dock = Panel(card, "Taskbar", new Vector2(0, -270), new Vector2(1050, 50), DesktopNavy);
             DesktopButton(dock, "档案文件", new Vector2(-410, 0), new Vector2(134, 36), DesktopTeal, Color.white, ToggleFiles).name = "ArchiveTaskbar";
             DesktopButton(dock, "离开电脑", new Vector2(405, 0), new Vector2(136, 36), DesktopTeal, Color.white, CloseCard);
@@ -79,8 +82,9 @@ namespace ArcaneArchive.UI
                     new Vector2(564, 54), DesktopItem.RiftGame, false);
 
             var foot = Panel(frame, "Status bar", new Vector2(0, -192), new Vector2(780, 42), new Color32(219, 233, 232, 255));
-            LeftDesktopText(foot, "Selection information", selectedDesktopItem == DesktopItem.None ? "1 项" : "已选中 1 项",
-                new Vector2(-233, 0), new Vector2(280, 33), DesktopNavy);
+            LeftDesktopText(foot, "Selection information", selectedDesktopItem == DesktopItem.None
+                ? "双击列表项打开" : "按 Enter 打开选中的项目",
+                new Vector2(-176, 0), new Vector2(398, 33), DesktopNavy);
             if (selectedDesktopItem == DesktopItem.RiftFolder)
                 DesktopButton(foot, "打开文件夹", new Vector2(267, 0), new Vector2(194, 33), DesktopTeal, Color.white, OpenRiftFolder);
             if (selectedDesktopItem == DesktopItem.RiftGame)

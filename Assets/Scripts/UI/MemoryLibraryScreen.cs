@@ -41,12 +41,12 @@ namespace ArcaneArchive.UI
         private RectTransform card;
         private GameObject reticle;
         private TMP_Text prompt;
-        private TMP_Text status;
         private TMP_FontAsset font;
         private MeshRenderer highlighted;
         private int highlightedBook = -1;
         private bool modal;
         private string importNotice;
+        private string importDetails;
         private const int PageCharacters = 1800;
 
         private void Start()
@@ -67,6 +67,10 @@ namespace ArcaneArchive.UI
             eventSystem.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
 
             prompt = Text(canvas, "Interaction", "", new Vector2(0, -240), new Vector2(920, 50), 23, Color.white);
+            prompt.enableAutoSizing = true;
+            prompt.fontSizeMin = 16;
+            prompt.fontSizeMax = 23;
+            prompt.overflowMode = TextOverflowModes.Ellipsis;
             var plate = Panel(canvas, "Prompt strip", new Vector2(0, -240), new Vector2(925, 48), new Color32(15, 34, 52, 218));
             plate.SetSiblingIndex(prompt.transform.GetSiblingIndex());
             prompt.text = "";
@@ -132,6 +136,7 @@ namespace ArcaneArchive.UI
             }
 
             string interactKey = player.Bindings.Display("Interact");
+            string menuKey = player.Bindings.Display("Menu");
             var ray = view.ViewportPointToRay(new Vector3(.5f, .5f, 0));
             bool canSee = Physics.Raycast(ray, out var hit, 3.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             bool interact = player.Bindings.InteractAction.WasPressedThisFrame();
@@ -149,9 +154,9 @@ namespace ArcaneArchive.UI
                 }
                 else
                 {
-                    string hint = highlightedBook >= 0 ? $"已标记：{books[highlightedBook].title}" :
-                        "把准星对准书籍   ·   [F] 检索   ·   [Esc] 馆藏菜单";
-                    SetPrompt(books.Length > 0 ? hint : "[Esc] 载入馆藏");
+                    string hint = highlightedBook >= 0 ? $"前往书架，查看高亮书籍：{books[highlightedBook].title}" :
+                        $"走近书架并对准一本书   ·   [F] 检索   ·   [{menuKey}] 馆藏菜单";
+                    SetPrompt(books.Length > 0 ? hint : $"[{menuKey}] 载入馆藏");
                 }
             }
             else UpdateBedroom(interact, interactKey, canSee ? hit.collider : null);
@@ -159,13 +164,16 @@ namespace ArcaneArchive.UI
 
         private void ShowVisitMenu()
         {
-            OpenCard("参观图书馆", "载入馆藏");
+            OpenCard("参观图书馆", "选择馆藏来源");
             Button(card, "选择本地 TXT / Markdown", new Vector2(0, 105), new Vector2(475, 48), ChooseFiles);
             Button(card, "载入示例馆藏", new Vector2(0, 47), new Vector2(475, 48), LoadSamples);
             if (catalogue.HasSavedCatalogue)
                 Button(card, "打开上次的本地馆藏", new Vector2(0, -11), new Vector2(475, 48), LoadSaved);
-            status = Text(card, "Import status", importNotice ?? "文件留在本机。",
-                new Vector2(0, -107), new Vector2(745, 125), 19, Paper);
+            Text(card, "Import status", importNotice ?? "选择本地文本或示例，载入后前往书架阅读。",
+                new Vector2(0, -66), new Vector2(745, 46), 20, Paper);
+            if (!string.IsNullOrEmpty(importDetails))
+                ScrollingText(card, "Import details", importDetails, new Vector2(0, -141),
+                    new Vector2(745, 98), new Color32(23, 52, 71, 255), Paper, 18);
             if (books.Length > 0)
                 Button(card, "继续参观", new Vector2(140, -221), new Vector2(205, 43), CloseCard);
             Button(card, "返回主菜单", new Vector2(-140, -221), new Vector2(205, 43), () => Load(MemoryLibraryFlow.Menu));
@@ -173,26 +181,53 @@ namespace ArcaneArchive.UI
 
         private void ChooseFiles()
         {
-            try { ImportFiles(ForbiddenBookFilePicker.SelectVisitorFiles()); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is PlatformNotSupportedException)
+            string[] paths;
+            try { paths = ForbiddenBookFilePicker.SelectVisitorFiles(); }
+            catch (Exception e) when (e is IOException || e is PlatformNotSupportedException)
             {
-                status.text = e is UnauthorizedAccessException ? "无法读取本地馆藏目录。" : e.Message;
+                ShowImportFeedback("无法选择本地文件。", e.Message);
+                return;
             }
+            ImportFiles(paths);
         }
 
         internal void ImportFiles(IReadOnlyList<string> paths)
         {
-            if (paths.Count == 0) return;
-            var imported = catalogue.ImportFiles(paths, shelfSlots.Length, out importNotice);
+            if (paths.Count == 0)
+            {
+                ShowImportFeedback("已取消选择。可以重新选择文件或载入示例馆藏。");
+                return;
+            }
+
+            VisitorBook[] imported;
+            string details;
+            try { imported = catalogue.ImportFiles(paths, shelfSlots.Length, out details); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                ShowImportFeedback("本地馆藏保存失败。请重试或载入示例馆藏。");
+                return;
+            }
+
             if (imported.Length > 0) SetBooks(imported);
-            if (imported.Length == 0 || !string.IsNullOrEmpty(importNotice)) ShowVisitMenu();
+            int skipped = paths.Count - imported.Length;
+            string notice = skipped == 0
+                ? $"已载入 {imported.Length} 本书。点击「继续参观」前往书架。"
+                : $"已载入 {imported.Length} 本书，{skipped} 份文件未载入。";
+            ShowImportFeedback(notice, details);
+        }
+
+        private void ShowImportFeedback(string notice, string details = null)
+        {
+            importNotice = notice;
+            importDetails = details;
+            ShowVisitMenu();
         }
 
         private void LoadSamples()
         {
-            importNotice = null;
             var sample = Array.ConvertAll(sampleBooks, asset => new VisitorBook { title = asset.name, text = asset.text });
             SetBooks(sample);
+            ShowImportFeedback($"已载入 {sample.Length} 本示例书籍。点击「继续参观」前往书架。");
         }
 
         private void LoadSaved()
@@ -200,12 +235,18 @@ namespace ArcaneArchive.UI
             try
             {
                 var saved = catalogue.LoadSaved(shelfSlots.Length);
-                if (saved.Length > 0) SetBooks(saved);
+                if (saved.Length == 0)
+                {
+                    ShowImportFeedback("上次的馆藏没有书籍。请重新选择文件或载入示例馆藏。");
+                    return;
+                }
+                SetBooks(saved);
+                ShowImportFeedback($"已重新打开 {saved.Length} 本书。点击「继续参观」前往书架。");
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException ||
                 e is ArgumentException || e is UnauthorizedAccessException)
             {
-                status.text = "上次的馆藏无法读取。请重新选择文件或打开示例馆藏。";
+                ShowImportFeedback("上次的馆藏无法读取。请重新选择文件或载入示例馆藏。");
             }
         }
 
@@ -229,7 +270,6 @@ namespace ArcaneArchive.UI
                 bookObjects.Add(item);
                 bookTargets.Add(item.GetComponent<Collider>(), i);
             }
-            CloseCard();
         }
 
         private void ReadBook(int index, int start)
@@ -242,7 +282,8 @@ namespace ArcaneArchive.UI
             card.anchoredPosition = new Vector2(-329, 18);
             Text(card, "Book title", book.title, new Vector2(0, 217), new Vector2(471, 50), 27, Paper)
                 .overflowMode = TextOverflowModes.Ellipsis;
-            ScrollingText(card, content.Substring(start, end - start));
+            ScrollingText(card, "Original text", content.Substring(start, end - start),
+                new Vector2(0, 7), new Vector2(468, 329), Paper, Ink, 23);
             Button(card, "合上书", new Vector2(0, -220), new Vector2(138, 41), () => StartCoroutine(PutBookBack()));
             if (start > 0)
                 Button(card, "上一页", new Vector2(-159, -220), new Vector2(112, 41),
@@ -265,7 +306,7 @@ namespace ArcaneArchive.UI
 
         private void ShowSearch()
         {
-            OpenCard("检索馆藏", "输入标题或正文关键词");
+            OpenCard("检索馆藏", "输入书名或正文关键词，选择结果后会高亮对应书籍");
             var input = Panel(card, "Search field", new Vector2(0, 124), new Vector2(580, 49), Paper);
             var value = Text(input, "Value", "", Vector2.zero, new Vector2(548, 45), 22, Ink);
             value.alignment = TextAlignmentOptions.MidlineLeft;
@@ -383,17 +424,18 @@ namespace ArcaneArchive.UI
 
         private void Load(string scene) => SceneManager.LoadScene(scene);
 
-        private void ScrollingText(RectTransform parent, string message)
+        private void ScrollingText(RectTransform parent, string name, string message,
+            Vector2 position, Vector2 bounds, Color surface, Color ink, int points)
         {
-            var viewport = Panel(parent, "Book page", new Vector2(0, 7), new Vector2(468, 329), Paper);
+            var viewport = Panel(parent, name + " viewport", position, bounds, surface);
             viewport.gameObject.AddComponent<RectMask2D>();
             var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            var body = Text(viewport, "Original text", message, Vector2.zero, Vector2.zero, 23, Ink);
+            var body = Text(viewport, name, message, Vector2.zero, Vector2.zero, points, ink);
             var rect = body.rectTransform;
             rect.anchorMin = new Vector2(0, 1);
             rect.anchorMax = new Vector2(1, 1);
             rect.pivot = new Vector2(.5f, 1);
-            rect.offsetMin = new Vector2(22, -316);
+            rect.offsetMin = new Vector2(22, 13 - bounds.y);
             rect.offsetMax = new Vector2(-22, -13);
             body.alignment = TextAlignmentOptions.TopLeft;
             var size = body.gameObject.AddComponent<ContentSizeFitter>();
