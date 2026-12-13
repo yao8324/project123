@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using ArcaneArchive.Core;
 using TMPro;
 using UnityEngine;
@@ -35,8 +36,11 @@ namespace ArcaneArchive.UI
             remainingLabel=Label("",Vector2.zero,new Vector2(62,32),24,font,new Color(1,.96f,.86f));remainingLabel.fontStyle=FontStyles.Bold;
             Picture("Key plate",new Vector2(-30,-30),new Vector2(22,22),null,new Color(.11f,.08f,.10f,.97f));
             var keyText=Label(key.ToString(),new Vector2(-30,-30),new Vector2(22,22),16,font,new Color(.96f,.84f,.60f));keyText.fontStyle=FontStyles.Bold;
-            titleLabel=Label(skill.title,new Vector2(0,-53),new Vector2(108,22),15,font,new Color(.95f,.88f,.73f));
+            titleLabel=Label(T(skill.title),new Vector2(0,-53),new Vector2(108,22),15,font,new Color(.95f,.88f,.73f));
             statusLabel=Label("",new Vector2(0,53),new Vector2(104,18),12,font,accent);
+            titleLabel.enableAutoSizing=true;
+            titleLabel.fontSizeMin=11;
+            titleLabel.fontSizeMax=15;
             Refresh(0,skill.cooldown,true,0);
         }
         static void Radial(Image image)
@@ -57,7 +61,7 @@ namespace ArcaneArchive.UI
             clockHand.gameObject.SetActive(Cooling);clockHand.localRotation=Quaternion.Euler(0,0,-360*RecoveryFraction);
             remainingLabel.gameObject.SetActive(Cooling);numberShade.gameObject.SetActive(Cooling);
             remainingLabel.text=Cooling?(remaining>=1?Mathf.CeilToInt(remaining).ToString():(Mathf.Ceil(remaining*10)*.1f).ToString("0.0")):"";
-            statusLabel.text=Cooling?"冷却":affordable?"就绪":"体力不足";
+            statusLabel.text=Cooling?T("冷却"):affordable?T("就绪"):T("体力不足");
             statusLabel.color=Cooling?new Color(.76f,.72f,.66f):affordable?accent:new Color(.94f,.59f,.36f);
             if(wasCooling && !Cooling)readyAt=clock;
             float pulse=Cooling?0:Mathf.Clamp01(1-(clock-readyAt)/.35f);

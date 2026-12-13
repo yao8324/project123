@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -83,29 +84,29 @@ namespace ArcaneArchive.Core
         {
             var e=Find(id);if(e==null)return "?";
             var path=e.action.bindings[e.index].effectivePath;
-            if(path=="<Mouse>/leftButton")return "左键";
-            if(path=="<Mouse>/rightButton")return "右键";
-            if(path=="<Mouse>/middleButton")return "中键";
+            if(path=="<Mouse>/leftButton")return T("左键");
+            if(path=="<Mouse>/rightButton")return T("右键");
+            if(path=="<Mouse>/middleButton")return T("中键");
             if(path=="<Keyboard>/escape")return "Esc";
             return e.action.GetBindingDisplayString(e.index,InputBinding.DisplayStringOptions.DontIncludeInteractions);
         }
         public bool TryAssign(string id,string path,bool persist,out string error)
         {
             var entry=Find(id);
-            if(entry==null){error="未找到按键";return false;}
-            if(IsReadOnly(id)){error="此操作为固定按键，仅供查看";return false;}
-            if(IsReservedMouse(path)){error="鼠标左右键已固定，不能分配给其他操作";return false;}
+            if(entry==null){error=T("未找到按键");return false;}
+            if(IsReadOnly(id)){error=T("此操作为固定按键，仅供查看");return false;}
+            if(IsReservedMouse(path)){error=T("鼠标左右键已固定，不能分配给其他操作");return false;}
             bool keyboard=path!=null&&path.StartsWith("<Keyboard>/",StringComparison.Ordinal);
             bool mouse=path=="<Mouse>/leftButton"||path=="<Mouse>/rightButton"||path=="<Mouse>/middleButton";
-            if(!keyboard&&!mouse){error="请选择键盘按键或鼠标按钮";return false;}
+            if(!keyboard&&!mouse){error=T("请选择键盘按键或鼠标按钮");return false;}
             if(path=="<Keyboard>/f8"||path=="<Keyboard>/f9" || (path=="<Keyboard>/escape"&&id!="Menu"))
-            {error="该按键保留给菜单或画质切换";return false;}
+            {error=T("该按键保留给菜单或画质切换");return false;}
             foreach(var other in entries)
                 if(other!=entry&&!CanShare(other.id,id)&&string.Equals(other.action.bindings[other.index].effectivePath,path,StringComparison.OrdinalIgnoreCase))
-                {error="按键已被其他操作使用";return false;}
+                {error=T("按键已被其他操作使用");return false;}
             // Arrow keys remain alternate movement controls and must not trigger other actions.
             if(path=="<Keyboard>/upArrow"||path=="<Keyboard>/downArrow"||path=="<Keyboard>/leftArrow"||path=="<Keyboard>/rightArrow")
-            {error="方向键保留给移动";return false;}
+            {error=T("方向键保留给移动");return false;}
             entry.action.ApplyBindingOverride(entry.index,path);
             error=null;
             if(persist)Save();
@@ -115,10 +116,10 @@ namespace ArcaneArchive.Core
         public void Begin(string id)
         {
             Cancel();
-            if(IsReadOnly(id)){Status="此操作为固定按键，仅供查看";Changed?.Invoke();return;}
+            if(IsReadOnly(id)){Status=T("此操作为固定按键，仅供查看");Changed?.Invoke();return;}
             pending=Find(id);if(pending==null)return;
             suppressedFrame=Time.frameCount;
-            Status="按下新按键 · Esc 取消";
+            Status=T("按下新按键 · Esc 取消");
             wasEnabled=pending.action.enabled;pending.action.Disable();
             operation=pending.action.PerformInteractiveRebinding(pending.index)
                 .WithExpectedControlType("Button")
@@ -132,10 +133,10 @@ namespace ArcaneArchive.Core
                     Status=null;
                     bool applied=TryAssign(pending.id,path,true,out error);
                     if(!applied)Status=error;
-                    else if(Status==null)Status="按键已更新";
+                    else if(Status==null)Status=T("按键已更新");
                 })
                 .OnComplete(op=>Finish())
-                .OnCancel(op=>{Status="已取消换绑";Finish();});
+                .OnCancel(op=>{Status=T("已取消换绑");Finish();});
             operation.Start();Changed?.Invoke();
         }
         private void Finish()
@@ -149,7 +150,7 @@ namespace ArcaneArchive.Core
         public void RestoreDefaults()
         {
             Cancel();foreach(var e in entries)e.action.RemoveBindingOverride(e.index);
-            Status="已恢复默认按键";suppressedFrame=Time.frameCount;Save();Changed?.Invoke();
+            Status=T("已恢复默认按键");suppressedFrame=Time.frameCount;Save();Changed?.Invoke();
         }
         private void Save()
         {
@@ -163,7 +164,7 @@ namespace ArcaneArchive.Core
                 File.WriteAllText(temporary,JsonUtility.ToJson(new SavedBindings{bindings=saved.ToArray()},true));
                 if(File.Exists(SavePath))File.Replace(temporary,SavePath,null);else File.Move(temporary,SavePath);
             }
-            catch(Exception e){Status="按键已生效，配置保存失败";Debug.LogWarning("Input binding save failed: "+e.Message);}
+            catch(Exception e){Status=T("按键已生效，配置保存失败");Debug.LogWarning("Input binding save failed: "+e.Message);}
         }
         private void Load()
         {

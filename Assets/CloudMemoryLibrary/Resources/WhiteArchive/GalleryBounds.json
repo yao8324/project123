@@ -1,0 +1,154 @@
+{
+ "bounds": [
+  {
+   "name": "Solid",
+   "x": 0,
+   "y": -0.115,
+   "z": -3,
+   "width": 13.6,
+   "height": 0.23,
+   "depth": 6,
+   "tilt": 0
+  },
+  {
+   "name": "Solid",
+   "x": -6.87,
+   "y": 3.8,
+   "z": -3,
+   "width": 0.18,
+   "height": 7.6,
+   "depth": 6,
+   "tilt": 0
+  },
+  {
+   "name": "Stack",
+   "x": -5.91,
+   "y": 2.95,
+   "z": -1.19,
+   "width": 0.87,
+   "height": 5.9,
+   "depth": 2.04,
+   "tilt": 0
+  },
+  {
+   "name": "Solid",
+   "x": -5.79,
+   "y": 0.22,
+   "z": -4,
+   "width": 1.03,
+   "height": 0.44,
+   "depth": 2.7,
+   "tilt": 0
+  },
+  {
+   "name": "Lamp",
+   "x": -5.48,
+   "y": 0.965,
+   "z": -2.38,
+   "width": 0.17,
+   "height": 1.93,
+   "depth": 0.17,
+   "tilt": 0
+  },
+  {
+   "name": "West Solid",
+   "x": -3.7,
+   "y": 2.6,
+   "z": 0.424,
+   "width": 3.55,
+   "height": 5.2,
+   "depth": 0.86,
+   "tilt": 0
+  },
+  {
+   "name": "West Upper cases",
+   "x": -3.7,
+   "y": 4.92,
+   "z": 0.20399999999999996,
+   "width": 3.45,
+   "height": 1.84,
+   "depth": 0.54,
+   "tilt": 0
+  },
+  {
+   "name": "West Bay A",
+   "x": -3.7,
+   "y": 1.1,
+   "z": 0.039000000000000035,
+   "width": 3.33,
+   "height": 2.2,
+   "depth": 0.42,
+   "tilt": 0
+  },
+  {
+   "name": "Solid",
+   "x": 6.87,
+   "y": 3.8,
+   "z": -3,
+   "width": 0.18,
+   "height": 7.6,
+   "depth": 6,
+   "tilt": 0
+  },
+  {
+   "name": "Stack",
+   "x": 5.91,
+   "y": 2.95,
+   "z": -1.19,
+   "width": 0.87,
+   "height": 5.9,
+   "depth": 2.04,
+   "tilt": 0
+  },
+  {
+   "name": "Solid",
+   "x": 5.79,
+   "y": 0.22,
+   "z": -4,
+   "width": 1.03,
+   "height": 0.44,
+   "depth": 2.7,
+   "tilt": 0
+  },
+  {
+   "name": "Lamp",
+   "x": 5.48,
+   "y": 0.965,
+   "z": -2.38,
+   "width": 0.17,
+   "height": 1.93,
+   "depth": 0.17,
+   "tilt": 0
+  },
+  {
+   "name": "East Solid",
+   "x": 3.7,
+   "y": 2.6,
+   "z": 0.424,
+   "width": 3.55,
+   "height": 5.2,
+   "depth": 0.86,
+   "tilt": 0
+  },
+  {
+   "name": "East Upper cases",
+   "x": 3.7,
+   "y": 4.92,
+   "z": 0.20399999999999996,
+   "width": 3.45,
+   "height": 1.84,
+   "depth": 0.54,
+   "tilt": 0
+  },
+  {
+   "name": "East Bay D",
+   "x": 3.7,
+   "y": 1.1,
+   "z": 0.039000000000000035,
+   "width": 3.33,
+   "height": 2.2,
+   "depth": 0.42,
+   "tilt": 0
+  }
+ ]
+}

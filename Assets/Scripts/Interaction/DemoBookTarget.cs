@@ -1,4 +1,5 @@
-﻿using ArcaneArchive.Knowledge;
+﻿using static ArcaneArchive.Core.RiftText;
+using ArcaneArchive.Knowledge;
 using ArcaneArchive.UI;
 using UnityEngine;
 namespace ArcaneArchive.Interaction
@@ -14,7 +15,7 @@ namespace ArcaneArchive.Interaction
             {
                 if(!record)return "";
                 var bindings=FindFirstObjectByType<ArcaneArchive.Core.LibraryInputBindings>();
-                return record.title+"\n["+(bindings?bindings.Display("Interact"):"E")+"] "+(record.opensTrial?"查看封印试炼":"查看书籍介绍");
+                return T(record.title)+"\n["+(bindings?bindings.Display("Interact"):"E")+"] "+(record.opensTrial?T("查看封印试炼"):T("查看书籍介绍"));
             }
         }
         public void Interact(PlayerInteractor interactor)

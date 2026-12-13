@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using TMPro;
 using UnityEngine.UI;
 using UnityEngine;
@@ -71,11 +72,12 @@ namespace ArcaneArchive.UI
 
         void BuildCampaignFieldPause(Transform page)
         {
-            BookLabel(page,"任务暂停",new Vector2(0,150),new Vector2(650,48),36,paper);
+            BookLabel(page,T("任务暂停"),new Vector2(0,150),new Vector2(650,48),36,paper);
             BookLabel(page,Campaign.FieldObjective,new Vector2(0,95),new Vector2(650,38),24,brass);
             BookLabel(page,Campaign.FieldDetail,new Vector2(0,37),new Vector2(650,65),22,paper);
-            BookButton(page,"继续任务",new Vector2(0,-66),new Vector2(360,48),Resume,true,false);
-            BookButton(page,"结束任务并返回书页",new Vector2(0,-132),new Vector2(360,42),Campaign.ReturnToBook,false,false);
+            BookButton(page,T("继续任务"),new Vector2(0,-66),new Vector2(360,48),Resume,true,false);
+            BookButton(page,T("设置"),new Vector2(0,-190),new Vector2(360,42),()=>ShowPage(Page.Settings),false,false);
+            BookButton(page,T("结束任务并返回书页"),new Vector2(0,-132),new Vector2(360,42),Campaign.ReturnToBook,false,false);
         }
 
         Transform BuildBookFrame(string pageName)
@@ -92,31 +94,32 @@ namespace ArcaneArchive.UI
             const float column=-68, width=565;
             int split=campaign.definition.book.title.IndexOf('/');
             string title=split>=0?campaign.definition.book.title.Substring(0,split).TrimEnd():campaign.definition.book.title;
-            var heading=BookLabel(front,title,new Vector2(column,190),new Vector2(width,63),49,paper);
+            var heading=BookLabel(front,T(title),new Vector2(column,190),new Vector2(width,63),49,paper);
             heading.fontStyle=TMPro.FontStyles.Bold;
-            var subtitle=BookLabel(front,"RIFTWATCH",new Vector2(column,143),new Vector2(width,28),20,new Color(.73f,.65f,.53f));
+            var subtitle=BookLabel(front,LibraryLanguage.IsEnglish ? "WATCHTOWER ARCHIVE" : "RIFTWATCH",new Vector2(column,143),new Vector2(width,28),20,new Color(.73f,.65f,.53f));
             subtitle.characterSpacing=4;
             BookDecoration(front,"Heading rule",new Vector2(column,117),new Vector2(width,1),new Color(.34f,.281f,.211f));
 
-            BookButton(front,"开始故事",new Vector2(column,77),new Vector2(width,51),()=>campaign.StartChapter(0,true),true);
-            BookLabel(front,"单章练习",new Vector2(column,29),new Vector2(width,25),19,new Color(.77f,.699f,.593f));
+            BookButton(front,T("开始故事"),new Vector2(column,77),new Vector2(width,51),()=>campaign.StartChapter(0,true),true);
+            BookLabel(front,T("单章练习"),new Vector2(column,29),new Vector2(width,25),19,new Color(.77f,.699f,.593f));
             for(int i=0;i<campaign.definition.chapters.Length;i++)
             {
                 int index=i;
-                string chapter=campaign.definition.chapters[i].title.Replace(" · ","  ");
+                string chapter=T(campaign.definition.chapters[i].title).Replace(" · ","  ");
                 BookButton(front,chapter,new Vector2(column,-8-i*48),new Vector2(width,40),()=>campaign.StartChapter(index,false));
             }
 
-            BookButton(front,"在线档案馆",new Vector2(-285,-181),new Vector2(130,37),campaign.OpenSharedArchive);
+            BookButton(front,T("在线档案馆"),new Vector2(-285,-181),new Vector2(130,37),campaign.OpenSharedArchive);
             if(campaign.HasReport)
-                BookButton(front,"查看修复报告",new Vector2(-142,-181),new Vector2(135,37),campaign.OpenReport);
+                BookButton(front,T("查看修复报告"),new Vector2(-142,-181),new Vector2(135,37),campaign.OpenReport);
             if (MemoryLibraryFlow.CanReturnToBedroom)
-                BookButton(front,"返回房间",new Vector2(9,-181),new Vector2(112,37),MemoryLibraryFlow.ReturnToBedroom);
+                BookButton(front,T("返回房间"),new Vector2(9,-181),new Vector2(112,37),MemoryLibraryFlow.ReturnToBedroom);
             else if(CurrentPage==Page.Menu)
-                BookButton(front,"退出游戏",new Vector2(9,-181),new Vector2(112,37),()=>ShowPage(Page.Exit));
-            BookButton(front,"记忆上传阵",new Vector2(150,-181),new Vector2(135,37),BeginArchiveExploration);
-            BookButton(front,"检索馆藏",new Vector2(294,-181),new Vector2(120,37),()=>ShowPage(Page.Search));
-            BookButton(front,"返回",new Vector2(294,-229),new Vector2(119,37),HandleEscape);
+                BookButton(front,T("退出游戏"),new Vector2(9,-181),new Vector2(112,37),()=>ShowPage(Page.Exit));
+            BookButton(front,T("记忆上传阵"),new Vector2(150,-181),new Vector2(135,37),BeginArchiveExploration);
+            BookButton(front,T("检索馆藏"),new Vector2(294,-181),new Vector2(120,37),()=>ShowPage(Page.Search));
+            BookButton(front,T("设置"),new Vector2(-285,-229),new Vector2(130,37),()=>ShowPage(Page.Settings));
+            BookButton(front,T("返回"),new Vector2(294,-229),new Vector2(119,37),HandleEscape);
         }
 
         GameObject BookDecoration(Transform parent,string name,Vector2 position,Vector2 size,Color color)
@@ -148,6 +151,7 @@ namespace ArcaneArchive.UI
             colors.pressedColor=primary?new Color(.58f,.455f,.28f):BookPanelStyle.Pressed;
             button.colors=colors;
             if(action!=null)button.onClick.AddListener(action);
+            if (size.x <= 140 && LibraryLanguage.IsEnglish) left=false;
             var label=Label(face.transform,title,left?new Vector2(13,0):Vector2.zero,
                 size-new Vector2(left?26:12,4),primary?25:19,primary?new Color(.118f,.087f,.057f):paper);
             if(left)label.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
@@ -182,14 +186,14 @@ namespace ArcaneArchive.UI
                 bool hasSpeaker=!string.IsNullOrEmpty(panel.speaker);
                 if(hasSpeaker)
                 {
-                    var name=Label(caption.transform,panel.speaker,new Vector2(0,32),new Vector2(240,16),14,brass);
+                    var name=Label(caption.transform,T(panel.speaker),new Vector2(0,32),new Vector2(240,16),14,brass);
                     name.alignment=TextAlignmentOptions.Left;
                 }
-                var text=Label(caption.transform,panel.caption,new Vector2(0,hasSpeaker?-10:0),
+                var text=Label(caption.transform,T(panel.caption),new Vector2(0,hasSpeaker?-10:0),
                     new Vector2(240,hasSpeaker?60:80),17,paper);
                 text.alignment=hasSpeaker?TextAlignmentOptions.TopLeft:TextAlignmentOptions.MidlineLeft;
                 text.enableAutoSizing=true;
-                text.fontSizeMin=14;
+                text.fontSizeMin=LibraryLanguage.IsEnglish?11:14;
                 text.fontSizeMax=17;
                 contents[i].SetActive(i==0);
                 frames[i].color=i==0?brass:BookPanelStyle.Tooling * .55f;
@@ -198,7 +202,7 @@ namespace ArcaneArchive.UI
             int revealed=1;
             string finalLabel=Campaign.ContinueLabel;
             Button advance=null;
-            advance=Button(parent,panels.Length>1?"下一格":finalLabel,new Vector2(180,-176),new Vector2(270,46),()=>
+            advance=Button(parent,panels.Length>1?T("下一格"):finalLabel,new Vector2(180,-176),new Vector2(270,46),()=>
             {
                 if(revealed>=contents.Length){Campaign.ContinueStory();return;}
                 frames[revealed-1].color=new Color(.43f,.34f,.25f);
@@ -244,7 +248,7 @@ namespace ArcaneArchive.UI
             var caption = Label(sheet.transform, "", new Vector2(0, 14), new Vector2(242, 160), 22, textColor);
             caption.alignment = TextAlignmentOptions.TopLeft;
             caption.enableAutoSizing = true;
-            caption.fontSizeMin = 17;
+            caption.fontSizeMin = LibraryLanguage.IsEnglish ? 14 : 17;
             caption.fontSizeMax = 22;
             var pagination = Label(sheet.transform, "", new Vector2(-54, -115), new Vector2(135, 29), 16, textColor);
             int page = 0;
@@ -256,20 +260,20 @@ namespace ArcaneArchive.UI
                 var panel = panels[page];
                 image.texture = panel.sheet;
                 image.uvRect = ComicUv(panel, 492f / 298f);
-                speaker.text = panel.speaker;
-                caption.text = panel.caption;
+                speaker.text = T(panel.speaker);
+                caption.text = T(panel.caption);
                 pagination.text = (page + 1) + " / " + panels.Length;
                 previous.gameObject.SetActive(page > 0);
                 advance.GetComponentInChildren<TMP_Text>().text =
-                    page == panels.Length - 1 ? Campaign.ContinueLabel : "下一格";
+                    page == panels.Length - 1 ? Campaign.ContinueLabel : T("下一格");
             }
 
-            previous = Button(sheet.transform, "上一格", new Vector2(70, -115), new Vector2(92, 34), () =>
+            previous = Button(sheet.transform, T("上一格"), new Vector2(70, -115), new Vector2(92, 34), () =>
             {
                 page--;
                 DisplayPage();
             });
-            advance = BookButton(parent, "下一格", new Vector2(246, -176), new Vector2(270, 46), () =>
+            advance = BookButton(parent, T("下一格"), new Vector2(246, -176), new Vector2(270, 46), () =>
             {
                 if (page == panels.Length - 1)
                 {
@@ -291,7 +295,7 @@ namespace ArcaneArchive.UI
             {
                 if (Campaign.UsesPagedComic) BuildPagedCampaignComic(p, Campaign.StoryPanels);
                 else BuildCampaignComic(p, Campaign.StoryPanels);
-                if(!Campaign.ReturnsToBook)Button(p,"返回书页",new Vector2(-180,-176),new Vector2(270,46),Campaign.ReturnToBook);
+                if(!Campaign.ReturnsToBook)Button(p,T("返回书页"),new Vector2(-180,-176),new Vector2(270,46),Campaign.ReturnToBook);
                 footer.text="";
                 return;
             }
@@ -307,21 +311,21 @@ namespace ArcaneArchive.UI
             else
             {
                 BookButton(p,Campaign.ContinueLabel,new Vector2(246,-172),new Vector2(272,46),()=>Campaign.ContinueStory(),true,false);
-                Button(p,"返回书页",new Vector2(-252,-172),new Vector2(232,46),Campaign.ReturnToBook);
+                Button(p,T("返回书页"),new Vector2(-252,-172),new Vector2(232,46),Campaign.ReturnToBook);
             }
-            if(Campaign.ContinueLabel=="查阅维护手册")
-                Button(p,"浏览共享档案",new Vector2(0,-219),new Vector2(260,39),Campaign.OpenSharedArchive);
+            if(Campaign.ContinueLabel==T("查阅维护手册"))
+                Button(p,T("浏览共享档案"),new Vector2(0,-219),new Vector2(260,39),Campaign.OpenSharedArchive);
             footer.text="";
         }
         void BuildCampaignResult(Transform p)
         {
             bool won=Encounter.CurrentState==BossEncounter.State.Won;
-            Label(p,won?(Encounter.FightSkipped?"已跳过战斗":"本章战斗完成"):"本次挑战失败",new Vector2(0,120),new Vector2(820,60),34,brass);
-            Label(p,Campaign.Chapter.title+"\n"+(won?"修复小组发来了进度。翻到下一页。":"观察预警，格挡和侧移；重试会恢复生命与场地。"),new Vector2(0,30),new Vector2(840,110),23,paper);
-            if(won)Button(p,Campaign.Sequential?"查看战后记录":"查看战后剧情",new Vector2(0,-68),new Vector2(440,48),()=>Campaign.AdvanceAfterVictory());
-            Button(p,"重试本关",new Vector2(-180,-140),new Vector2(270,46),()=>Encounter.Retry());
-            Button(p,"返回书页",new Vector2(180,-140),new Vector2(270,46),Campaign.ReturnToBook);
-            footer.text="第 "+(Campaign.ChapterIndex+1)+" 章 / 3";
+            Label(p,won?(Encounter.FightSkipped?T("已跳过战斗"):T("本章战斗完成")):T("本次挑战失败"),new Vector2(0,120),new Vector2(820,60),34,brass);
+            Label(p,T(Campaign.Chapter.title)+"\n"+(won?T("修复小组发来了进度。翻到下一页。"):T("观察预警，格挡和侧移；重试会恢复生命与场地。")),new Vector2(0,30),new Vector2(840,110),23,paper);
+            if(won)Button(p,Campaign.Sequential?T("查看战后记录"):T("查看战后剧情"),new Vector2(0,-68),new Vector2(440,48),()=>Campaign.AdvanceAfterVictory());
+            Button(p,T("重试本关"),new Vector2(-180,-140),new Vector2(270,46),()=>Encounter.Retry());
+            Button(p,T("返回书页"),new Vector2(180,-140),new Vector2(270,46),Campaign.ReturnToBook);
+            footer.text=T("第 ")+(Campaign.ChapterIndex+1)+T(" 章 / 3");
         }
     }
 }

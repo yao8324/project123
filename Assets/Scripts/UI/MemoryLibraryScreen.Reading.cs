@@ -17,8 +17,13 @@ namespace ArcaneArchive.UI
         private bool handlingBook;
         private int readingIndex = -1;
 
-        private static readonly Vector3 ReadingPosition = new(.275f, -.104f, .575f);
+        private static readonly Vector3 ReadingPosition = new(.263f, -.049f, .575f);
         private static readonly Quaternion ReadingRotation = Quaternion.Euler(22, -13, 5);
+        private static readonly Vector3 RightGrip = new(.180f, -.125f, -.015f);
+        private static readonly Vector3 ClosedGrip = RightGrip + Vector3.back * .035f;
+        private static readonly Quaternion ShelfRotation = Quaternion.Euler(3, -5, -3);
+        private Vector3 pickup;
+        private float pickupScale;
         private const float CoverClosed = -175;
         private const float CoverOpen = -11;
 
@@ -37,34 +42,43 @@ namespace ArcaneArchive.UI
             leftHand = pose.Find("Left hand");
             rightHand = pose.Find("Right hand");
             movingCover.localRotation = Quaternion.Euler(0, CoverClosed, 0);
-            var shelfPosition = view.transform.InverseTransformPoint(shelf.position);
-            var pickedPosition = shelfPosition - new Vector3(.075f, 0, .025f);
-            pose.localPosition = pickedPosition;
-            pose.localRotation = Quaternion.Euler(0, -76, 0);
-            pose.localScale = Vector3.one * .80f;
+            // Viewmodel space is independent of the shelving. Match the selected cover's
+            // projection at arm's length so a distant shelf cannot expose a floating sleeve.
+            Vector3 centre = view.transform.InverseTransformPoint(shelf.position);
+            float range = Mathf.Max(.08f, centre.z);
+            float reachDepth = Mathf.Clamp(range * .48f, .43f, .55f);
+            var projected = seated ? new Vector3(.17f, -.3f, .44f) : centre * (reachDepth / range);
+            projected.x = Mathf.Clamp(projected.x, -.12f, .12f);
+            projected.y = Mathf.Clamp(projected.y, -.085f, .065f);
+            pickupScale = Mathf.Clamp(shelf.lossyScale.y / .329f * reachDepth / range, .83f, 1.09f);
+            pickup = projected - ShelfRotation * (Vector3.right * (.104f * pickupScale));
+            pose.SetLocalPositionAndRotation(pickup, ShelfRotation);
+            pose.localScale = Vector3.one * pickupScale;
             foreach (var renderer in pose.GetComponentsInChildren<Renderer>(true))
                 renderer.enabled = renderer.transform.IsChildOf(rightHand);
-            rightHand.localPosition = new Vector3(.28f, -.47f, -Mathf.Max(.28f, shelfPosition.z * .65f));
+            rightHand.localPosition = new Vector3(.38f, -.58f, -.206f);
             leftHand.localPosition = new Vector3(-.38f, -.48f, -.12f);
 
             Vector3 reach = rightHand.localPosition;
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .29f)
             {
-                rightHand.localPosition = Vector3.Lerp(reach, new Vector3(.10f, -.093f, -.028f), Ease(t));
+                rightHand.localPosition = Vector3.Lerp(reach, ClosedGrip, Ease(t));
                 yield return null;
             }
 
-            shelfBookInHand.SetActive(false);
+            if (!seated) shelfBookInHand.SetActive(false);
             foreach (var renderer in pose.GetComponentsInChildren<Renderer>(true))
                 renderer.enabled = true;
+            UpdateGrip(0);
             var startRotation = pose.localRotation;
-            var tucked = ReadingPosition - new Vector3(.06f, .045f, 0);
+            var tucked = ReadingPosition - new Vector3(.122f, .03f, .032f);
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .42f)
             {
                 float blend = Ease(t);
-                pose.localPosition = Vector3.Lerp(pickedPosition, tucked, blend);
+                pose.localPosition = Vector3.Lerp(pickup, tucked, blend)
+                    + new Vector3(.014f, -.028f, -.056f) * Mathf.Sin(blend * Mathf.PI);
                 pose.localRotation = Quaternion.Slerp(startRotation, ReadingRotation, blend);
-                pose.localScale = Vector3.one * Mathf.Lerp(.80f, 1, blend);
+                pose.localScale = Vector3.one * Mathf.Lerp(pickupScale, 1, blend);
                 yield return null;
             }
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .30f)
@@ -81,7 +95,7 @@ namespace ArcaneArchive.UI
             UpdateGrip(1);
             readingIndex = index;
             handlingBook = false;
-            ReadBook(index, 0);
+            ReadBook(index, bookmarks.TryGetValue(books[index],out var page) ? page : 0);
         }
 
         private IEnumerator PutBookBack()
@@ -95,6 +109,7 @@ namespace ArcaneArchive.UI
                 pageMotion = null;
                 turningLeaf.gameObject.SetActive(false);
             }
+            int finished = readingIndex;
             readingIndex = -1;
             var pose = heldBook.transform;
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .27f)
@@ -104,20 +119,30 @@ namespace ArcaneArchive.UI
                 UpdateGrip(1 - blend);
                 yield return null;
             }
-            var target = view.transform.InverseTransformPoint(shelfBookInHand.transform.position) - new Vector3(.075f, 0, .025f);
+            var from = pose.localPosition;
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .37f)
             {
                 float blend = Ease(t);
-                pose.localPosition = Vector3.Lerp(ReadingPosition, target, blend);
-                pose.localRotation = Quaternion.Slerp(ReadingRotation, Quaternion.Euler(0, -76, 0), blend);
-                pose.localScale = Vector3.one * Mathf.Lerp(1, .80f, blend);
+                pose.localPosition = Vector3.Lerp(from, pickup, blend)
+                    + new Vector3(.014f, -.028f, -.056f) * Mathf.Sin(blend * Mathf.PI);
+                pose.localRotation = Quaternion.Slerp(ReadingRotation, ShelfRotation, blend);
+                pose.localScale = Vector3.one * Mathf.Lerp(1, pickupScale, blend);
                 yield return null;
             }
             shelfBookInHand.SetActive(true);
+            foreach (var part in pose.GetComponentsInChildren<Renderer>(true))
+                part.enabled = part.transform.IsChildOf(rightHand);
+            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .21f)
+            {
+                rightHand.localPosition = Vector3.Lerp(ClosedGrip, new Vector3(.38f, -.58f, -.206f), Ease(t));
+                yield return null;
+            }
             Destroy(heldBook);
             bookCamera.enabled = false;
             heldBook = shelfBookInHand = null;
             handlingBook = false;
+            if (!seated && (guided || highlightedBook==finished))
+                LeadTo(guided ? Stop.Lounge : Stop.None, false);
             CloseCard();
         }
 
@@ -134,7 +159,10 @@ namespace ArcaneArchive.UI
             {
                 float a = forward ? Ease(t) : 1 - Ease(t);
                 turningLeaf.localRotation = Quaternion.Euler(0, Mathf.Lerp(1, 172, a), 0);
-                rightHand.localPosition = new Vector3(.180f - .085f * Mathf.Sin(t * Mathf.PI), -.125f, -.015f - .046f * Mathf.Sin(t * Mathf.PI));
+                // Release the fore-edge before the leaf passes the thumb.
+                float release = Mathf.Sin(t * Mathf.PI);
+                rightHand.localPosition = RightGrip + new Vector3(.036f, -.019f, -.045f) * release;
+                rightHand.localRotation = Quaternion.Euler(0, -14 * release, -7 * release);
                 yield return null;
             }
             turningLeaf.gameObject.SetActive(false);
@@ -145,10 +173,14 @@ namespace ArcaneArchive.UI
 
         private void UpdateGrip(float openness)
         {
-            leftHand.localPosition = Vector3.Lerp(new Vector3(-.015f, -.215f, -.12f),
-                new Vector3(-.179f, -.126f, -.015f), openness);
-            rightHand.localPosition = Vector3.Lerp(new Vector3(.100f, -.093f, -.028f),
-                new Vector3(.180f, -.125f, -.015f), openness);
+            var board = movingCover.localRotation;
+            // Preserve contact on the angled board, including the depth of its outside edge.
+            float catchBoard = Ease(Mathf.InverseLerp(.52f, .98f, openness));
+            leftHand.localRotation = Quaternion.Slerp(Quaternion.identity, board, catchBoard);
+            leftHand.localPosition = Vector3.Lerp(new Vector3(-.21f, -.43f, -.13f),
+                board * new Vector3(-.180f, -.118f, -.015f), catchBoard);
+            rightHand.localPosition = Vector3.Lerp(ClosedGrip, RightGrip, Ease(openness * 3));
+            rightHand.localRotation = Quaternion.identity;
         }
 
         private void FreezeSelection()

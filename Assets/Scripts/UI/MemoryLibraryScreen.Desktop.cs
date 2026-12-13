@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.LibraryLanguage;
 using System;
 using ArcaneArchive.Core;
 using TMPro;
@@ -42,15 +43,15 @@ namespace ArcaneArchive.UI
             background.texture = wallpaper;
             background.raycastTarget = false;
 
-            DesktopIcon(card, "档案文件", new Vector2(-419, 191), new Vector2(142, 82), DesktopItem.Files, true);
+            DesktopIcon(card, L("档案文件", "Archive"), new Vector2(-419, 191), new Vector2(142, 82), DesktopItem.Files, true);
             if (desktopWindow == DesktopWindow.None)
-                LeftDesktopText(card, "Open archive hint", "双击「档案文件」查找《裂隙守望》",
+                LeftDesktopText(card, "Open archive hint", L("双击「档案文件」查找《裂隙守望》", "Double-click Archive to find Riftwatch."),
                     new Vector2(-303, 129), new Vector2(366, 34), DesktopCloud);
             var dock = Panel(card, "Taskbar", new Vector2(0, -270), new Vector2(1050, 50), DesktopNavy);
-            DesktopButton(dock, "档案文件", new Vector2(-410, 0), new Vector2(134, 36), DesktopTeal, Color.white, ToggleFiles).name = "ArchiveTaskbar";
-            DesktopButton(dock, "离开电脑", new Vector2(405, 0), new Vector2(136, 36), DesktopTeal, Color.white, CloseCard);
+            DesktopButton(dock, L("档案文件", "Archive"), new Vector2(-410, 0), new Vector2(134, 36), DesktopTeal, Color.white, ToggleFiles).name = "ArchiveTaskbar";
+            DesktopButton(dock, L("离开电脑", "Leave PC"), new Vector2(405, 0), new Vector2(136, 36), DesktopTeal, Color.white, CloseCard);
             if (seated)
-                DesktopButton(dock, "起身", new Vector2(274, 0), new Vector2(96, 36), DesktopTeal, Color.white, StandUp);
+                DesktopButton(dock, L("起身", "Get up"), new Vector2(274, 0), new Vector2(96, 36), DesktopTeal, Color.white, StandUp);
             Text(dock, "System time", DateTime.Now.ToString("HH:mm"), new Vector2(495, 0), new Vector2(48, 34), 15, DesktopCloud);
             if (desktopWindow != DesktopWindow.None) DrawFileWindow();
         }
@@ -59,36 +60,36 @@ namespace ArcaneArchive.UI
         {
             var frame = Panel(card, "File window", new Vector2(59, 20), new Vector2(802, 439), DesktopCloud);
             var bar = Panel(frame, "Title bar", new Vector2(0, 200), new Vector2(802, 39), DesktopNavy);
-            LeftDesktopText(bar, "Title", "档案浏览器", new Vector2(-260, 0), new Vector2(246, 32), Color.white);
+            LeftDesktopText(bar, "Title", L("档案浏览器", "File Explorer"), new Vector2(-260, 0), new Vector2(246, 32), Color.white);
             DesktopButton(bar, "—", new Vector2(327, 0), new Vector2(42, 31), DesktopTeal, Color.white, MinimizeFiles);
             DesktopButton(bar, "×", new Vector2(374, 0), new Vector2(42, 31), DesktopTeal, Color.white, CloseFiles);
 
             var location = Panel(frame, "Location bar", new Vector2(0, 154), new Vector2(780, 40), Color.white);
             DesktopButton(location, "←", new Vector2(-349, 0), new Vector2(59, 30), DesktopCloud, DesktopNavy, OpenFiles);
-            string path = desktopWindow == DesktopWindow.RiftFolder ? "档案文件  /  剧情档案  /  裂隙守望" : "档案文件  /  剧情档案";
+            string path = desktopWindow == DesktopWindow.RiftFolder ? L("档案文件  /  剧情档案  /  裂隙守望", "Archive  /  Stories  /  Riftwatch") : L("档案文件  /  剧情档案", "Archive  /  Stories");
             LeftDesktopText(location, "Location", path, new Vector2(-26, 0), new Vector2(555, 34), DesktopNavy);
 
             var side = Panel(frame, "Navigation", new Vector2(-308, -17), new Vector2(160, 292), new Color32(219, 233, 232, 255));
-            DesktopButton(side, "剧情档案", new Vector2(0, 104), new Vector2(139, 38), DesktopSelected, DesktopNavy, OpenFiles);
+            DesktopButton(side, L("剧情档案", "Stories"), new Vector2(0, 104), new Vector2(139, 38), DesktopSelected, DesktopNavy, OpenFiles);
             var list = Panel(frame, "File list", new Vector2(88, -15), new Vector2(608, 289), Color.white);
-            LeftDesktopText(list, "File headings", "名称                                           类型",
+            LeftDesktopText(list, "File headings", L("名称                                           类型", "Name                                     Type"),
                 new Vector2(-4, 121), new Vector2(563, 32), DesktopNavy);
 
             if (desktopWindow == DesktopWindow.Files)
-                DesktopIcon(list, "裂隙守望                                    文件夹", new Vector2(0, 72),
+                DesktopIcon(list, L("裂隙守望                                    文件夹", "Riftwatch                                Folder"), new Vector2(0, 72),
                     new Vector2(564, 54), DesktopItem.RiftFolder, false);
             else
-                DesktopIcon(list, "裂隙守望                                    游戏档案", new Vector2(0, 72),
+                DesktopIcon(list, L("裂隙守望                                    游戏档案", "Riftwatch                                Game"), new Vector2(0, 72),
                     new Vector2(564, 54), DesktopItem.RiftGame, false);
 
             var foot = Panel(frame, "Status bar", new Vector2(0, -192), new Vector2(780, 42), new Color32(219, 233, 232, 255));
             LeftDesktopText(foot, "Selection information", selectedDesktopItem == DesktopItem.None
-                ? "双击列表项打开" : "按 Enter 打开选中的项目",
+                ? L("双击列表项打开", "Double-click an item to open it.") : L("按 Enter 打开选中的项目", "Press Enter to open the selection."),
                 new Vector2(-176, 0), new Vector2(398, 33), DesktopNavy);
             if (selectedDesktopItem == DesktopItem.RiftFolder)
-                DesktopButton(foot, "打开文件夹", new Vector2(267, 0), new Vector2(194, 33), DesktopTeal, Color.white, OpenRiftFolder);
+                DesktopButton(foot, L("打开文件夹", "Open folder"), new Vector2(267, 0), new Vector2(194, 33), DesktopTeal, Color.white, OpenRiftFolder);
             if (selectedDesktopItem == DesktopItem.RiftGame)
-                DesktopButton(foot, "打开《裂隙守望》", new Vector2(267, 0), new Vector2(194, 33), DesktopTeal, Color.white, MemoryLibraryFlow.EnterRiftwatch);
+                DesktopButton(foot, L("打开《裂隙守望》", "Open Riftwatch"), new Vector2(267, 0), new Vector2(194, 33), DesktopTeal, Color.white, MemoryLibraryFlow.EnterRiftwatch);
         }
 
         private void DesktopIcon(RectTransform root, string label, Vector2 position, Vector2 bounds, DesktopItem item, bool onWallpaper)
@@ -217,3 +218,4 @@ namespace ArcaneArchive.UI
         }
     }
 }
+

@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.LibraryLanguage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,29 +8,29 @@ namespace ArcaneArchive.Knowledge
 {
     internal static class ForbiddenBookFilePicker
     {
-        private static readonly string[] TextFilters = { "文本与 Markdown", "txt,md" };
+        private static string[] TextFilters => new[] { L("文本与 Markdown", "Text and Markdown"), "txt,md" };
 
         public static string SelectText()
         {
 #if UNITY_EDITOR
-            return UnityEditor.EditorUtility.OpenFilePanelWithFilters("选择禁书文本", "", TextFilters);
+            return UnityEditor.EditorUtility.OpenFilePanelWithFilters(L("选择禁书文本", "Choose a text to seal"), "", TextFilters);
 #elif UNITY_STANDALONE_WIN
-            var selection = OpenWindowsDialog("选择禁书文本", false);
+            var selection = OpenWindowsDialog(L("选择禁书文本", "Choose a text to seal"), false);
             return selection.Length == 0 ? string.Empty : selection[0];
 #else
-            throw new PlatformNotSupportedException("当前平台可使用示例禁书。");
+            throw new PlatformNotSupportedException(L("当前平台可使用示例禁书。", "Try the built-in sample on this platform."));
 #endif
         }
 
         public static string[] SelectVisitorFiles()
         {
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-            return OpenWindowsDialog("选择要加入馆藏的 TXT / Markdown 文件", true);
+            return OpenWindowsDialog(L("选择要加入馆藏的 TXT / Markdown 文件", "Choose TXT or Markdown files for your library"), true);
 #elif UNITY_EDITOR
-            var path = UnityEditor.EditorUtility.OpenFilePanelWithFilters("选择馆藏文本", "", TextFilters);
+            var path = UnityEditor.EditorUtility.OpenFilePanelWithFilters(L("选择馆藏文本", "Choose library documents"), "", TextFilters);
             return string.IsNullOrEmpty(path) ? Array.Empty<string>() : new[] { path };
 #else
-            throw new PlatformNotSupportedException("本地文件选择支持 Windows。请使用示例馆藏。");
+            throw new PlatformNotSupportedException(L("本地文件选择支持 Windows。请使用示例馆藏。", "Local file selection requires Windows. Try the sample library."));
 #endif
         }
 
@@ -51,7 +52,7 @@ namespace ArcaneArchive.Knowledge
                 {
                     Size = Marshal.SizeOf<OpenFileName>(),
                     Owner = GetActiveWindow(),
-                    Filter = "文本与 Markdown\0*.txt;*.md\0\0",
+                    Filter = L("文本与 Markdown\0*.txt;*.md\0\0", "Text and Markdown\0*.txt;*.md\0\0"),
                     FilterIndex = 1,
                     File = buffer,
                     FileCapacity = capacity,
@@ -62,7 +63,7 @@ namespace ArcaneArchive.Knowledge
                 if (!GetOpenFileNameW(ref dialog))
                 {
                     if (CommDlgExtendedError() != 0)
-                        throw new IOException("无法读取文件选择结果，请减少所选文件后重试。");
+                        throw new IOException(L("无法读取文件选择结果，请减少所选文件后重试。", "Could not read the selection. Try fewer files."));
                     return Array.Empty<string>();
                 }
 
@@ -116,3 +117,4 @@ namespace ArcaneArchive.Knowledge
 #endif
     }
 }
+

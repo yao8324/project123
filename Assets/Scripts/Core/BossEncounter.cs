@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System.Collections.Generic;
 using System.Linq;
 using ArcaneArchive.Player;
@@ -76,7 +77,7 @@ namespace ArcaneArchive.Core
         public float BattleTime => combatTime;
 
         float IPlayerCombatEncounter.MaxBossHealth => definition.health;
-        string IPlayerCombatEncounter.DisplayName => KnightMode?"裂隙化身 · 圣堂空甲"+PhaseLabel:definition.displayName+PhaseLabel;
+        string IPlayerCombatEncounter.DisplayName => KnightMode?T("裂隙化身 · 圣堂空甲")+PhaseLabel:T(definition.displayName)+PhaseLabel;
         string IPlayerCombatEncounter.CombatNarrative => KnightNarrative;
         Transform IPlayerCombatEncounter.EffectRoot => arena ? arena.effectRoot : null;
 

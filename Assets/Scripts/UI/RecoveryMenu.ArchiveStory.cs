@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using ArcaneArchive.Interaction;
 using ArcaneArchive.Visuals;
@@ -102,7 +103,7 @@ namespace ArcaneArchive.UI
             else
             {
                 SetStoryTarget(-1);
-                archiveStatus = "遗物已整理。旧日的工作记忆在掌纹里浮现，把它送进魔法阵。";
+                archiveStatus = T("遗物已整理。旧日的工作记忆在掌纹里浮现，把它送进魔法阵。");
             }
             return true;
         }

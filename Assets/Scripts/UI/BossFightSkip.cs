@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -52,9 +53,9 @@ namespace ArcaneArchive.UI
             BookPanelStyle.Draw(rect, BookPanelSize.Small, hover ? BookPanelStyle.Hover : BookPanelStyle.Toolbar);
             GUI.color = Color.white;
             bool clicked = false;
-            if (locked) GUI.Label(rect, "»  跳过", label);
-            else clicked = GUI.Button(rect, "»  跳过", label);
-            GUI.Label(new Rect(18, 58, 140, 24), locked ? "Esc 后点击 · F6" : "跳过本场战斗", hint);
+            if (locked) GUI.Label(rect, T("»  跳过"), label);
+            else clicked = GUI.Button(rect, T("»  跳过"), label);
+            GUI.Label(new Rect(18, 58, 140, 24), locked ? T("Esc 后点击 · F6") : T("跳过本场战斗"), hint);
             GUI.matrix = matrix;
             GUI.color = color;
             GUI.depth = depth;

@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using ArcaneArchive.Core;
 using TMPro;
 using UnityEngine;
@@ -64,32 +65,32 @@ namespace ArcaneArchive.UI
             if (!root || encounter==null || !combat) return;
             root.SetActive(!encounter.IsPaused && !encounter.IsFinished);
             entryFade.color=new Color(0,0,0,Mathf.Clamp01(1-encounter.BattleTime/.45f));
-            bossName.text = encounter.DisplayName;
+            bossName.text = T(encounter.DisplayName);
             bossFill.fillAmount = encounter.BossHealth / encounter.MaxBossHealth;
             playerFill.fillAmount = combat.Health / encounter.Definition.playerHealth;
-            staminaStatus.text=melee && melee.Exhausted?"体力耗尽  "+melee.ExhaustionRemaining.ToString("F1")+"s":combat.GuardBroken?"破防  "+combat.GuardBreakRemaining.ToString("F1")+"s":combat.GuardNeedsRelease?"松开防御键 · 重新格挡":combat.Guarding?"格挡中 · 攻防共用体力":"突进 / 攻击 / 防御共用体力";
-            life.text = "生命  " + Mathf.CeilToInt(combat.Health) + " / " + encounter.Definition.playerHealth;
+            staminaStatus.text=melee && melee.Exhausted?T("体力耗尽  ")+melee.ExhaustionRemaining.ToString("F1")+"s":combat.GuardBroken?T("破防  ")+combat.GuardBreakRemaining.ToString("F1")+"s":combat.GuardNeedsRelease?T("松开防御键 · 重新格挡"):combat.Guarding?T("格挡中 · 攻防共用体力"):T("突进 / 攻击 / 防御共用体力");
+            life.text = T("生命  ") + Mathf.CeilToInt(combat.Health) + " / " + encounter.Definition.playerHealth;
             var b = GetComponent<LibraryInputBindings>();
-            string absorb = b ? b.Display("Absorb") : "右键";
-            string fire = b ? b.Display("Attack") : "左键";
-            power.text = "封印力量  " + Mathf.RoundToInt(combat.Power) + "%\n吞印  " +
-                (combat.AbsorbCooldown > 0 ? combat.AbsorbCooldown.ToString("F1") + "s" : "就绪");
-            instruction.text = (b ? b.Display("Sprint") : "Shift") + " 突进    " + fire + " 连斩    " + absorb + " 举盾    I 装备    Esc 暂停";
+            string absorb = b ? b.Display("Absorb") : T("右键");
+            string fire = b ? b.Display("Attack") : T("左键");
+            power.text = T("封印力量  ") + Mathf.RoundToInt(combat.Power) + T("%\n吞印  ") +
+                (combat.AbsorbCooldown > 0 ? combat.AbsorbCooldown.ToString("F1") + "s" : T("就绪"));
+            instruction.text = (b ? b.Display("Sprint") : "Shift") + T(" 突进    ") + fire + T(" 连斩    ") + absorb + T(" 举盾    I 装备    Esc 暂停");
             if(melee && melee.loadout)
             {
                 staminaFill.fillAmount=melee.Stamina/melee.loadout.maxStamina;
                 staminaFill.color=melee.Exhausted || combat.GuardBroken || melee.Stamina<24?new Color(.9f,.28f,.18f):combat.Guarding?Gold:new Color(.36f,.67f,.50f);
-                staminaText.text="体力  "+Mathf.CeilToInt(melee.Stamina)+" / "+melee.loadout.maxStamina;
+                staminaText.text=T("体力  ")+Mathf.CeilToInt(melee.Stamina)+" / "+melee.loadout.maxStamina;
                 for(int i=0;i<4;i++)
                 {
                     var skill=melee.loadout.skills[i];float cooldown=melee.Cooldown(i);
                     skillBadges[i].Refresh(cooldown,skill.cooldown,!melee.Exhausted && melee.Stamina>=skill.stamina,encounter.BattleTime);
                 }
             }
-            narrative.text=encounter.CombatNarrative ?? "";
+            narrative.text=T(encounter.CombatNarrative) ?? "";
             bool hasNarrative=!string.IsNullOrEmpty(narrative.text);
             narrative.gameObject.SetActive(hasNarrative);narrativeBackdrop.gameObject.SetActive(hasNarrative);
-            message.text = encounter.Message ?? "";
+            message.text = T(encounter.Message) ?? "";
             bool showHints=BossPresentationSettings.ShowHints;
             message.gameObject.SetActive(showHints);
             instruction.gameObject.SetActive(showHints);

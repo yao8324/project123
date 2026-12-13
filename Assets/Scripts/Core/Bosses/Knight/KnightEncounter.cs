@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using System.Collections.Generic;
 using ArcaneArchive.Player;
@@ -50,8 +51,8 @@ namespace ArcaneArchive.Core
         public event Action<string> KnightStoryRequested;
         public bool KnightGuarding=>KnightMode && knightMove==KnightMove.Bastion &&
             (CurrentState==State.Telegraph || CurrentState==State.Attack);
-        public string PhaseLabel=>KnightMode?(Phase==2?" / 断流誓约":" / 守门誓约"):(Phase==2?" / 封印破裂":"");
-        public string ResultTitle=>KnightMode?(CurrentState==State.Won?"圣骑士试炼完成":"突破未成"):(CurrentState==State.Won?"封印已破":"再次被收容");
+        public string PhaseLabel=>KnightMode?(Phase==2?T(" / 断流誓约"):T(" / 守门誓约")):(Phase==2?T(" / 封印破裂"):"");
+        public string ResultTitle=>KnightMode?(CurrentState==State.Won?T("圣骑士试炼完成"):T("突破未成")):(CurrentState==State.Won?T("封印已破"):T("再次被收容"));
         public string ResultDescription=>KnightMode && !string.IsNullOrEmpty(knightDefinition.victoryNarrative)?(CurrentState==State.Won?knightDefinition.victoryNarrative:knightDefinition.defeatNarrative):KnightMode?"独立招式原型 · 本次结果不提交主线结局。\n观察锁向，用弹反、盾击、吞印和侧闪寻找反击。":
             CurrentState==State.Won?"典狱长倒下了。\n收容物编号零，正在离馆。":"你体内的力量尚未醒来。\n观察预警，吞噬禁页，再次挑战。";
 

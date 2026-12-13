@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using System.IO;
 using UnityEngine;
@@ -53,21 +54,21 @@ namespace ArcaneArchive.Core
         public bool HasReport => File.Exists(reportPath);
         public string ContinueLabel => step switch
         {
-            StoryStep.Prologue => "进入守望塔大厅",
-            StoryStep.Archive => "查阅维护手册",
-            StoryStep.Manual => "前往修复现场",
-            StoryStep.RelayComic => ChapterIndex == definition.chapters.Length - 1 ? "完成核心封印" : "前往下一处裂隙",
-            StoryStep.Ending or StoryStep.Report => "回到书页",
-            StoryStep.Aftermath when Sequential && !string.IsNullOrEmpty(Chapter.repairTask) => "返回大厅修复",
-            _ => "继续"
+            StoryStep.Prologue => T("进入守望塔大厅"),
+            StoryStep.Archive => T("查阅维护手册"),
+            StoryStep.Manual => T("前往修复现场"),
+            StoryStep.RelayComic => ChapterIndex == definition.chapters.Length - 1 ? T("完成核心封印") : T("前往下一处裂隙"),
+            StoryStep.Ending or StoryStep.Report => T("回到书页"),
+            StoryStep.Aftermath when Sequential && !string.IsNullOrEmpty(Chapter.repairTask) => T("返回大厅修复"),
+            _ => T("继续")
         };
         public bool ReturnsToBook => step == StoryStep.Ending || step == StoryStep.Report;
         internal bool UsesPagedComic => step == StoryStep.Archive || step == StoryStep.RelayComic || step == StoryStep.Ending;
 
         public bool FieldActive => fieldStation;
         public Vector3 FieldTarget => fieldStation ? fieldStation.transform.position : transform.position;
-        public string FieldObjective => findingManual ? "寻找维护手册" : Chapter?.repairTask;
-        public string FieldDetail => findingManual ? "沿大厅进入，找到发光档案台旁的修复领队。" : Chapter?.repairDetail;
+        public string FieldObjective => findingManual ? T("寻找维护手册") : T(Chapter?.repairTask);
+        public string FieldDetail => findingManual ? T("沿大厅进入，找到发光档案台旁的修复领队。") : T(Chapter?.repairDetail);
 
         BossEncounter encounter;
         FirstPersonController player;
@@ -106,11 +107,11 @@ namespace ArcaneArchive.Core
             if (!fieldStation || menu.IsOpen || !player.Bindings) return;
             bool reachable = CanReachFieldStation();
             string key=player.Bindings.Display("Interact");
-            string action=findingManual?"查阅维护手册":Chapter.repairTask;
+            string action=findingManual?T("查阅维护手册"):T(Chapter.repairTask);
             float distance=Vector2.Distance(new Vector2(transform.position.x,transform.position.z),
                 new Vector2(FieldTarget.x,FieldTarget.z));
-            string hint=reachable?"按 "+key+"  "+action:
-                "靠近后按 "+key+"  ·  "+Mathf.CeilToInt(distance)+" 米";
+            string hint=reachable?T("按 ")+key+"  "+action:
+                T("靠近后按 ")+key+"  ·  "+Mathf.CeilToInt(distance)+T(" 米");
             menu.ShowFieldObjective(FieldObjective, FieldDetail, hint);
         }
 
@@ -135,7 +136,7 @@ namespace ArcaneArchive.Core
         {
             if (!menu.TryReturnToCampaignEntrance())
             {
-                Error = "大厅入口暂不可用，请从书页重试。";
+                Error = T("大厅入口暂不可用，请从书页重试。");
                 Show(StoryTitle, Error, step);
                 return false;
             }
@@ -277,8 +278,8 @@ namespace ArcaneArchive.Core
         void Show(string title, string text, StoryStep nextStep, bool cinematic = false)
         {
             StopCinematic();
-            StoryTitle = title;
-            StoryText = text;
+            StoryTitle = T(title);
+            StoryText = T(text);
             StoryPanels=nextStep switch
             {
                 StoryStep.Prologue => definition.prologueComic,
@@ -397,10 +398,10 @@ namespace ArcaneArchive.Core
                 began = encounter.Begin();
             }
             if (began && Sequential && Chapter.knight)
-                Show("裂隙化身现身", "", StoryStep.ArenaReveal, true);
+                Show(T("裂隙化身现身"), "", StoryStep.ArenaReveal, true);
             if (!began)
             {
-                Error = "本关资源暂不可用，请返回书页重试。";
+                Error = T("本关资源暂不可用，请返回书页重试。");
                 Show(Chapter.title, Error, StoryStep.Briefing);
             }
             return began;
@@ -419,7 +420,7 @@ namespace ArcaneArchive.Core
 
         internal void ExternalSceneFailed(string message)
         {
-            Error = "关卡未能载入，请返回书页重试。";
+            Error = T("关卡未能载入，请返回书页重试。");
             Show(Chapter.title, Error, StoryStep.Briefing);
             Debug.LogError("Chapter load failed: " + message);
         }
@@ -435,7 +436,7 @@ namespace ArcaneArchive.Core
         void ShowAftermath()
         {
             Victories++;
-            Show(Chapter.title + " · 战后", Chapter.aftermath, StoryStep.Aftermath);
+            Show(T(Chapter.title) + T(" · 战后"), Chapter.aftermath, StoryStep.Aftermath);
         }
 
         void SaveReport()
@@ -448,7 +449,7 @@ namespace ArcaneArchive.Core
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
-                Error = "修复报告未能保存到本机。";
+                Error = T("修复报告未能保存到本机。");
                 Debug.LogWarning(Error + " " + error.Message);
             }
         }
@@ -474,7 +475,7 @@ namespace ArcaneArchive.Core
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
-                Show(definition.reportTitle, "本机的修复报告暂时无法读取。", StoryStep.Report);
+                Show(definition.reportTitle, T("本机的修复报告暂时无法读取。"), StoryStep.Report);
                 Debug.LogWarning(error.Message);
             }
         }

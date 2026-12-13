@@ -1,0 +1,322 @@
+using static ArcaneArchive.Core.LibraryLanguage;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ArcaneArchive.UI
+{
+    public sealed partial class MemoryLibraryScreen
+    {
+        private readonly List<Vector3> trail = new();
+        private ArchiveNavigator nav;
+        private Transform veil, horizon, runway;
+        private Material floorGlow;
+        private Material mist, gate, pathInk;
+        private LineRenderer ribbon;
+        private RectTransform overlay, compass, cue, toast, marker;
+        private TMP_Text heading, detail, caption, toastText, mapTitle, focusTag;
+        private bool mapHidden;
+        private float nextRoute, revealAt = -1, unlockTime, goalDistance;
+        private Vector3 routeOrigin;
+        private Stop currentStop;
+        private int currentFile;
+        private Vector3 focal, approach;
+        private Texture2D radar;
+        private const int MapSize = 192;
+        private readonly Color32[] pixels = new Color32[MapSize * MapSize];
+        private static readonly Color32 MapInk = new(36,34,62,255);
+        private static readonly Color32 MapPath = new(81,79,117,255);
+        private static readonly Color32 MapTarget = new(248,206,74,255);
+
+        private void RefreshFloor(bool open, float formerEdge)
+        {
+            if (!overlay) CreateDirections();
+            nav=new ArchiveNavigator(arrival.parent, stair);
+            if (iris) iris.gameObject.SetActive(false);
+            float offset = .92f;
+            horizon.position=new Vector3(0,3.44f,dock.position.z+entranceWall.position.z+offset);
+            veil.gameObject.SetActive(open && !reducedMotion);
+            veil.position=new Vector3(0,3.44f,formerEdge+offset);
+            gate.SetFloat("_Open",0);
+            runway.gameObject.SetActive(open);
+            if (open)
+            {
+                float length=veil.position.z-horizon.position.z;
+                runway.localScale=new Vector3(3.45f,length,1);
+                runway.SetPositionAndRotation(new Vector3(0,.016f,veil.position.z-length*.5f),Quaternion.Euler(90,0,0));
+                floorGlow.SetFloat("_Runway",length);
+                floorGlow.SetFloat("_Reveal",reducedMotion?1:0);
+            }
+            revealAt=-1;
+            unlockTime=Time.unscaledTime;
+            nextRoute=0;
+        }
+
+        private Transform FogPlane(string name,Material mat)
+        {
+            var plane=GameObject.CreatePrimitive(PrimitiveType.Quad);
+            plane.name=name;
+            plane.GetComponent<Collider>().enabled=false;
+            plane.GetComponent<MeshRenderer>().sharedMaterial=mat;
+            plane.transform.SetParent(arrival.parent,true);
+            plane.transform.localScale=new Vector3(13.62f,7.15f,1);
+            return plane.transform;
+        }
+
+        private void CreateDirections()
+        {
+            InstallDocent();
+            mist=new Material(Resources.Load<Shader>(ArchiveResources+"Mist"));
+            gate=new Material(mist);
+            horizon=FogPlane("Unopened archive",mist);
+            veil=FogPlane("Opening archive",gate);
+            pathInk=new Material(Resources.Load<Shader>(ArchiveResources+"Guide"));
+            floorGlow=new Material(pathInk);
+            runway=FogPlane("Gallery light strips",floorGlow);
+            ribbon=new GameObject("Violet directions",typeof(LineRenderer)).GetComponent<LineRenderer>();
+            ribbon.transform.SetParent(arrival.parent,true);
+            ribbon.transform.rotation=Quaternion.Euler(90,0,0);
+            ribbon.useWorldSpace=true;
+            ribbon.alignment=LineAlignment.TransformZ;
+            ribbon.textureMode=LineTextureMode.Tile;
+            ribbon.widthMultiplier=.31f;
+            ribbon.numCornerVertices=5;
+            ribbon.numCapVertices=3;
+            ribbon.sharedMaterial=pathInk;
+            ribbon.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+            ribbon.enabled=false;
+            overlay=Area(canvas,"Visitor guidance",Vector2.zero,Vector2.zero);
+            overlay.anchorMin=Vector2.zero; overlay.anchorMax=Vector2.one;
+            overlay.gameObject.AddComponent<CanvasGroup>().blocksRaycasts=false;
+            overlay.SetAsFirstSibling();
+            cue=Panel(overlay,"Guide step",new Vector2(196,-79),new Vector2(342,108),new Color32(30,27,57,253));
+            cue.anchorMin=cue.anchorMax=new Vector2(0,1);
+            Panel(cue,"Signal",new Vector2(-168,0),new Vector2(6,108),new Color32(152,119,255,255));
+            caption=Copy(cue,"",6,32,307,21,13,new Color32(190,172,255,255));
+            heading=Copy(cue,"",6,2,307,33,22,Color.white);
+            detail=Copy(cue,"",6,-30,307,23,15,Lavender);
+            compass=Area(overlay,"Floor map",new Vector2(-118,-118),new Vector2(176,176));
+            compass.anchorMin=compass.anchorMax=Vector2.one;
+            radar=new Texture2D(MapSize,MapSize,TextureFormat.RGBA32,false){name="Archive plan",wrapMode=TextureWrapMode.Clamp};
+            compass.gameObject.AddComponent<RawImage>().texture=radar;
+            var legend=Panel(compass,"Map legend",new Vector2(0,-105),new Vector2(158,28),Night);
+            mapTitle=Text(legend,"Floor","",Vector2.zero,new Vector2(153,26),14,Color.white);
+            Text(compass,"North","N",new Vector2(0,74),new Vector2(20,18),12,Color.white);
+            toast=Panel(overlay,"Intake notice",new Vector2(0,-52),new Vector2(498,45),Violet);
+            toast.anchorMin=toast.anchorMax=new Vector2(.5f,1);
+            toastText=Text(toast,"Message","",Vector2.zero,new Vector2(485,42),17,Color.white);
+            marker=Panel(overlay,"Location",Vector2.zero,new Vector2(150,32),Violet);
+            focusTag=Text(marker,"Tag","",Vector2.zero,new Vector2(142,31),15,Color.white);
+            prompt.transform.parent.GetComponent<Image>().color=new Color32(29,24,55,236);
+            reticle.GetComponent<TMP_Text>().color=Violet;
+        }
+
+        private void LateUpdate()
+        {
+            if (mode!=Mode.Visitor) return;
+            if (card && !reducedMotion)
+            {
+                float p=Ease(Mathf.Clamp01((Time.unscaledTime-panelTime)/.14f));
+                card.localScale=Vector3.one*Mathf.Lerp(.968f,1,p);
+            }
+            if(!overlay) return;
+            bool show=!modal && !handlingBook && !seated && !seatMoving;
+            overlay.gameObject.SetActive(show);
+            if(!show){ ribbon.enabled=false; AnimateDocent(false); return; }
+            UpdateMist();
+            compass.gameObject.SetActive(!mapHidden);
+            bool active=destination!=Stop.None;
+            cue.gameObject.SetActive(active);
+            toast.gameObject.SetActive(Time.unscaledTime < noticeUntil);
+            if(toast.gameObject.activeSelf)
+            {
+                toastText.text=notice;
+                float slide=reducedMotion?0:Mathf.Max(0,noticeUntil-Time.unscaledTime-5.18f);
+                toast.anchoredPosition=new Vector2(0,-50-slide*54);
+            }
+            if(Time.unscaledTime>=nextRoute || currentStop!=destination || currentFile!=highlightedBook || (routeOrigin-player.transform.position).sqrMagnitude>.17f)
+            {
+                nextRoute=Time.unscaledTime+.10f;
+                routeOrigin=player.transform.position;
+                currentStop=destination;
+                currentFile=highlightedBook;
+                RebuildTrail();
+                ChooseGuideSpot();
+                if(!mapHidden) PaintRadar();
+            }
+            UpdateMarker();
+            AnimateDocent(active);
+            ribbon.enabled=active && trail.Count>1 && goalDistance>.58f;
+            if(ribbon.enabled)ribbon.SetPosition(0,TrailPoint(player.transform.position));
+        }
+
+        private void UpdateMist()
+        {
+            mist.SetFloat("_Motion",reducedMotion?0:1);
+            gate.SetFloat("_Motion",reducedMotion?0:1);
+            if(!veil.gameObject.activeSelf)return;
+            float now=Time.unscaledTime;
+            var here=player.transform.position;
+            float distance=here.z-veil.position.z;
+            if(revealAt<0 && (distance<4.8f || now-unlockTime>18f))revealAt=now;
+            if(revealAt<0)return;
+            float blend=Mathf.Max((now-revealAt)/1.95f,1-Mathf.Clamp01(distance/3.15f));
+            gate.SetFloat("_Open",Ease(blend));
+            floorGlow.SetFloat("_Reveal",reducedMotion?1:Ease(blend));
+            if(blend>=1 || reducedMotion)veil.gameObject.SetActive(false);
+        }
+
+        private Vector3 TrailPoint(Vector3 p)
+        {
+            bool steps=nav.OnStair(p);
+            if(steps)
+            {
+                var b=stair.GetComponent<Collider>().bounds;
+                p.y=Mathf.InverseLerp(b.min.z,b.max.z,p.z)*nav.Upper;
+            }
+            return p + Vector3.up*(steps ? .152f : .043f);
+        }
+
+        private void RebuildTrail()
+        {
+            trail.Clear();
+            if(destination==Stop.None)return;
+            var here=player.transform.position;
+            string label;
+            if(destination==Stop.Shelf && highlightedBook>=0)
+            {
+                int i=highlightedBook;
+                focal=bookObjects[i].transform.position;
+                approach=focal-Vector3.forward*1.35f;
+                approach.y=focal.y>nav.Upper?nav.Upper:0;
+                label=BookTitle(i);
+                focusTag.text=addresses[i];
+                detail.text=addresses[i]+L("   ·   左键取书", "   ·   Click to read");
+            }
+            else
+            {
+                bool chairGoal=destination==Stop.Lounge;
+                focal=(chairGoal?lounge:terminal).bounds.center;
+                approach=focal+(chairGoal?new Vector3(-1.3f,0,1.1f):Vector3.back*1.37f);
+                approach.y=0;
+                label=chairGoal?L("到红沙发坐下阅读", "Sit in the red chair"):L("前往馆藏电脑", "Go to the library PC");
+                focusTag.text=chairGoal?L("阅读角", "Lounge"):L("馆藏电脑", "Library PC");
+                detail.text=chairGoal?L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
+                    L("在电脑选择「示例入藏」", "Choose Add sample at the PC."):L("左键使用，添加或检索文档", "Click to add or find a file.");
+            }
+            heading.text=label;
+            nav.Build(here,approach,trail);
+            goalDistance=0;
+            for(int i=1;i<trail.Count;i++)goalDistance+=Vector3.Distance(trail[i-1],trail[i]);
+            bool up=approach.y>here.y+1.4f;
+            bool down=approach.y<here.y-1.4f;
+            bool turnBack = Vector3.Dot((trail[Mathf.Min(1,trail.Count-1)]-here).normalized,player.transform.forward)<-.33f;
+            string where=up?L("上楼", "Go up"):down?L("下楼", "Go down"):goalDistance<.85f?L("已抵达", "Arrived"):
+                turnBack?L("请转身", "Turn back"):L("跟随紫线", "Follow path");
+            string stage = guided ? (practice?L("IRIS  /  示例", "IRIS  /  Demo"):L("IRIS  /  导览", "IRIS  /  Tour")) : L("定位", "Route");
+            caption.text=$"{stage}  ·  {where}  ·  {goalDistance:0.0} m";
+            if (destination==Stop.Shelf && guided && veil.gameObject.activeSelf && revealAt<0)
+                detail.text=turnBack?L("回头跟我来，靠近雾幕即可开通。", "Turn around and walk to the mist."):L("跟我靠近雾幕，看看新展廊。", "Follow me through the mist.");
+            ribbon.positionCount=trail.Count;
+            for(int i=0;i<trail.Count;i++)ribbon.SetPosition(i,TrailPoint(trail[i]));
+            pathInk.SetFloat("_Motion",reducedMotion?0:1);
+        }
+
+        private void UpdateMarker()
+        {
+            var screen=view.WorldToViewportPoint(focal+Vector3.up*.60f);
+            bool visible=destination!=Stop.None && screen.z>.02f && screen.x>.09f && screen.x<.91f &&
+                screen.y>.18f && screen.y<.87f && goalDistance<10 &&
+                (destination!=Stop.Shelf || highlightedBook>=0);
+            if(visible && Physics.Linecast(view.transform.position,focal,out var hit,Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore))
+                visible=destination switch {
+                    Stop.Shelf => bookTargets.TryGetValue(hit.collider,out int i) && i==highlightedBook,
+                    Stop.Terminal => hit.collider==terminal,
+                    Stop.Lounge => hit.collider==lounge,
+                    _ => false };
+            marker.gameObject.SetActive(visible);
+            if(visible)
+            {
+                marker.anchorMin=marker.anchorMax=new Vector2(screen.x,screen.y);
+                marker.anchoredPosition=Vector2.up*(reducedMotion?0:3*Mathf.Sin(Time.unscaledTime*3));
+            }
+        }
+
+        private void PaintRadar()
+        {
+            const int c=MapSize/2;
+            const float scale=9;
+            var here=player.transform.position;
+            int f=here.y>nav.Upper*.5f?1:0;
+            for(int y=-c;y<c;y++)for(int x=-c;x<c;x++)
+            {
+                int rr=x*x+y*y;
+                var point=here+new Vector3(x/scale,0,y/scale);
+                pixels[(y+c)*MapSize+x+c]=rr>9025?new Color32(0,0,0,0):rr>8649?new Color32(246,245,255,255):
+                    nav.OnStair(point)?new Color32(120,123,172,255):nav.Walkable(point,f)?MapPath:MapInk;
+            }
+            void Dot(Vector3 pos,int r,Color32 color,bool clamp=false)
+            {
+                Vector2 d=new Vector2(pos.x-here.x,pos.z-here.z)*scale;
+                if(d.magnitude>85){ if(!clamp)return; d=d.normalized*85; }
+                int ax=c+Mathf.RoundToInt(d.x), ay=c+Mathf.RoundToInt(d.y);
+                for(int y=-r;y<=r;y++)for(int x=-r;x<=r;x++)
+                    if(x*x+y*y<=r*r)pixels[(ay+y)*MapSize+ax+x]=color;
+            }
+            if(f==0)
+            {
+                float boundary=veil.gameObject.activeSelf ? veil.position.z : horizon.position.z;
+                for(int j=-22;j<=22;j++)
+                    Dot(new Vector3(.245f*j,0,boundary+.12f*Mathf.Sin(j)),1,new Color32(157,169,223,240));
+                Dot(terminal.bounds.center,5,new Color32(71,238,230,255));
+                Dot(lounge.bounds.center,5,new Color32(255,109,92,255));
+            }
+            for(int i=0;i<books.Length;i++)
+            {
+                var pos=bookObjects[i].transform.position;
+                if((pos.y>nav.Upper?1:0)==f)Dot(pos,2,books[i].markdown?AmberTab:CyanTab);
+            }
+            for(int i=1;i<trail.Count;i++)
+            {
+                if ((trail[i-1].y>nav.Upper*.5f?1:0)!=f) break;
+                float length=Vector3.Distance(trail[i-1],trail[i]);
+                for(float step=0;step<length;step+=.18f)
+                    Dot(Vector3.Lerp(trail[i-1],trail[i],step/length),2,new Color32(192,159,255,255));
+            }
+            if(trail.Count>0)
+            {
+                Vector3 target=approach;
+                if((approach.y>nav.Upper*.5f?1:0)!=f)target=stair.position;
+                Vector3 direction=Vector3.ProjectOnPlane(target-here,Vector3.up);
+                if (direction.magnitude*scale>85)
+                {
+                    Vector3 axis=direction.normalized;
+                    for(int n=0;n<10;n++)
+                    {
+                        var p=here+axis*((85-n)/scale);
+                        Dot(p,Mathf.Min(5,n/2+1),MapTarget);
+                    }
+                }
+                else { Dot(target,7,MapInk,true); Dot(target,5,MapTarget,true); }
+            }
+            for(int y=-6;y<=10;y++)for(int x=-5;x<=5;x++)
+                if(Mathf.Abs(x)<=(10-y)*.36f && y>=-3-Mathf.Abs(x)*.5f)
+                    Dot(here+(player.transform.forward*y+player.transform.right*x)/scale,1,Color.white);
+            radar.SetPixels32(pixels); radar.Apply(false);
+            int gallery = Mathf.Max(0,Mathf.CeilToInt((dock.position.z-here.z)/6));
+            mapTitle.text=nav.OnStair(here)?L("楼梯  /  STAIRS", "Stairs"):gallery>0?(IsEnglish ? $"Wing {gallery:00}   ·   M" : $"展廊  {gallery:00}   ·   M"):
+                (IsEnglish ? $"Hall 0{f}   ·   M" : $"主馆  0{f}   ·   M");
+        }
+
+        private void DisposeDirections()
+        {
+            if (radar) Destroy(radar);
+            if (mist) Destroy(mist);
+            if (gate) Destroy(gate);
+            if (pathInk) Destroy(pathInk);
+            if (floorGlow) Destroy(floorGlow);
+        }
+    }
+}

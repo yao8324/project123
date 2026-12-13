@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using UnityEngine;
 using UnityEngine.AI;
@@ -7,7 +8,7 @@ namespace ArcaneArchive.Interaction
     [RequireComponent(typeof(BoxCollider))]
     internal sealed class ForbiddenBookSealStand : MonoBehaviour, IInteractable
     {
-        public const string DisplayName = "禁书封藏架";
+        public static string DisplayName => T("禁书封藏架");
         [SerializeField] private NavMeshData navigation;
         [SerializeField] private Material highlightMaterial;
         [SerializeField] private Transform entrance;
@@ -25,7 +26,7 @@ namespace ArcaneArchive.Interaction
         public Vector3 NamePoint => transform.TransformPoint(target.center + Vector3.up * (target.size.y * .5f + .2f));
         public Vector3 ApproachPoint => transform.position + transform.forward * 1.2f;
         public Vector3 IndoorArrival => indoorArrival;
-        public string InteractionPrompt => HasBook ? "禁书已封藏" : IsPending ? "封藏手中的禁书" : "请先从封藏工作台带一本禁书";
+        public string InteractionPrompt => HasBook ? T("禁书已封藏") : IsPending ? T("封藏手中的禁书") : T("请先从封藏工作台带一本禁书");
 
         private void Awake()
         {

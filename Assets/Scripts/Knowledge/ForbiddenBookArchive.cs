@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.LibraryLanguage;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -44,11 +45,11 @@ namespace ArcaneArchive.Knowledge
             var extension = Path.GetExtension(path);
             if (!string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("请选择 TXT 或 Markdown（.md）文件。");
+                throw new InvalidDataException(L("请选择 TXT 或 Markdown（.md）文件。", "Select a TXT or Markdown (.md) file."));
 
             using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length > MaximumBytes)
-                throw new InvalidDataException("文件超过 256 KB，请选择更短的文本。");
+                throw new InvalidDataException(L("文件超过 256 KB，请选择更短的文本。", "File exceeds 256 KB. Choose a shorter document."));
 
             using var reader = new BinaryReader(stream);
             return reader.ReadBytes(MaximumBytes + 1);
@@ -74,7 +75,7 @@ namespace ArcaneArchive.Knowledge
                 {
                     using (var writer = new BinaryWriter(File.Open(temporary, FileMode.CreateNew), Utf8))
                     {
-                        writer.Write(string.IsNullOrWhiteSpace(title) ? "无题禁书" : title);
+                        writer.Write(string.IsNullOrWhiteSpace(title) ? L("无题禁书", "Untitled") : title);
                         writer.Write(text);
                     }
 
@@ -93,7 +94,7 @@ namespace ArcaneArchive.Knowledge
         internal static string DecodeText(byte[] bytes)
         {
             if (bytes.Length == 0 || bytes.Length > MaximumBytes)
-                throw new InvalidDataException("请选择不超过 256 KB 的非空文本。");
+                throw new InvalidDataException(L("请选择不超过 256 KB 的非空文本。", "Select a nonempty file up to 256 KB."));
 
             string text;
             try
@@ -102,11 +103,11 @@ namespace ArcaneArchive.Knowledge
             }
             catch (DecoderFallbackException)
             {
-                throw new InvalidDataException("文件不是有效的 UTF-8 文本，请转换编码后重试。");
+                throw new InvalidDataException(L("文件不是有效的 UTF-8 文本，请转换编码后重试。", "This file is not valid UTF-8. Convert it and try again."));
             }
 
             if (string.IsNullOrWhiteSpace(text) || text.IndexOf('\0') >= 0)
-                throw new InvalidDataException("文件没有可阅读的文本内容。");
+                throw new InvalidDataException(L("文件没有可阅读的文本内容。", "No readable text found."));
 
             return text;
         }
@@ -144,3 +145,4 @@ namespace ArcaneArchive.Knowledge
         private string SealPath(string id) => Path.Combine(directory, id + ".sealed");
     }
 }
+

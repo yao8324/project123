@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using ArcaneArchive.Core;
 using ArcaneArchive.Visuals;
 using UnityEngine;
@@ -162,7 +163,7 @@ namespace ArcaneArchive.Player
             if(index<0 || index>=4 || !CanAct || Busy || (index==2 && player.Dash && player.Dash.IsDashing))return false;
             var s=loadout.skills[index];
             if(!CanAfford(index+1))
-            {if(combatEncounter?.IsActive==true)combatEncounter.Feedback(cooldowns[index]>0?s.title+" · 尚在冷却":"体力不足 · 暂缓进攻",.65f);return false;}
+            {if(combatEncounter?.IsActive==true)combatEncounter.Feedback(cooldowns[index]>0?T(s.title)+T(" · 尚在冷却"):"体力不足 · 暂缓进攻",.65f);return false;}
             cooldowns[index]=s.cooldown;combo=0;StartAction(index+1,s.stamina);return true;
         }
         Transform EffectRoot

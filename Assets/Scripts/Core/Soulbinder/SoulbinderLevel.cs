@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -400,30 +401,30 @@ namespace ArcaneArchive.Soulbinder {
   void Panel(Rect r, BookPanelSize size = BookPanelSize.Large) => BookPanelStyle.Draw(r, size);
   bool Button(float x,float y,float w,string text)=>GUI.Button(new Rect(x,y,w,44),text,button);
   void OnGUI(){if(!view || DefeatPlaying || (equipment && equipment.IsOpen))return;Styles();float sx=Screen.width/1440f,sy=Screen.height/900f;GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(sx,sy,1));
-   if(!Started){Panel(new Rect(410,195,620,510));GUI.Label(new Rect(455,230,540,60),"缚魂者 · 五印同召 V3",heading);GUI.Label(new Rect(455,310,530,95),Message,label);
-    if(Button(455,430,530,"进入大厅 · 开始完整关卡"))Begin();if(CampaignMode){if(Button(455,490,530,"返回章节书页"))BackToMenu();}else if(Record!=null&&Button(455,490,530,"继续已保存的战后进度"))ContinueSaved();GUI.Label(new Rect(455,565,530,100),"WASD 移动 / Shift 冲刺 / 左键连斩 / 右键格挡、弹反和吞印\n1–4 技能 / I 装备 / E 交互 / Esc 暂停",small);return;}
-   if(Completed){Panel(new Rect(380,220,680,440));GUI.Label(new Rect(430,260,580,60),"关卡完成",heading);GUI.Label(new Rect(430,340,580,110),(Record.decision=="Contract"?"你与灵魂建立契约。未来援助资格 ×1。":"你解除了敌对束缚，灵魂得到安全收容。")+"\n"+(SaveError==null?"进度已保存。":"本次选择未保存。"),label);if(Button(430,500,280,"重新挑战"))Begin(true);if(Button(730,500,280,CampaignMode?"返回章节书页":"返回主菜单"))BackToMenu();return;}
-   if(ConsoleOpen){Panel(new Rect(330,150,780,610));GUI.Label(new Rect(375,185,690,55),CampaignMode?"外环锚点 · 北侧控制台":"灵魂控制台",heading);
+   if(!Started){Panel(new Rect(410,195,620,510));GUI.Label(new Rect(455,230,540,60),T("缚魂者 · 五印同召 V3"),heading);GUI.Label(new Rect(455,310,530,95),T(Message),label);
+    if(Button(455,430,530,T("进入大厅 · 开始完整关卡")))Begin();if(CampaignMode){if(Button(455,490,530,T("返回章节书页")))BackToMenu();}else if(Record!=null&&Button(455,490,530,T("继续已保存的战后进度")))ContinueSaved();GUI.Label(new Rect(455,565,530,100),T("WASD 移动 / Shift 冲刺 / 左键连斩 / 右键格挡、弹反和吞印\n1–4 技能 / I 装备 / E 交互 / Esc 暂停"),small);return;}
+   if(Completed){Panel(new Rect(380,220,680,440));GUI.Label(new Rect(430,260,580,60),T("关卡完成"),heading);GUI.Label(new Rect(430,340,580,110),(Record.decision=="Contract"?T("你与灵魂建立契约。未来援助资格 ×1。"):T("你解除了敌对束缚，灵魂得到安全收容。"))+"\n"+(SaveError==null?T("进度已保存。"):T("本次选择未保存。")),label);if(Button(430,500,280,T("重新挑战")))Begin(true);if(Button(730,500,280,CampaignMode?T("返回章节书页"):T("返回主菜单")))BackToMenu();return;}
+   if(ConsoleOpen){Panel(new Rect(330,150,780,610));GUI.Label(new Rect(375,185,690,55),CampaignMode?T("外环锚点 · 北侧控制台"):T("灵魂控制台"),heading);
     bool story=ArcaneArchive.Core.SoulbinderCampaignBridge.SequentialStory;
     if(story){
      bool collected=Record!=null&&Record.decision!="Pending";
-     GUI.Label(new Rect(375,255,690,115),collected?"缚魂装置已收好。回守藏院查明它的来历。":"缚魂官最后还在伸手够那件装置。亡灵已经安静下来。",label);
-     if(!collected&&Button(375,390,325,"带上缚魂装置"))Choose("Contain");
+     GUI.Label(new Rect(375,255,690,115),collected?T("缚魂装置已收好。回守藏院查明它的来历。"):T("缚魂官最后还在伸手够那件装置。亡灵已经安静下来。"),label);
+     if(!collected&&Button(375,390,325,T("带上缚魂装置")))Choose("Contain");
     }else{
-     GUI.Label(new Rect(375,255,690,115),"缚魂者已被镇压。处理残留灵魂，\n给修复小组发送安全信号。\n当前："+(Record?.decision??"Pending"),label);
-     if(Button(375,390,325,"安全收容 / 解除契约"))Choose("Contain");
-     if(Button(730,390,325,"建立契约 · 援助资格 ×1"))Choose("Contract");
+     GUI.Label(new Rect(375,255,690,115),T("缚魂者已被镇压。处理残留灵魂，\n给修复小组发送安全信号。\n当前：")+(Record?.decision??"Pending"),label);
+     if(Button(375,390,325,T("安全收容 / 解除契约")))Choose("Contain");
+     if(Button(730,390,325,T("建立契约 · 援助资格 ×1")))Choose("Contract");
     }
-    if(SaveError!=null){GUI.Label(new Rect(375,455,690,55),"未保存："+SaveError,small);if(Button(375,520,325,"重试保存"))Save();if(Button(730,520,325,"确认不保存，继续离场"))AllowUnsaved();}
-    if(Button(375,635,325,"返回大厅探索"))ReturnToHall();GUI.enabled=Record!=null&&Record.decision!="Pending"&&(SaveError==null||continueUnsaved);if(Button(730,635,325,story?"带着装置回守藏院":CampaignMode?"完成第一章 · 继续故事":"完成关卡并离场"))ExitDemo();GUI.enabled=true;return;}
-   if(Paused||Model.Phase==EncounterPhase.Lost){Panel(new Rect(470,250,500,390),BookPanelSize.Medium);GUI.Label(new Rect(510,285,420,65),Paused?"战斗暂停":"挑战失败",heading);if(Paused&&Button(510,380,420,"继续"))TogglePause();if(Button(510,440,420,"重新挑战 · 跳过演出"))Begin(true);if(Button(510,500,420,CampaignMode?"返回章节书页":"返回主菜单"))BackToMenu();return;}
-   if(Model.Phase==EncounterPhase.Won)GUI.Label(new Rect(450,810,920,60),Message,label);
-   if(Model.Cast==Invocation.Casting){GUI.Label(new Rect(450,167,650,32),Model.Channel?"引导中 · 伤害 ×1.25 · 180伤害打断":"群体召唤",small);Bar(new Rect(450,201,540,6),Model.CastTime/EncounterModel.SummonCastDuration,new Color(.86f,.58f,1));}
-   if(Model.Channel){GUI.Label(new Rect(450,211,650,28),"打断进度 "+(int)Model.InterruptProgress+" / 180",small);Bar(new Rect(450,241,540,6),Model.InterruptProgress/EncounterModel.InterruptThreshold,new Color(1,.7f,.2f));}
-   for(int a=0;a<3;a++){GUI.Label(new Rect(35,(CanSkipFight?118:32)+a*30,280,28),new[]{"西印 · 砍刀 / 剑盾","东印 · 弓箭","北印 · 重锤 / 幽灵"}[a]+(Model.Anchors[a]?"  "+(int)Model.AnchorHealth[a]:"  已关闭"),small);}
-   GUI.Label(new Rect(1190,35,220,40),"军团 "+Model.Occupied+" / 5",small);
+    if(SaveError!=null){GUI.Label(new Rect(375,455,690,55),T("未保存：")+SaveError,small);if(Button(375,520,325,T("重试保存")))Save();if(Button(730,520,325,T("确认不保存，继续离场")))AllowUnsaved();}
+    if(Button(375,635,325,T("返回大厅探索")))ReturnToHall();GUI.enabled=Record!=null&&Record.decision!="Pending"&&(SaveError==null||continueUnsaved);if(Button(730,635,325,story?T("带着装置回守藏院"):CampaignMode?T("完成第一章 · 继续故事"):T("完成关卡并离场")))ExitDemo();GUI.enabled=true;return;}
+   if(Paused||Model.Phase==EncounterPhase.Lost){Panel(new Rect(470,250,500,390),BookPanelSize.Medium);GUI.Label(new Rect(510,285,420,65),Paused?T("战斗暂停"):T("挑战失败"),heading);if(Paused&&Button(510,380,420,T("继续")))TogglePause();if(Button(510,440,420,T("重新挑战 · 跳过演出")))Begin(true);if(Button(510,500,420,CampaignMode?T("返回章节书页"):T("返回主菜单")))BackToMenu();return;}
+   if(Model.Phase==EncounterPhase.Won)GUI.Label(new Rect(450,810,920,60),T(Message),label);
+   if(Model.Cast==Invocation.Casting){GUI.Label(new Rect(450,167,650,32),Model.Channel?T("引导中 · 伤害 ×1.25 · 180伤害打断"):T("群体召唤"),small);Bar(new Rect(450,201,540,6),Model.CastTime/EncounterModel.SummonCastDuration,new Color(.86f,.58f,1));}
+   if(Model.Channel){GUI.Label(new Rect(450,211,650,28),T("打断进度 ")+(int)Model.InterruptProgress+" / 180",small);Bar(new Rect(450,241,540,6),Model.InterruptProgress/EncounterModel.InterruptThreshold,new Color(1,.7f,.2f));}
+   for(int a=0;a<3;a++){GUI.Label(new Rect(35,(CanSkipFight?118:32)+a*30,280,28),new[]{T("西印 · 砍刀 / 剑盾"),T("东印 · 弓箭"),T("北印 · 重锤 / 幽灵")}[a]+(Model.Anchors[a]?"  "+(int)Model.AnchorHealth[a]:T("  已关闭")),small);}
+   GUI.Label(new Rect(1190,35,220,40),T("军团 ")+Model.Occupied+" / 5",small);
    DrawConsoleGuide(sx,sy);
-   if(Physics.Raycast(view.transform.position,view.transform.forward,out var aim,40,~0,QueryTriggerInteraction.Collide)){var t=aim.collider.GetComponent<SoulbinderTarget>();if(t&&t.kind>=0&&t.kind<5&&Actors[t.kind])GUI.Label(new Rect(590,480,500,40),Names[t.kind]+"  "+(int)Actors[t.kind].Health,small);}
+   if(Physics.Raycast(view.transform.position,view.transform.forward,out var aim,40,~0,QueryTriggerInteraction.Collide)){var t=aim.collider.GetComponent<SoulbinderTarget>();if(t&&t.kind>=0&&t.kind<5&&Actors[t.kind])GUI.Label(new Rect(590,480,500,40),T(Names[t.kind])+"  "+(int)Actors[t.kind].Health,small);}
   }
  }
 

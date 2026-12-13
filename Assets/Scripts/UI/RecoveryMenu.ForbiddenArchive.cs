@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -39,7 +40,7 @@ namespace ArcaneArchive.UI
             ClearArchiveStoryProps();
         }
 
-        private const string MemoryCircleName = "记忆上传阵";
+        private static string MemoryCircleName => T("记忆上传阵");
         internal bool ArchiveGuidanceActive => archiveExploration;
         internal bool IsCarryingArchiveBook => sealStand && sealStand.IsPending;
         private bool SeekingMemoryCircle => archiveExploration && memoryCircle && !HasStoryTarget &&
@@ -61,7 +62,7 @@ namespace ArcaneArchive.UI
         {
             if (!archiveShelf || !memoryCircle)
             {
-                SetArchiveStatus("本场景缺少记忆上传阵或封藏架。");
+                SetArchiveStatus(T("本场景缺少记忆上传阵或封藏架。"));
                 return;
             }
 
@@ -71,7 +72,7 @@ namespace ArcaneArchive.UI
                 Vector3 firstGoal = prepareRelics ? archiveStoryPoints[1].position : MemoryCircleCenter;
                 if (!EnterArchiveFloor(firstGoal))
                 {
-                    SetArchiveStatus("守藏院入口暂时被挡住。");
+                    SetArchiveStatus(T("守藏院入口暂时被挡住。"));
                     return;
                 }
             }
@@ -89,7 +90,7 @@ namespace ArcaneArchive.UI
         internal bool TryUseMemoryCircle(bool pressed)
         {
             if (!AtMemoryCircle) return false;
-            ShowPrompt("[" + player.Bindings.Display("Interact") + "] 在魔法阵上传记忆");
+            ShowPrompt("[" + player.Bindings.Display("Interact") + T("] 在魔法阵上传记忆"));
             if (pressed) ShowPage(Page.Upload);
             return true;
         }
@@ -115,11 +116,11 @@ namespace ArcaneArchive.UI
             }
 
             archiveObjective.transform.parent.gameObject.SetActive(true);
-            archiveObjective.text = filing && Campaign.ArchiveWardUnlocked ? "护印已获得 · 打开菜单接通外环中继" :
-                HasStoryTarget ? "当前目标 · " + StoryTarget.action :
-                carrying ? "当前目标 · 把手中的禁书带到发白光的书架" :
-                AtMemoryCircle ? "当前目标 · 按 " + player.Bindings.Display("Interact") + " 上传记忆" :
-                "当前目标 · 走进地上的魔法阵，上传记忆";
+            archiveObjective.text = filing && Campaign.ArchiveWardUnlocked ? T("护印已获得 · 打开菜单接通外环中继") :
+                HasStoryTarget ? T("当前目标 · ") + StoryTarget.action :
+                carrying ? T("当前目标 · 把手中的禁书带到发白光的书架") :
+                AtMemoryCircle ? T("当前目标 · 按 ") + player.Bindings.Display("Interact") + T(" 上传记忆") :
+                T("当前目标 · 走进地上的魔法阵，上传记忆");
         }
 
         private void BuildForbiddenArchive(Transform parent)
@@ -127,33 +128,33 @@ namespace ArcaneArchive.UI
             bool storyVisit = Campaign && Campaign.FilingArchive;
             bool hasPower = storyVisit && Campaign.ArchiveWardUnlocked;
             bool canUpload = AtMemoryCircle;
-            Label(parent, canUpload ? "记忆上传阵" : "守藏院 · 禁书馆藏",
+            Label(parent, canUpload ? T("记忆上传阵") : T("守藏院 · 禁书馆藏"),
                 new Vector2(0, 165), new Vector2(830, 44), 29, brass);
-            Label(parent, canUpload ? "上传一段记忆。魔法阵会把它凝成一本禁书。" :
-                    hasPower ? "禁书已封藏。你可以接通外环中继。" : "站到地面的魔法阵中即可上传记忆。",
+            Label(parent, canUpload ? T("上传一段记忆。魔法阵会把它凝成一本禁书。") :
+                    hasPower ? T("禁书已封藏。你可以接通外环中继。") : T("站到地面的魔法阵中即可上传记忆。"),
                 new Vector2(0, 112), new Vector2(825, 52), 20, paper);
             if (canUpload)
             {
-                Button(parent, "选择示例记忆", new Vector2(-175, 54), new Vector2(300, 43), ImportArchiveSample);
-                Button(parent, "选择本地文件", new Vector2(175, 54), new Vector2(300, 43), ImportArchiveFile);
+                Button(parent, T("选择示例记忆"), new Vector2(-175, 54), new Vector2(300, 43), ImportArchiveSample);
+                Button(parent, T("选择本地文件"), new Vector2(175, 54), new Vector2(300, 43), ImportArchiveFile);
             }
             var status = Label(parent, archiveStatus, new Vector2(0, -8), new Vector2(820, 57), 20, paper);
             status.richText = false;
 
             if (pendingForbiddenBook != null)
             {
-                var book = Label(parent, pendingForbiddenBook.Title + (pendingForbiddenBook.IsSealed ? " · 已封藏" : " · 待封藏"),
+                var book = Label(parent, pendingForbiddenBook.Title + (pendingForbiddenBook.IsSealed ? T(" · 已封藏") : T(" · 待封藏")),
                     new Vector2(0, -56), new Vector2(820, 34), 21, brass);
                 book.richText = false;
-                Button(parent, "阅读这本书", new Vector2(170, -111), new Vector2(300, 42),
+                Button(parent, T("阅读这本书"), new Vector2(170, -111), new Vector2(300, 42),
                     () => ReadArchiveBook(pendingForbiddenBook));
             }
 
             if (hasPower)
-                Button(parent, "接通外环中继", new Vector2(165, -172), new Vector2(320, 44),
+                Button(parent, T("接通外环中继"), new Vector2(165, -172), new Vector2(320, 44),
                     () => Campaign.AdvanceAfterArchive());
-            Button(parent, "检索馆藏", new Vector2(-165, -172), new Vector2(250, 44), () => ShowPage(Page.Search));
-            footer.text = "支持 UTF-8 TXT / Markdown · 每个文件最多 256 KB";
+            Button(parent, T("检索馆藏"), new Vector2(-165, -172), new Vector2(250, 44), () => ShowPage(Page.Search));
+            footer.text = T("支持 UTF-8 TXT / Markdown · 每个文件最多 256 KB");
         }
 
         private void ImportArchiveSample()
@@ -162,7 +163,7 @@ namespace ArcaneArchive.UI
             var sample = Resources.Load<TextAsset>("ForbiddenArchive/封印术残卷");
             if (!sample)
             {
-                SetArchiveStatus("示例禁书缺失。你仍可选择本地文本。");
+                SetArchiveStatus(T("示例禁书缺失。你仍可选择本地文本。"));
                 return;
             }
 
@@ -185,7 +186,7 @@ namespace ArcaneArchive.UI
                 var path = ForbiddenBookFilePicker.SelectText();
                 if (string.IsNullOrEmpty(path))
                 {
-                    SetArchiveStatus("已取消选择，可以重新选择文件。");
+                    SetArchiveStatus(T("已取消选择，可以重新选择文件。"));
                     return;
                 }
                 pendingForbiddenBook = Archive.ImportFile(path, out var existed);
@@ -199,7 +200,7 @@ namespace ArcaneArchive.UI
 
         private void OnArchiveImported(bool existed)
         {
-            archiveStatus = existed ? "馆藏已有这段记忆，已找到原书。" : "记忆已凝成禁书。";
+            archiveStatus = existed ? T("馆藏已有这段记忆，已找到原书。") : T("记忆已凝成禁书。");
             sealStand = archiveShelf;
             sealStand.StartVisit(SealCarriedBook);
             refreshRouteAt = 0;
@@ -221,8 +222,8 @@ namespace ArcaneArchive.UI
                 if (!(Campaign && Campaign.FilingArchive)) archiveShelf.EnableNavigation();
                 bool acquired = Campaign && Campaign.UnlockArchiveWard();
                 SetArchiveStatus(acquired
-                    ? "封藏完成。掌纹吸收了书中的术式。下一场战斗首次受击时，护印将抵消伤害。"
-                    : "封藏完成。可在馆藏中查找并阅读。");
+                    ? T("封藏完成。掌纹吸收了书中的术式。下一场战斗首次受击时，护印将抵消伤害。")
+                    : T("封藏完成。可在馆藏中查找并阅读。"));
             }
             catch (Exception exception) when (IsArchiveError(exception))
             {
@@ -242,7 +243,7 @@ namespace ArcaneArchive.UI
             archiveReadingRecord = ScriptableObject.CreateInstance<DemoBookRecord>();
             archiveReadingRecord.title = book.Title;
             archiveReadingRecord.previewText = book.Text.Length <= 12000 ? book.Text :
-                book.Text.Substring(0, 12000) + "\n\n（已显示前 12,000 个字符）";
+                book.Text.Substring(0, 12000) + T("\n\n（已显示前 12,000 个字符）");
             archiveReadingReturn = CurrentPage;
             selectedBook = archiveReadingRecord;
             ShowPage(Page.Reading);
@@ -250,7 +251,7 @@ namespace ArcaneArchive.UI
 
         private void BuildForbiddenSearch(Transform parent)
         {
-            Label(parent, "禁书馆藏", new Vector2(0, 165), new Vector2(800, 44), 29, brass);
+            Label(parent, T("禁书馆藏"), new Vector2(0, 165), new Vector2(800, 44), 29, brass);
             var box = BookPanel(parent, "ArchiveSearchField", new Vector2(-115, 105), BookPanelSize.Small, new Vector2(520, 42), paper);
             var value = Label(box.transform, archiveQuery, Vector2.zero, new Vector2(485, 38), 19, ink);
             value.richText = false;
@@ -261,7 +262,7 @@ namespace ArcaneArchive.UI
             field.characterLimit = 100;
             field.text = archiveQuery;
             field.onSubmit.AddListener(text => SearchArchive(text));
-            Button(parent, "搜索", new Vector2(253, 105), new Vector2(170, 42), () => SearchArchive(field.text));
+            Button(parent, T("搜索"), new Vector2(253, 105), new Vector2(170, 42), () => SearchArchive(field.text));
 
             List<ForbiddenBook> books;
             try { books = Archive.Search(archiveQuery); }
@@ -274,22 +275,22 @@ namespace ArcaneArchive.UI
             var maxPage = Mathf.Max(0, (books.Count - 1) / ArchiveResultsPerPage);
             archiveSearchPage = Mathf.Clamp(archiveSearchPage, 0, maxPage);
             if (books.Count == 0)
-                Label(parent, "没有找到匹配的书籍。", Vector2.zero, new Vector2(800, 50), 20, paper);
+                Label(parent, T("没有找到匹配的书籍。"), Vector2.zero, new Vector2(800, 50), 20, paper);
             for (int row = 0; row < ArchiveResultsPerPage; row++)
             {
                 var index = archiveSearchPage * ArchiveResultsPerPage + row;
                 if (index >= books.Count) break;
                 var book = books[index];
-                var item = Button(parent, book.Title + (book.IsSealed ? " · 已封藏" : " · 待封藏"),
+                var item = Button(parent, book.Title + (book.IsSealed ? T(" · 已封藏") : T(" · 待封藏")),
                     new Vector2(0, 44 - row * 46), new Vector2(760, 40), () => ReadArchiveBook(book));
                 item.GetComponentInChildren<TMP_Text>().richText = false;
             }
 
-            Button(parent, "上一页", new Vector2(-160, -158), new Vector2(140, 40),
+            Button(parent, T("上一页"), new Vector2(-160, -158), new Vector2(140, 40),
                 () => { archiveSearchPage--; ShowPage(Page.Search); }).interactable = archiveSearchPage > 0;
-            Button(parent, "下一页", new Vector2(160, -158), new Vector2(140, 40),
+            Button(parent, T("下一页"), new Vector2(160, -158), new Vector2(140, 40),
                 () => { archiveSearchPage++; ShowPage(Page.Search); }).interactable = archiveSearchPage < maxPage;
-            footer.text = "按书名或正文检索 · " + books.Count + " 本";
+            footer.text = T("按书名或正文检索 · ") + books.Count + T(" 本");
         }
 
         private void SearchArchive(string query)

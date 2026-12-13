@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using ArcaneArchive.Visuals;
 using ArcaneArchive.Interaction;
 using UnityEngine;
@@ -92,7 +93,7 @@ namespace ArcaneArchive.Soulbinder
 
             float x = onScreen ? projected.x * Screen.width / scaleX : 720;
             float y = onScreen ? (1 - projected.y) * Screen.height / scaleY : 112;
-            string name = "北侧控制台";
+            string name = T("北侧控制台");
             if (!onScreen)
             {
                 var next = consoleRoute.Length > 1 ? consoleRoute[1] : console.position;
@@ -109,7 +110,7 @@ namespace ArcaneArchive.Soulbinder
             {
                 Panel(new Rect(510, 656, 420, 42), BookPanelSize.Small);
                 GUI.Label(new Rect(526, 665, 390, 29),
-                    "按 " + player.Bindings.Display("Interact") + " 处理缚魂装置", label);
+                    T("按 ") + player.Bindings.Display("Interact") + T(" 处理缚魂装置"), label);
             }
         }
     }
