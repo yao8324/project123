@@ -1,5 +1,8 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+using static ArcaneArchive.Core.LibraryLanguage;
 
 namespace ArcaneArchive.UI
 {
@@ -26,6 +29,112 @@ namespace ArcaneArchive.UI
         private float pickupScale;
         private const float CoverClosed = -175;
         private const float CoverOpen = -11;
+
+        private int readingSize = 21;
+
+        private static float ReadingPositionInPage(ScrollRect scroll)
+        {
+            scroll.StopMovement();
+            return scroll.content.rect.height > scroll.viewport.rect.height ?
+                Mathf.Clamp01(scroll.verticalNormalizedPosition) : 1f;
+        }
+
+        private void ReadBook(int index, int start)
+        {
+            var book = books[index];
+            string content = BookBody(index);
+            bool saved = readingList.Contains(book);
+            bool samePage = lastRead == index && bookmarks.TryGetValue(book, out int prior) && prior == start;
+            float position = 1;
+            if (samePage && card && card.Find("Book page") is RectTransform old)
+                position = ReadingPositionInPage(old.GetComponent<ScrollRect>());
+            lastRead = index;
+            bookmarks[book] = start;
+            int end = NextPage(content, start);
+            int page = 1, pages = 1;
+            for (int offset = NextPage(content, 0); offset < content.Length; offset = NextPage(content, offset))
+            {
+                ++pages;
+                if (offset <= start) ++page;
+            }
+
+            OpenPanel(new Vector2(578, 636));
+            card.anchoredPosition = new Vector2(-309, 0);
+            veilUI.GetComponent<Image>().color = new Color32(14, 31, 36, 41);
+            Color tab = book.markdown ? AmberTab : CyanTab;
+            Box(card, "Type tab", -241, 298, 26, 40, tab);
+            Label(card, "Format", book.markdown ? "MD" : "TXT", -214, 249, 76, 36, 17,
+                book.markdown ? WarmInk : Teal, true);
+            var address = Label(card, "Shelf address", addresses[index], -108, 249, 170, 36, 16, Muted);
+            SingleLine(address, 14);
+            ActionButton(card, saved ? L("移出书单", "Unsave") : L("加入书单", "Save"), 178, 254, 144, 43, () =>
+            {
+                if (pageMotion != null || handlingBook) return;
+                ToggleList(index);
+                ReadBook(index, start);
+            }, saved ? Tone.Main : Tone.Soft, saved ? Symbol.Check : Symbol.Bookmark, 17);
+            var title = Label(card, "Book title", BookTitle(index), 0, 193, 504, 64, 27, Ink, true);
+            title.enableAutoSizing = true;
+            title.fontSizeMax = 27;
+            title.fontSizeMin = 17;
+            title.overflowMode = TextOverflowModes.Ellipsis;
+            Rule(card, 0, 150, 504);
+            var body = TextViewport(card, "Book page", "Original text", content.Substring(start, end - start),
+                0, -25, 504, 312, readingSize, Ink, Teal, true);
+            var scroll = body.GetComponentInParent<ScrollRect>();
+            void Size(int step)
+            {
+                float ratio = ReadingPositionInPage(scroll);
+                readingSize = Mathf.Clamp(readingSize + step, 17, 29);
+                body.fontSize = readingSize;
+                Canvas.ForceUpdateCanvases();
+                scroll.verticalNormalizedPosition = ratio;
+            }
+            Label(card, "Reading guide", L("滚轮浏览   ·   右键收起", "Scroll to read   ·   Right-click to close"),
+                -93, -208, 320, 32, 15, Muted);
+            var minus = SmallButton(card, L("缩小字号", "Smaller text"), Symbol.Minus, 119, -208, () => Size(-2), Tone.Soft);
+            Label(card, "Type size", L("字号", "Size"), 164, -208, 51, 38, 16, Muted, true, TextAlignmentOptions.Center);
+            var plus = SmallButton(card, L("放大字号", "Larger text"), Symbol.Plus, 210, -208, () => Size(2), Tone.Soft);
+            void UpdateSizes()
+            {
+                SetAvailable(minus, readingSize > 17);
+                SetAvailable(plus, readingSize < 29);
+            }
+            minus.onClick.AddListener(UpdateSizes);
+            plus.onClick.AddListener(UpdateSizes);
+            UpdateSizes();
+            Rule(card, 0, -234, 504);
+            if (pages > 1)
+            {
+                var prev = SmallButton(card, L("上一页", "Previous"), Symbol.Left, -230, -273,
+                    () => TurnTo(index, PreviousPage(content, start), false), Tone.Soft);
+                var next = SmallButton(card, L("下一页", "Next"), Symbol.Right, -48, -273,
+                    () => TurnTo(index, end, true), Tone.Soft);
+                SetAvailable(prev, start > 0);
+                SetAvailable(next, end < content.Length);
+            }
+            var number = Label(card, "Page count", IsEnglish ? $"Page {page} / {pages}" : $"第 {page} / {pages} 页",
+                pages > 1 ? -139 : -171, -273, pages > 1 ? 130 : 160, 40, 17, Muted, true,
+                pages > 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.MidlineLeft);
+            SingleLine(number, 14);
+            ActionButton(card, L("合上书", "Close"), 174, -273, 152, 48,
+                () => StartCoroutine(PutBookBack()), Tone.Main, Symbol.Book);
+            Canvas.ForceUpdateCanvases();
+            scroll.verticalNormalizedPosition = position;
+        }
+
+        private static int NextPage(string content, int start)
+        {
+            int end = Mathf.Min(start + PageCharacters, content.Length);
+            return end < content.Length && char.IsLowSurrogate(content[end]) ? end - 1 : end;
+        }
+
+        private static int PreviousPage(string content, int start)
+        {
+            int previous = 0;
+            for (int next = 0; next < start; next = NextPage(content, next)) previous = next;
+            return previous;
+        }
 
         private IEnumerator TakeBook(int index)
         {

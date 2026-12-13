@@ -29,9 +29,6 @@ namespace ArcaneArchive.UI
         [SerializeField] private Transform roomReturn;
         [SerializeField] private TextAsset[] sampleBooks;
 
-        private static readonly Color Ink = new Color32(15, 34, 52, 255);
-        private static readonly Color Accent = new Color32(36, 92, 112, 255);
-        private static readonly Color Paper = new Color32(241, 244, 236, 255);
         private static readonly Color Gold = new Color32(250, 212, 134, 255);
         private static TMP_FontAsset systemFont;
         private readonly Dictionary<Collider, int> bookTargets = new();
@@ -68,37 +65,26 @@ namespace ArcaneArchive.UI
             eventSystem.transform.SetParent(transform, false);
             eventSystem.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
 
-            prompt = Text(canvas, "Interaction", "", new Vector2(0, -240), new Vector2(920, 50), 23, Color.white);
-            prompt.textWrappingMode = TextWrappingModes.NoWrap;
-            prompt.overflowMode = TextOverflowModes.Ellipsis;
-            var plate = Panel(canvas, "Prompt strip", new Vector2(0, mode == Mode.Visitor ? -294 : -240),
-                mode == Mode.Visitor ? new Vector2(612, 40) : new Vector2(925, 48), new Color32(15, 34, 52, 218));
-            if (mode == Mode.Visitor)
-            {
-                prompt.fontSize = 18;
-                prompt.rectTransform.sizeDelta = new Vector2(588, 36);
-            }
-            prompt.enableAutoSizing = true;
-            prompt.fontSizeMin = 16;
-            prompt.fontSizeMax = prompt.fontSize;
-            prompt.overflowMode = TextOverflowModes.Ellipsis;
-            plate.SetSiblingIndex(prompt.transform.GetSiblingIndex());
-            prompt.text = "";
+            bool visiting = mode == Mode.Visitor;
+            var plate = Box(canvas, "Prompt strip", 0, visiting ? 51 : 96, visiting ? 742 : 820, 48,
+                new Color32(15, 46, 56, 234), true);
+            plate.anchorMin = plate.anchorMax = new Vector2(.5f, 0);
+            prompt = Label(plate, "Interaction", "", 0, 0, plate.sizeDelta.x - 36, 42, visiting ? 18 : 21, Color.white,
+                false, TextAlignmentOptions.Center);
+            SingleLine(prompt, 15);
             plate.gameObject.SetActive(false);
-            prompt.transform.SetParent(plate, false);
-            prompt.rectTransform.anchoredPosition = Vector2.zero;
-            reticle = Text(canvas, "Reticle", "·", Vector2.zero, new Vector2(30, 34), 32, Color.white).gameObject;
-
-            if (mode == Mode.Visitor)
+            if (visiting)
             {
-                var dot = reticle.GetComponent<TMP_Text>();
-                dot.color = CyanTab;
-                dot.fontSize = 44;
+                reticle = Area(canvas, "Reticle", Vector2.zero, new Vector2(24, 24)).gameObject;
+                Icon((RectTransform)reticle.transform, Symbol.Reticle, 0, 0, 25, new Color32(255, 255, 255, 240));
+                Icon((RectTransform)reticle.transform, Symbol.Reticle, 0, 0, 20, Teal);
             }
+            else reticle = Text(canvas, "Reticle", "·", Vector2.zero, new Vector2(30, 34), 32, Color.white).gameObject;
             switch (mode)
             {
                 case Mode.Menu:
                     view.backgroundColor = new Color32(220, 227, 230, 255);
+                    MenuBackground();
                     ShowMainChoices();
                     break;
                 case Mode.Visitor:
@@ -124,7 +110,12 @@ namespace ArcaneArchive.UI
             foreach (var candidate in new[] { "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC" })
             {
                 systemFont = TMP_FontAsset.CreateFontAsset(candidate, "Regular", 50);
-                if (systemFont && systemFont.HasCharacter('馆', false, true)) return systemFont;
+                if (systemFont && systemFont.HasCharacter('馆', false, true))
+                {
+                    // TMP resolves the ellipsis before it dynamically populates the rest of the string.
+                    systemFont.TryAddCharacters("…_");
+                    return systemFont;
+                }
                 if (systemFont) Destroy(systemFont);
                 systemFont = null;
             }
@@ -179,7 +170,7 @@ namespace ArcaneArchive.UI
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is PlatformNotSupportedException)
             {
-                status.text = e is UnauthorizedAccessException ? L("无法读取本地馆藏目录。", "Cannot read the local library folder.") : e.Message;
+                SetStatus(e is UnauthorizedAccessException ? L("无法读取本地馆藏目录。", "Cannot read the local library folder.") : e.Message);
             }
         }
 
@@ -190,7 +181,7 @@ namespace ArcaneArchive.UI
         {
             if (paths.Count == 0)
             {
-                if (status) status.text = L("已取消选择，馆藏没有变化。", "Selection canceled. No files changed.");
+                SetStatus(L("已取消选择，馆藏没有变化。", "Selection canceled. No files changed."));
                 return;
             }
             int originalCount = append ? books.Length : 0;
@@ -246,12 +237,12 @@ namespace ArcaneArchive.UI
                 var saved = catalogue.LoadSaved(ImportLimit);
                 importNotice = null;
                 if (saved.Length > 0) SetBooks(saved, personal: true);
-                else if (status) status.text = L("上次的馆藏没有书籍。请重新选择文件或载入示例馆藏。", "Your saved library is empty. Choose files or open the samples.");
+                else SetStatus(L("上次的馆藏没有书籍。请重新选择文件或载入示例馆藏。", "Your saved library is empty. Choose files or open the samples."));
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException ||
                 e is ArgumentException || e is UnauthorizedAccessException)
             {
-                status.text = L("上次的馆藏无法读取。请重新选择文件或打开示例馆藏。", "Cannot read the saved library. Choose your files again or open a sample.");
+                SetStatus(L("上次的馆藏无法读取。请重新选择文件或打开示例馆藏。", "Cannot read the saved library. Choose your files again or open a sample."));
             }
         }
 
@@ -290,93 +281,6 @@ namespace ArcaneArchive.UI
             else noticeUntil = 0;
         }
 
-        private void ReadBook(int index, int start)
-        {
-            var book = books[index];
-            var content = BookBody(index);
-            lastRead = index;
-            bookmarks[book] = start;
-            int end = Mathf.Min(start + PageCharacters, content.Length);
-            if (end < content.Length && char.IsLowSurrogate(content[end])) end--;
-            OpenPanel(new Vector2(521, 525));
-            card.anchoredPosition = new Vector2(-329, 18);
-            Text(card, "Reading guide", L("右键收起   /   滚轮浏览", "Right-click to close    /    Scroll to read"), new Vector2(0, 178), new Vector2(450, 26), 15, Gold);
-            Choice(card,readingList.Contains(book) ? L("移出书单", "Unsave") : L("加入书单", "Save"),173,217,116,38,()=>{
-                if (pageMotion!=null) return;
-                ToggleList(index);
-                ReadBook(index,start);
-            },readingList.Contains(book),17);
-            Text(card, "Book title", BookTitle(index), new Vector2(-64, 217), new Vector2(340, 50), 25, Paper)
-                .overflowMode = TextOverflowModes.Ellipsis;
-            ScrollingText(card, content.Substring(start, end - start));
-            Button(card, L("合上书", "Close"), new Vector2(0, -220), new Vector2(138, 41), () => StartCoroutine(PutBookBack()));
-            if (start > 0)
-                Button(card, L("上一页", "Previous"), new Vector2(-159, -220), new Vector2(112, 41),
-                    () => TurnTo(index, PreviousPage(content, start), false));
-            if (end < content.Length)
-                Button(card, L("下一页", "Next"), new Vector2(159, -220), new Vector2(112, 41), () => TurnTo(index, end, true));
-        }
-
-        private static int PreviousPage(string content, int start)
-        {
-            int previous = 0;
-            for (int next = 0; next < start;)
-            {
-                previous = next;
-                next += PageCharacters;
-                if (next < content.Length && char.IsLowSurrogate(content[next])) next--;
-            }
-            return previous;
-        }
-
-        private void ShowSearch()
-        {
-            OpenCard(L("检索馆藏", "Search library"), L("输入标题或正文关键词", "Search by title or full text"));
-            var input = Panel(card, "Search field", new Vector2(0, 124), new Vector2(580, 49), Paper);
-            var value = Text(input, "Value", "", Vector2.zero, new Vector2(548, 45), 22, Ink);
-            value.alignment = TextAlignmentOptions.MidlineLeft;
-            var field = input.gameObject.AddComponent<TMP_InputField>();
-            field.targetGraphic = input.GetComponent<Image>();
-            field.textViewport = input;
-            field.textComponent = value;
-            field.characterLimit = 160;
-            var names = new List<int>();
-            int page = 0;
-            var results = Area(card, "Results", new Vector2(0, -28), new Vector2(720, 240));
-            void Display()
-            {
-                foreach (Transform child in results) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
-                int end = Mathf.Min(page + 5, names.Count);
-                for (int i = page; i < end; i++)
-                {
-                    int index = names[i];
-                    float y = 92 - (i - page) * 43;
-                    Button(results, BookTitle(index), new Vector2(-77, y),
-                        new Vector2(426, 37), () => HighlightBook(index));
-                    Text(results, "Address", addresses[index], new Vector2(223, y), new Vector2(150, 37), 17, Ink);
-                }
-                if (names.Count == 0) Text(results, "No results", L("没有找到匹配的书籍。", "No books found."), Vector2.zero, new Vector2(580, 45), 22, Paper);
-            }
-            field.onValueChanged.AddListener(query => Refresh(query));
-            void Refresh(string query)
-            {
-                names.Clear();
-                page = 0;
-                var term = query.Trim();
-                for (int i = 0; i < books.Length; i++)
-                {
-                    if (BookTitle(i).IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        BookBody(i).IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0) names.Add(i);
-                }
-                Display();
-            }
-            Button(card, L("上一组", "Previous"), new Vector2(-203, -220), new Vector2(130, 41), () => { if (page >= 5) { page -= 5; Display(); } });
-            Button(card, L("继续参观", "Resume visit"), new Vector2(0, -220), new Vector2(150, 41), CloseCard);
-            Button(card, L("下一组", "Next"), new Vector2(203, -220), new Vector2(130, 41), () => { if (page + 5 < names.Count) { page += 5; Display(); } });
-            Refresh("");
-            field.ActivateInputField();
-        }
-
         private void HighlightBook(int index)
         {
             int previous = highlightedBook;
@@ -390,20 +294,15 @@ namespace ArcaneArchive.UI
 
         private void ShowRoomMenu()
         {
-            OpenCard(L("主角房间", "Bedroom"), "");
-            Button(card, L("继续", "Resume"), new Vector2(0, 49), new Vector2(250, 46), CloseCard);
-            Choice(card, SettingsCaption, 0, -22, 250, 46, ShowLanguageSettings);
-            Button(card, L("返回主菜单", "Main menu"), new Vector2(0, -94), new Vector2(250, 46), () => Load(MemoryLibraryFlow.Menu));
+            OpenPanel(new Vector2(510, 438));
+            Icon(card, Symbol.Room, 0, 158, 37, Teal);
+            Label(card, "Heading", L("主角房间", "Bedroom"), 0, 98, 430, 60, 32, Ink, true, TextAlignmentOptions.Center);
+            ActionButton(card, L("继续", "Resume"), 0, 19, 386, 56, CloseCard, Tone.Main, Symbol.Right, 20);
+            ActionButton(card, SettingsCaption, 0, -54, 386, 52, ShowLanguageSettings, Tone.Soft, Symbol.Settings);
+            ActionButton(card, L("返回主菜单", "Main menu"), 0, -137, 386, 49, () => Load(MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Home);
         }
 
-        private void OpenCard(string title, string subtitle)
-        {
-            OpenPanel(new Vector2(870, 545));
-            Text(card, "Heading", title, new Vector2(0, 214), new Vector2(790, 67), 34, Paper).overflowMode = TextOverflowModes.Ellipsis;
-            Text(card, "Subheading", subtitle, new Vector2(0, 163), new Vector2(720, 34), 20, Gold);
-        }
-
-        private void OpenPanel(Vector2 size)
+        private void OpenPanel(Vector2 size, bool cover = false)
         {
             languageSettings = false;
             modal = true;
@@ -417,8 +316,20 @@ namespace ArcaneArchive.UI
             reticle.SetActive(false);
             if (EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
             RemoveCard();
-            card = Panel(canvas, "Memory Library Panel", Vector2.zero, size,
-                mode == Mode.Bedroom ? Ink : new Color32(248, 249, 248, 252));
+            if (cover)
+            {
+                card = Area(canvas, "Memory Library Panel", Vector2.zero, size);
+                return;
+            }
+
+            veilUI = Box(canvas, "Focus", 0, 0, 0, 0, new Color32(10, 30, 38, 101));
+            Fill(veilUI);
+            card = Area(canvas, "Memory Library Panel", Vector2.zero, size);
+            Box(card, "Elevation", 0, -6, size.x + 34, size.y + 34, new Color32(7, 30, 36, 93), true, true);
+            if (desktopOpen && mode == Mode.Bedroom)
+                card.gameObject.AddComponent<Image>();
+            else
+                Box(card, "Paper", 0, 0, size.x, size.y, Sheet, true);
         }
 
         private void CloseCard()
@@ -437,6 +348,8 @@ namespace ArcaneArchive.UI
         private void OnDestroy()
         {
             DisposeDirections();
+            ReleaseMask(corners);
+            ReleaseMask(shadow);
             if (filePaper) Destroy(filePaper);
             if (roomPaper) Destroy(roomPaper);
             if (wallpaper) Destroy(wallpaper);
@@ -444,6 +357,12 @@ namespace ArcaneArchive.UI
 
         private void RemoveCard()
         {
+            if (veilUI)
+            {
+                veilUI.gameObject.SetActive(false);
+                Destroy(veilUI.gameObject);
+                veilUI = null;
+            }
             if (!card) return;
             card.gameObject.SetActive(false);
             Destroy(card.gameObject);
@@ -458,26 +377,44 @@ namespace ArcaneArchive.UI
 
         private void Load(string scene) => SceneManager.LoadScene(scene);
 
-        private void ScrollingText(RectTransform parent, string message)
+        // A stable content width prevents long filenames from changing the layout when the thumb appears.
+        private TMP_Text TextViewport(RectTransform parent, string name, string bodyName, string message,
+            float x, float y, float w, float h, int points, Color ink, Color thumb, bool reading)
         {
-            var viewport = Panel(parent, "Book page", new Vector2(0, -3), new Vector2(468, 317), Color.white);
-            viewport.gameObject.AddComponent<RectMask2D>();
+            var viewport = Panel(parent, name, new Vector2(x, y), new Vector2(w, h), Color.clear);
+            var mask = viewport.gameObject.AddComponent<RectMask2D>();
+            if (reading) mask.softness = new Vector2Int(0, 10);
             var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            var body = Text(viewport, "Original text", message, Vector2.zero, Vector2.zero, 23, Ink);
+            var body = Label(viewport, bodyName, message, 0, 0, w - 24, h, points, ink, false, TextAlignmentOptions.TopLeft);
+            body.lineSpacing = reading ? 8 : 2;
             var rect = body.rectTransform;
             rect.anchorMin = new Vector2(0, 1);
-            rect.anchorMax = new Vector2(1, 1);
-            rect.pivot = new Vector2(.5f, 1);
-            rect.offsetMin = new Vector2(22, -316);
-            rect.offsetMax = new Vector2(-22, -13);
-            body.alignment = TextAlignmentOptions.TopLeft;
-            var size = body.gameObject.AddComponent<ContentSizeFitter>();
-            size.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            rect.anchorMax = Vector2.one;
+            rect.pivot = new Vector2(0, 1);
+            rect.sizeDelta = new Vector2(-24, h);
+            rect.anchoredPosition = Vector2.zero;
+            var fit = body.gameObject.AddComponent<ContentSizeFitter>();
+            fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             scroll.viewport = viewport;
             scroll.content = rect;
             scroll.horizontal = false;
+            scroll.inertia = !reducedMotion;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = 35;
+            scroll.scrollSensitivity = reading ? 46 : 30;
+
+            var track = Panel(parent, "Scroll track", new Vector2(x + w * .5f - 9, y), new Vector2(18, h), Color.clear);
+            Box(track, "Rail", 0, 0, 4, h, Line, true);
+            var slideArea = Area(track, "Slide", Vector2.zero, new Vector2(6, h - 18));
+            var handle = Box(slideArea, "Handle", 0, 0, 0, 18, thumb, true);
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.direction = Scrollbar.Direction.BottomToTop;
+            bar.handleRect = handle;
+            bar.targetGraphic = handle.GetComponent<Image>();
+            bar.value = 1;
+            scroll.verticalScrollbar = bar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            scroll.verticalNormalizedPosition = 1;
+            return body;
         }
 
         private TMP_Text Text(RectTransform parent, string name, string value, Vector2 pos, Vector2 size, int points, Color color)
@@ -486,9 +423,7 @@ namespace ArcaneArchive.UI
             var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
             text.font = font;
             text.fontSize = points;
-            if (mode == Mode.Visitor) text.fontStyle = FontStyles.Bold;
-            text.color = mode != Mode.Bedroom && (color == Paper || color == Gold)
-                ? (color == Gold ? new Color32(0, 112, 125, 255) : Ink) : color;
+            text.color = color;
             text.richText = false;
             text.parseCtrlCharacters = false;
             // Keep long English button labels within the same touch targets.
@@ -503,15 +438,6 @@ namespace ArcaneArchive.UI
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
             return text;
-        }
-
-        private void Button(RectTransform parent, string label, Vector2 pos, Vector2 size, Action action)
-        {
-            var rect = Panel(parent, label, pos, size, mode == Mode.Bedroom ? Accent : new Color32(34, 67, 73, 255));
-            var button = rect.gameObject.AddComponent<Button>();
-            button.targetGraphic = rect.GetComponent<Image>();
-            button.onClick.AddListener(() => action());
-            Text(rect, "Label", label, Vector2.zero, size - new Vector2(20, 0), 22, Color.white).overflowMode = TextOverflowModes.Ellipsis;
         }
 
         private static RectTransform Panel(RectTransform parent, string name, Vector2 pos, Vector2 size, Color color)

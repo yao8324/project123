@@ -2,6 +2,7 @@ using ArcaneArchive.Core;
 using ArcaneArchive.Knowledge;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using static ArcaneArchive.Core.LibraryLanguage;
 
 namespace ArcaneArchive.UI
@@ -9,36 +10,88 @@ namespace ArcaneArchive.UI
     public sealed partial class MemoryLibraryScreen
     {
         private bool languageSettings;
+        private Texture2D hallArt;
         private static string SettingsCaption => L("设置  /  Settings", "Settings  /  设置");
+
+        private void MenuBackground()
+        {
+            var paper = Box(canvas, "Cover paper", 0, 0, 0, 0, Sheet);
+            Fill(paper);
+            paper.SetAsFirstSibling();
+            hallArt = Resources.Load<Texture2D>(ArchiveResources + "ReadingHall");
+            if (!hallArt) return;
+            var art = Area(paper, "Reading hall", Vector2.zero, Vector2.zero);
+            Fill(art);
+            var image = art.gameObject.AddComponent<LibraryCover>();
+            image.raycastTarget = false;
+            image.texture = hallArt;
+        }
 
         private void ShowMainChoices()
         {
-            OpenCard(L("云端记忆图书馆", "Cloud Memory Library"), L("选择体验", "Choose your experience"));
-            Button(card, L("参观图书馆", "Visit the library"), new Vector2(0, 86), new Vector2(490, 62), () => Load(MemoryLibraryFlow.Visitor));
-            Button(card, L("进入主角房间", "Enter the bedroom"), new Vector2(0, 9), new Vector2(490, 62), () => Load(MemoryLibraryFlow.Bedroom));
-            Choice(card, SettingsCaption, 0, -68, 490, 54, ShowLanguageSettings);
-            Text(card, "Summary", L("参观馆藏，或通过房间里的电脑进入《裂隙守望》。", "Explore the library or play Riftwatch on the bedroom PC."),
-                new Vector2(0, -160), new Vector2(705, 55), 22, Paper);
+            OpenPanel(new Vector2(1280, 720), true);
+            // Both entry points remain on the left of the suspended book on every aspect ratio.
+            const int left = -536;
+            Icon(card, Symbol.Library, left + 18, 210, 42, Teal);
+            var imprint = Caption(card, IsEnglish ? "云端记忆图书馆" : "CLOUD MEMORY LIBRARY", left + 269, 210, 422, Teal);
+            imprint.characterSpacing = IsEnglish ? 10 : 5;
+
+            var title = Label(card, "Heading", L("云端记忆图书馆", "Cloud Memory\nLibrary"),
+                left + 273, IsEnglish ? 105 : 114, 552, IsEnglish ? 155 : 118, IsEnglish ? 63 : 68, Ink);
+            title.font = DisplayFace();
+            title.characterSpacing = IsEnglish ? -.7f : 1.25f;
+            title.lineSpacing = -6;
+            Box(card, "Gold foil", left + 35, IsEnglish ? 9 : 36, 66, 3, Brass);
+            Rule(card, left + 250, IsEnglish ? 9 : 36, 364, new Color32(163, 139, 94, 125));
+
+            void Entrance(string text, string line, float y, Symbol icon, bool main, string scene)
+            {
+                const float width = 432, height = 86;
+                float x = left + width / 2;
+                Box(card, "Paper shadow", x, y - 5, width + 34, height + 34, new Color32(24, 56, 61, 38), true, true);
+                var b = Control(card, text, x, y, width, height, () => Load(scene), main ? Tone.Main : Tone.Row);
+                var rect = (RectTransform)b.transform;
+                Color ink = main ? Color.white : Ink;
+                Icon(rect, icon, -171, 0, 32, main ? Color.white : Teal);
+                Box(rect, "Divider", -137, 0, 1, 42, main ? new Color32(222, 243, 241, 90) : Line);
+                Label(rect, "Label", text, 25, 13, 278, 36, 22, ink, true);
+                var note = Label(rect, "Summary", line, 25, -16, 278, 25, 15, main ? QuietWhite : Muted);
+                SingleLine(note, 13);
+                Icon(rect, Symbol.Right, 178, 0, 24, main ? Color.white : Teal);
+            }
+            float offset = IsEnglish ? -19 : 0;
+            Entrance(L("参观图书馆", "Visit the library"),
+                L("带上本地文档，或从示例馆藏开始", "Bring your files or try our samples"),
+                -52 + offset, Symbol.Book, true, MemoryLibraryFlow.Visitor);
+            Entrance(L("进入主角房间", "Enter the bedroom"),
+                L("在房间的电脑上打开《裂隙守望》", "Play Riftwatch on the bedroom PC"),
+                -154 + offset, Symbol.Room, false, MemoryLibraryFlow.Bedroom);
+            ActionButton(card, SettingsCaption, left + 80, -250 + offset, 190, 44, ShowLanguageSettings,
+                Tone.Plain, Symbol.Settings, 17);
         }
 
         private void ShowLanguageSettings()
         {
-            OpenPanel(new Vector2(784, 460));
+            OpenPanel(new Vector2(680, 428));
             languageSettings = true;
-            bool dark = mode == Mode.Bedroom;
-            var ink = dark ? Color.white : Night;
-            var note = dark ? Lavender : Subtle;
-            Text(card, "Settings title", L("设置", "Settings"), new Vector2(0, 167),
-                new Vector2(650, 54), 34, ink);
-            Text(card, "Language", L("显示语言  /  Language", "Language  /  显示语言"), new Vector2(0, 87),
-                new Vector2(660, 40), 22, note);
-            Choice(card, "简体中文", -157, 19, 294, 62, () => SelectLanguage(false), !IsEnglish, 22);
-            Choice(card, "English", 157, 19, 294, 62, () => SelectLanguage(true), IsEnglish, 22);
-            Text(card, "Language status",
-                L("当前语言为简体中文。选择会自动保存。\n个人文档的文件名和正文保持原样。",
-                  "English selected. Saved automatically.\nYour own file names and text stay in their original language."),
-                new Vector2(0, -68), new Vector2(710, 78), 18, note);
-            Choice(card, L("返回", "Back"), 0, -161, 256, 51, ReturnFromLanguageSettings, true);
+            Icon(card, Symbol.Globe, -274, 152, 31, Teal);
+            Label(card, "Settings title", L("设置", "Settings"), -44, 152, 390, 54, 31, Ink, true);
+            SmallButton(card, L("关闭", "Close"), Symbol.Close, 273, 152, ReturnFromLanguageSettings);
+            Rule(card, 0, 104, 580);
+            Label(card, "Language", L("显示语言  /  Language", "Language  /  显示语言"), 0, 69, 580, 32, 18, Muted);
+            void Language(string name, float x, bool english)
+            {
+                bool selected = IsEnglish == english;
+                ActionButton(card, name, x, 6, 280, 62, () => SelectLanguage(english),
+                    selected ? Tone.Main : Tone.Soft, selected ? Symbol.Check : Symbol.None, 20);
+            }
+            Language("简体中文", -150, false);
+            Language("English", 150, true);
+            Label(card, "Language status",
+                L("语言偏好自动保存。个人文档的书名与原文保持不变。",
+                  "Settings save automatically. Your books stay in their original language."),
+                0, -65, 580, 64, 16, Muted, false, TextAlignmentOptions.Center);
+            ActionButton(card, L("返回", "Back"), 0, -150, 190, 48, ReturnFromLanguageSettings, Tone.Soft, Symbol.Left);
         }
 
         private void ReturnFromLanguageSettings()

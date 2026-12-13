@@ -25,9 +25,9 @@ namespace ArcaneArchive.UI
         private Texture2D radar;
         private const int MapSize = 192;
         private readonly Color32[] pixels = new Color32[MapSize * MapSize];
-        private static readonly Color32 MapInk = new(36,34,62,255);
-        private static readonly Color32 MapPath = new(81,79,117,255);
-        private static readonly Color32 MapTarget = new(248,206,74,255);
+        private static readonly Color32 MapInk = new(13, 40, 49, 250);
+        private static readonly Color32 MapPath = new(58, 99, 108, 255);
+        private static readonly Color32 MapTarget = new(255, 204, 95, 255);
 
         private void RefreshFloor(bool open, float formerEdge)
         {
@@ -90,26 +90,30 @@ namespace ArcaneArchive.UI
             overlay.anchorMin=Vector2.zero; overlay.anchorMax=Vector2.one;
             overlay.gameObject.AddComponent<CanvasGroup>().blocksRaycasts=false;
             overlay.SetAsFirstSibling();
-            cue=Panel(overlay,"Guide step",new Vector2(196,-79),new Vector2(342,108),new Color32(30,27,57,253));
-            cue.anchorMin=cue.anchorMax=new Vector2(0,1);
-            Panel(cue,"Signal",new Vector2(-168,0),new Vector2(6,108),new Color32(152,119,255,255));
-            caption=Copy(cue,"",6,32,307,21,13,new Color32(190,172,255,255));
-            heading=Copy(cue,"",6,2,307,33,22,Color.white);
-            detail=Copy(cue,"",6,-30,307,23,15,Lavender);
-            compass=Area(overlay,"Floor map",new Vector2(-118,-118),new Vector2(176,176));
-            compass.anchorMin=compass.anchorMax=Vector2.one;
-            radar=new Texture2D(MapSize,MapSize,TextureFormat.RGBA32,false){name="Archive plan",wrapMode=TextureWrapMode.Clamp};
-            compass.gameObject.AddComponent<RawImage>().texture=radar;
-            var legend=Panel(compass,"Map legend",new Vector2(0,-105),new Vector2(158,28),Night);
-            mapTitle=Text(legend,"Floor","",Vector2.zero,new Vector2(153,26),14,Color.white);
-            Text(compass,"North","N",new Vector2(0,74),new Vector2(20,18),12,Color.white);
-            toast=Panel(overlay,"Intake notice",new Vector2(0,-52),new Vector2(498,45),Violet);
-            toast.anchorMin=toast.anchorMax=new Vector2(.5f,1);
-            toastText=Text(toast,"Message","",Vector2.zero,new Vector2(485,42),17,Color.white);
-            marker=Panel(overlay,"Location",Vector2.zero,new Vector2(150,32),Violet);
-            focusTag=Text(marker,"Tag","",Vector2.zero,new Vector2(142,31),15,Color.white);
-            prompt.transform.parent.GetComponent<Image>().color=new Color32(29,24,55,236);
-            reticle.GetComponent<TMP_Text>().color=Violet;
+            cue = Box(overlay, "Guide step", 199, -82, 348, 114, new Color32(16, 48, 58, 251), true);
+            cue.anchorMin = cue.anchorMax = new Vector2(0, 1);
+            Icon(cue, Symbol.Route, -144, 30, 19, new Color32(206, 189, 255, 255));
+            caption = Label(cue, "Directions", "", 21, 30, 287, 26, 14, new Color32(216, 207, 255, 255), true);
+            heading = Label(cue, "Destination", "", 1, 0, 306, 38, 22, Color.white, true);
+            detail = Label(cue, "Action", "", 1, -32, 306, 28, 16, QuietWhite);
+            SingleLine(caption, 12);
+            SingleLine(heading, 16);
+            SingleLine(detail, 13);
+
+            compass = Area(overlay, "Floor map", new Vector2(-107, -100), new Vector2(150, 150));
+            compass.anchorMin = compass.anchorMax = Vector2.one;
+            radar = new Texture2D(MapSize, MapSize, TextureFormat.RGBA32, false) { name = "Archive plan", wrapMode = TextureWrapMode.Clamp };
+            compass.gameObject.AddComponent<RawImage>().texture = radar;
+            var legend = Box(compass, "Map legend", 0, -96, 150, 31, Night, true);
+            mapTitle = Label(legend, "Floor", "", 0, 0, 140, 29, 14, Color.white, true, TextAlignmentOptions.Center);
+            Label(compass, "North", "N", 0, 59, 22, 22, 13, Color.white, true, TextAlignmentOptions.Center);
+            toast = Box(overlay, "Intake notice", 0, -52, 480, 48, Teal, true);
+            toast.anchorMin = toast.anchorMax = new Vector2(.5f, 1);
+            toastText = Label(toast, "Message", "", 0, 0, 460, 43, 17, Color.white, true, TextAlignmentOptions.Center);
+            SingleLine(toastText);
+            marker = Box(overlay, "Location", 0, 0, 150, 35, Violet, true);
+            focusTag = Label(marker, "Tag", "", 0, 0, 138, 31, 15, Color.white, true, TextAlignmentOptions.Center);
+            SingleLine(focusTag, 12);
         }
 
         private void LateUpdate()
@@ -254,8 +258,8 @@ namespace ArcaneArchive.UI
             {
                 int rr=x*x+y*y;
                 var point=here+new Vector3(x/scale,0,y/scale);
-                pixels[(y+c)*MapSize+x+c]=rr>9025?new Color32(0,0,0,0):rr>8649?new Color32(246,245,255,255):
-                    nav.OnStair(point)?new Color32(120,123,172,255):nav.Walkable(point,f)?MapPath:MapInk;
+                    pixels[(y + c) * MapSize + x + c] = rr > 9025 ? new Color32(0, 0, 0, 0) : rr > 8649 ? new Color32(252, 252, 246, 255) :
+                        nav.OnStair(point) ? new Color32(119, 150, 156, 255) : nav.Walkable(point, f) ? MapPath : MapInk;
             }
             void Dot(Vector3 pos,int r,Color32 color,bool clamp=false)
             {
@@ -283,7 +287,7 @@ namespace ArcaneArchive.UI
                 if ((trail[i-1].y>nav.Upper*.5f?1:0)!=f) break;
                 float length=Vector3.Distance(trail[i-1],trail[i]);
                 for(float step=0;step<length;step+=.18f)
-                    Dot(Vector3.Lerp(trail[i-1],trail[i],step/length),2,new Color32(192,159,255,255));
+                    Dot(Vector3.Lerp(trail[i - 1], trail[i], step / length), 2, new Color32(213, 174, 255, 255));
             }
             if(trail.Count>0)
             {

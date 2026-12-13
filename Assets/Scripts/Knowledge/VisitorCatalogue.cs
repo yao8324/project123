@@ -79,12 +79,7 @@ namespace ArcaneArchive.Knowledge
 
             if (save && books.Count > originalCount) Save(books.ToArray());
             if (books.Count == originalCount && errors.Count == 0) errors.Add(L("所选文档已在馆藏中。", "These files are already in your library."));
-            if (errors.Count > 3)
-            {
-                int additional = errors.Count - 3;
-                errors.RemoveRange(3, additional);
-                errors.Add((IsEnglish ? $"Plus {additional} more." : $"另有 {additional} 项。"));
-            }
+            // The import panel scrolls, so keep every filename and rejection reason available.
             message = string.Join("\n", errors);
             return books.Count == originalCount ? Array.Empty<VisitorBook>() : books.ToArray();
         }

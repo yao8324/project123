@@ -233,16 +233,19 @@ namespace ArcaneArchive.UI
                 text.transform.SetParent(detail, false);
                 text.rectTransform.sizeDelta = new Vector2(.316f, height);
                 text.transform.localPosition = new Vector3(0, y, -.005f);
-                text.font = font;
+                text.font = name == "File title" ? Medium() : font;
                 text.color = ink;
                 text.fontSize = size;
                 text.richText = false;
                 text.parseCtrlCharacters = false;
                 text.alignment = TextAlignmentOptions.MidlineLeft;
                 text.overflowMode = TextOverflowModes.Ellipsis;
+                text.enableAutoSizing = true;
+                text.fontSizeMax = size;
+                text.fontSizeMin = size * .75f;
                 text.text = label;
             }
-            Type("File title", BookTitle(index), .018f, .53f, .236f, LabelInk);
+            Type("File title", BookTitle(index), .018f, .475f, .240f, LabelInk);
             Type("Shelf label", (book.markdown ? "MD" : "TXT") + "   /   " + addresses[index], -.227f, .275f, .086f, LabelInk);
             return item;
         }
