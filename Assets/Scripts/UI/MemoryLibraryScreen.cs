@@ -362,6 +362,7 @@ namespace ArcaneArchive.UI
             if (stationery) Destroy(stationery);
             if (filePaper) Destroy(filePaper);
             if (roomPaper) Destroy(roomPaper);
+            ReleaseFinishes();
             if (wallpaper) Destroy(wallpaper);
         }
 

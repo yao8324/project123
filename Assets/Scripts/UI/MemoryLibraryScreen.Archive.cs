@@ -69,6 +69,7 @@ namespace ArcaneArchive.UI
                 return;
             }
             roomPaper = new Material(shader);
+            PrepareDaylight();
             filePaper = new Material(shader);
             filePaper.SetFloat("_Flat", 1);
             entranceWall = new GameObject("Movable entrance").transform;
@@ -89,7 +90,7 @@ namespace ArcaneArchive.UI
 
         private void Furnish(GameObject section, BoundsFile layout, bool west, bool east)
         {
-            foreach (var r in section.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = roomPaper;
+            FinishSection(section);
             foreach (var b in layout.bounds)
             {
                 if ((!west && b.name.StartsWith("West ", StringComparison.Ordinal)) ||
@@ -225,28 +226,29 @@ namespace ArcaneArchive.UI
                 props.SetColor("_BaseColor", tint);
                 mesh.SetPropertyBlock(props);
             }
-            Mark(-.148f, .24f, .046f, .11f, color);
-            Mark(0, -.172f, .311f, .0035f, new Color32(139, 154, 158, 255));
+            if (daylight) Emboss(detail,index%4);
+            else Mark(-.148f, .24f, .046f, .11f, color);
+            if (!daylight) Mark(0, -.172f, .311f, .0035f, new Color32(139, 154, 158, 255));
             void Type(string name, string label, float y, float size, float height, Color ink)
             {
                 var text = new GameObject(name, typeof(TextMeshPro)).GetComponent<TextMeshPro>();
                 text.transform.SetParent(detail, false);
-                text.rectTransform.sizeDelta = new Vector2(.316f, height);
+                text.rectTransform.sizeDelta = new Vector2(daylight ? .284f : .316f, height);
                 text.transform.localPosition = new Vector3(0, y, -.005f);
                 text.font = name == "File title" ? Medium() : font;
-                text.color = ink;
+                text.color = daylight ? new Color32(255,244,209,255) : ink;
                 text.fontSize = size;
                 text.richText = false;
                 text.parseCtrlCharacters = false;
-                text.alignment = TextAlignmentOptions.MidlineLeft;
+                text.alignment = daylight ? TextAlignmentOptions.Center : TextAlignmentOptions.MidlineLeft;
                 text.overflowMode = TextOverflowModes.Ellipsis;
                 text.enableAutoSizing = true;
                 text.fontSizeMax = size;
                 text.fontSizeMin = size * .75f;
                 text.text = label;
             }
-            Type("File title", BookTitle(index), .018f, .475f, .240f, LabelInk);
-            Type("Shelf label", (book.markdown ? "MD" : "TXT") + "   /   " + addresses[index], -.227f, .275f, .086f, LabelInk);
+            Type("File title", BookTitle(index), daylight?.145f:0, .448f, daylight?.113f:.21f, LabelInk);
+            Type("Shelf label", (book.markdown ? "MD" : "TXT") + "   /   " + addresses[index], daylight?-.216f:-.186f, .243f, .086f, LabelInk);
             return item;
         }
 
@@ -255,7 +257,26 @@ namespace ArcaneArchive.UI
             if (i < 0 || i >= bookObjects.Count) return;
             var props = new MaterialPropertyBlock();
             bool marked = i == highlightedBook;
-            if (arrival)
+            if (arrival && daylight)
+            {
+                Color32 binding = (i % 4) switch {
+                    0 => new Color32(34,75,93,255), 1 => new Color32(118,49,38,255),
+                    2 => new Color32(46,87,70,255), _ => new Color32(41,54,97,255)
+                };
+                if (i == hovered) binding = new Color32(27,116,123,255);
+                if (marked) binding = new Color32(157,65,24,255);
+                props.SetColor("_BaseColor", binding);
+                var face=bookObjects[i].transform.GetChild(0).Find("Binding "+(i%4));
+                if(face){
+                    var foil=face.GetComponent<MeshRenderer>();
+                    var accent=new MaterialPropertyBlock();
+                    foil.GetPropertyBlock(accent);
+                    accent.SetFloat("_Chosen",marked ? 2 : i==hovered ? 1 : 0);
+                    foil.SetPropertyBlock(accent);
+                }
+                if (marked || i == hovered) props.SetColor("_EmissionColor", new Color(.045f,.022f,.009f,1));
+            }
+            else if (arrival)
             {
                 Color baseColor = i == hovered ? new Color32(159,231,235,255) : new Color32(250,249,245,255);
                 props.SetColor("_BaseColor", marked ? new Color32(250,172,106,255) : baseColor);

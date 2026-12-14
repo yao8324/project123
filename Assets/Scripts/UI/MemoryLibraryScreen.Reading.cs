@@ -153,6 +153,7 @@ namespace ArcaneArchive.UI
             bookCamera.enabled = true;
             var pose = heldBook.transform;
             movingCover = pose.Find("Moving cover");
+            MatchHeldCover();
             turningLeaf = pose.Find("Turning leaf");
             leftHand = pose.Find("Left hand");
             rightHand = pose.Find("Right hand");

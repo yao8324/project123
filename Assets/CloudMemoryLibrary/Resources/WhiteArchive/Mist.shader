@@ -37,8 +37,8 @@ Shader "CloudMemory/Archive mist"
          float front=x + (f-.5)*.52 - _Open*1.72 +.29;
          float reveal=smoothstep(-.17,.18,front);
          float rim=1-smoothstep(.0,.23,abs(front-.02));
-         float3 c=lerp(float3(.05,.068,.21),float3(.53,.6,.87),smoothstep(.07,.93,f+uv.y*.1));
-         c+=float3(.33,.22,.72)*rim;
+         float3 c=lerp(float3(.15,.31,.57),float3(.94,.909,.818),smoothstep(.07,.93,f+uv.y*.1));
+         c+=float3(.87,.61,.23)*rim;
          float2 dust=uv*float2(79,49)-float2(.2,sin(t*.5)*3)*t;
          float seeds=hash21(floor(dust));
          float speck=step(.89,seeds)*(1-smoothstep(.012,.11,length(frac(dust)-.5)));

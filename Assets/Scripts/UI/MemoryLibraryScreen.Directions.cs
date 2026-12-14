@@ -124,6 +124,7 @@ namespace ArcaneArchive.UI
         private void LateUpdate()
         {
             if (mode!=Mode.Visitor) return;
+            FloatBook();
             if (heldBook && bookCamera.enabled) FitReadingView();
             if (card && !reducedMotion && !heldBook)
             {
