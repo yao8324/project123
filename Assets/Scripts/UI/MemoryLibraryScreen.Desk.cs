@@ -31,90 +31,74 @@ namespace ArcaneArchive.UI
             noticeUntil = Time.unscaledTime + 5.5f;
         }
 
-        private const float DeskX = 158, DeskWidth = 594;
-        private const float DeskLeft = 4, DeskRight = 312, DeskHalf = 286;
-
+        private const float DeskX = 0, DeskWidth = 528;
+        private TMP_Text scrollHint;
         private bool LibraryFull => personalCollection && books.Length >= ImportLimit;
 
         private void DeskPanel(bool kiosk)
         {
-            OpenPanel(new Vector2(1000, 610));
-            var rail = Box(card, "Archive rail", -342, 0, 316, 610, Night, true);
-            hallArt = hallArt ? hallArt : Resources.Load<Texture2D>(ArchiveResources + "ReadingHall");
-            if (hallArt)
+            OpenPanel(new Vector2(620, 594));
+            if (kiosk)
             {
-                var frame = Area(rail, "Frontispiece", new Vector2(0, 188), new Vector2(270, 174));
-                var image = frame.gameObject.AddComponent<RawImage>();
-                image.raycastTarget = false;
-                image.texture = hallArt;
-                image.uvRect = new Rect(.492f, .097f, .494f, .566f);
-            }
-            else Icon(rail, Symbol.Library, 0, 188, 90, QuietWhite);
-            Box(rail, "Gold edge", 0, 99, 270, 3, AmberTab);
-            string kind = books.Length == 0 ? L("入馆指南", "Visitor guide") :
-                practice ? L("扩建演示", "Expansion demo") : personalCollection ?
-                    L("个人馆藏", "My library") : L("示例馆藏", "Samples");
-            var title = Label(rail, "Collection type", kind, 0, 60, 266, 41, 24, Color.white, true);
-            SingleLine(title);
-            if (books.Length == 0)
-            {
-                Label(rail, "Format guide", L("每种格式在主馆各有 3 个书位。\n导入第 4 份同类文档即可开启展廊。",
-                    "The hall fits 3 of each type.\nA fourth opens a new wing."),
-                    0, 6, 266, 68, IsEnglish ? 16 : 15, QuietWhite);
+                Box(card, "Stand", 0, -320, 86, 50, Ink);
+                Box(card, "Foot", 0, -344, 292, 12, Ink, true);
+                Box(card, "Monitor", 0, 0, 632, 606, new Color32(51, 50, 48, 255), true);
+                Box(card, "Display", 0, 4, 607, 570, Sheet);
+                Box(card, "LED", 276, -292, 9, 3, PaleCyan);
+                SmallButton(card, L("关闭", "Close"), Symbol.Close, 250, 236, CloseCard);
             }
             else
             {
-                int notes = books.Count(b => b.markdown);
-                void Count(float x, string format, int n, Color tint)
-                {
-                    Box(rail, "Tab", x, 15, 5, 19, tint);
-                    Label(rail, "File count", $"{format}   {n}", x + 69, 15, 110, 33, 17, Color.white, true);
-                }
-                Count(-129, "TXT", books.Length - notes, CyanTab);
-                Count(8, "MD", notes, AmberTab);
-                var summary = Label(rail, "Collection size", CollectionSummary, 0, -23, 266, 47, 15, QuietWhite);
-                SingleLine(summary, 13);
+                Grain(Box(card, "Board", 0, 0, 626, 600, new Color32(190, 174, 158, 255), true), true);
+                Box(card, "Paper edge", 0, -4, 582, 564, new Color32(123, 111, 99, 255));
+                Grain(Box(card, "Visitor register", 0, 0, 582, 564, Sheet));
+                Box(card, "Clip shadow", 0, 269, 194, 34, new Color32(68, 55, 40, 88), true);
+                Box(card, "Clamp", 0, 291, 66, 66, Ink, true);
+                Box(card, "Hole", 0, 308, 12, 12, Sheet, true);
+                Box(card, "Spring", 0, 277, 190, 32, Ink, true);
+                Box(card, "Chrome", 0, 269, 186, 3, Line);
+                Rivet(card, -82, 281);
+                Rivet(card, 82, 281);
             }
-            Rule(rail, 0, -57, 266, new Color32(106, 145, 150, 168));
-            var keys = new[] { "WASD", L("鼠标", "Mouse"), "F", "B", "G", "M" };
-            var labels = new[] { L("移动", "Move"), L("环视", "Look"), L("检索", "Search"), L("书单", "List"), L("向导", "Guide"), L("地图", "Map") };
-            for (int i = 0; i < keys.Length; i++)
-            {
-                float x = -102 + (i % 2) * 140, y = -95 - (i / 2) * 42;
-                Box(rail, "Key", x, y, 64, 29, new Color32(45, 88, 98, 255), true);
-                Label(rail, "Key name", keys[i], x, y, 60, 26, 14, Color.white, true, TextAlignmentOptions.Center);
-                Label(rail, "Command", labels[i], x + 74, y, 64, 26, 15, QuietWhite);
-            }
-            if (kiosk) Label(rail, "Privacy", L("文档仅保存在本机", "Stored on this device"), 0, -251, 266, 40,
-                16, QuietWhite, false, TextAlignmentOptions.Center);
-            else ActionButton(rail, SettingsCaption, 0, -249, 267, 46, ShowLanguageSettings, Tone.Rail, Symbol.Settings, 16);
-
-            Icon(card, kiosk ? Symbol.Monitor : Symbol.Library, -122, 244, 34, Teal);
-            Label(card, "Heading", kiosk ? L("馆藏电脑", "Library PC") : L("参观图书馆", "Visit the library"),
-                114, 244, 380, 52, 32, Ink, true);
-            var count = Label(card, "Capacity", IsEnglish ? $"{books.Length} / {ImportLimit} files" : $"馆藏  {books.Length} / {ImportLimit}",
-                372, 242, 166, 38, 17, LibraryFull ? WarmInk : Muted, LibraryFull, TextAlignmentOptions.MidlineRight);
-            SingleLine(count);
-            Rule(card, DeskX, 202, DeskWidth);
-            Rule(card, DeskX, -196, DeskWidth);
+            float y = kiosk ? 236 : 215;
+            Icon(card, kiosk ? Symbol.Monitor : Symbol.Library, -242, y, 34, Teal);
+            Label(card, "Heading", kiosk ? L("馆藏终端", "Library PC") : L("入馆登记", "Visitor register"),
+                -52, y, 320, 50, 31, Ink, true);
+            if (!kiosk && personalCollection && catalogue.HasSavedCatalogue)
+                ActionButton(card, L("打开上次的本地馆藏", "Open my saved library"), 150, y, 218, 42, LoadSaved, Tone.Plain, Symbol.History, 15);
+            else if (kiosk || books.Length > 0)
+                SingleLine(Label(card, "Capacity", IsEnglish ? $"{books.Length} / {ImportLimit} files" : $"馆藏  {books.Length} / {ImportLimit}",
+                    kiosk ? 134 : 174, y, 164, 36, 17, LibraryFull ? WarmInk : Muted, false, TextAlignmentOptions.MidlineRight));
+            Rule(card, 0, y - 35, DeskWidth);
         }
 
-        private TMP_Text scrollHint;
-
-        private void DeskNote(string normal)
+        private Button DeskRow(string title, Symbol icon, float y, Action click, string note = null)
         {
-            bool failed = !string.IsNullOrEmpty(importNotice);
-            string message = failed ? importNotice : normal;
+            bool featured = note != null;
+            if (featured)
+            {
+                Box(card, "Outline", 0, y, DeskWidth, 76, Teal, true);
+                Box(card, "Inset", 0, y, DeskWidth - 3, 73, Sheet, true);
+            }
+            var button = Control(card, title, 0, y, DeskWidth - 4, featured ? 72 : 50, click, Tone.Plain);
+            var row = (RectTransform)button.transform;
+            Icon(row, icon, -226, 0, 25, Teal);
+            SingleLine(Label(row, "Label", title, 0, featured ? 12 : 0, 386, 33, featured ? 22 : 19, featured ? Teal : Ink, true));
+            if (featured) SingleLine(Label(row, "Format", note, 0, -15, 386, 24, 15, Muted), 12);
+            else Rule(card, 0, y - 27, DeskWidth);
+            Icon(row, Symbol.Right, 228, 0, 21, Ink);
+            return button;
+        }
+
+        private void DeskNote(string normal, float y = -154)
+        {
+            string message = importNotice ?? normal;
+            bool report = !string.IsNullOrEmpty(importNotice);
             importNotice = null;
-            Box(card, "Notice", DeskX, -110, DeskWidth, 140, failed ? PaleGold : Mist, true);
-            Icon(card, failed ? Symbol.Alert : Symbol.Info, -109, -69, 21, failed ? WarmInk : Teal);
-            string heading = failed ? L("导入结果", "Import report") : L("使用提示", "Tips");
-            Label(card, "Note heading", heading, -4, -68, 174, 30, 17, failed ? WarmInk : Teal, true);
-            status = TextViewport(card, "Notice area", "Import status", "", 177, -127, 536, 84, failed || IsEnglish ? 16 : 17,
-                failed ? WarmInk : Muted, failed ? Brass : Teal, false);
-            if (!failed) status.lineSpacing = 6;
-            scrollHint = Label(card, "Scroll hint", "", 293, -68, 296, 28, 14, Muted, false, TextAlignmentOptions.MidlineRight);
-            SetStatus(message.Replace("\n\n", "\n"));
+            status = TextViewport(card, "Notice area", "Import status", "", 0, y, 510, 66, 16,
+                report ? WarmInk : Muted, Teal, false);
+            scrollHint = Label(card, "Scroll hint", "", 111, y - 43, 296, 20, 13, Muted, false, TextAlignmentOptions.MidlineRight);
+            SetStatus((report ? message : normal).Replace("\n\n", "\n"));
         }
 
         private void SetStatus(string message)
@@ -130,86 +114,73 @@ namespace ArcaneArchive.UI
 
         private void ToggleChoice(float x, string title, bool on, Action toggle)
         {
-            var b = Control(card, title, x, 4, DeskHalf, 50, toggle, Tone.Row);
-            var rect = (RectTransform)b.transform;
-            Label(rect, "Label", title, -41, 0, 184, 38, 17, Ink, true);
-            Label(rect, "State", on ? L("开", "On") : L("关", "Off"), 56, 0, 42, 30, 15, on ? Teal : Muted, true, TextAlignmentOptions.Center);
-            Box(rect, "Switch", 108, 0, 43, 24, on ? Teal : new Color32(129, 148, 150, 255), true);
-            Box(rect, "Thumb", 108 + (on ? 9 : -9), 0, 18, 18, Color.white, true);
+            var rect = (RectTransform)Control(card, title, x, -94, 248, 41, toggle, Tone.Plain).transform;
+            Box(rect, "Check box", -95, 0, 22, 22, on ? Teal : Muted, true);
+            if (on) Icon(rect, Symbol.Check, -95, 0, 17, Color.white);
+            else Box(rect, "Unchecked", -95, 0, 19, 19, Sheet, true);
+            Label(rect, "Label", title, 21, 0, 174, 34, 17, Ink);
         }
 
         private void ShowVisitMenu()
         {
             DeskPanel(false);
             bool saved = catalogue.HasSavedCatalogue;
-            if (personalCollection)
-            {
-                if (LibraryFull)
-                    ActionButton(card, L("检索馆藏", "Search library"), DeskLeft, 151, DeskHalf, 62, ShowSearch, Tone.Main, Symbol.Search, 20);
-                else
-                    ActionButton(card, L("追加文件", "Add files"), DeskLeft, 151, DeskHalf, 62, () => ChooseFiles(true), Tone.Main, Symbol.Plus, 20);
-                ActionButton(card, L("替换本地馆藏", "Replace library"), DeskRight, 151, DeskHalf, 62, () => ChooseFiles(false), Tone.Warning, Symbol.Replace);
-            }
+            string format = L("TXT / Markdown，UTF-8，每份最多 256 KB", "TXT / Markdown, UTF-8, up to 256 KB each");
+            if (personalCollection && LibraryFull)
+                DeskRow(L("检索馆藏", "Search library"), Symbol.Search, 127, ShowSearch, CollectionSummary);
+            else if (personalCollection)
+                DeskRow(L("追加文件", "Add files"), Symbol.Plus, 127, () => ChooseFiles(true), format);
             else if (saved)
-                ActionButton(card, L("打开上次的本地馆藏", "Open my saved library"), DeskX, 151, DeskWidth, 62, LoadSaved, Tone.Main, Symbol.History, 20);
+                DeskRow(L("打开上次的本地馆藏", "Open my saved library"), Symbol.History, 127, LoadSaved, L("文件仅保存在本机", "Stored on this device"));
             else
-                ActionButton(card, L("导入本地文件", "Import local files"), DeskX, 151, DeskWidth, 62, () => ChooseFiles(false), Tone.Main, Symbol.Folder, 20);
+                DeskRow(L("导入本地文件", "Import local files"), Symbol.Folder, 127, () => ChooseFiles(false), format);
 
-            ActionButton(card, L("载入示例馆藏", "Sample library"), DeskLeft, 78, DeskHalf, 52, LoadIslandTour, Tone.Soft, Symbol.Book);
-            ActionButton(card, L("体验扩建   3 + 1", "3 + 1 demo"), DeskRight, 78, DeskHalf, 52, StartPractice, Tone.Soft, Symbol.Gallery);
-            ToggleChoice(DeskLeft, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
-            ToggleChoice(DeskRight, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ShowVisitMenu(); });
-
-            string formats = L("支持 UTF-8 编码的 TXT 和 Markdown，每份最多 256 KB。",
-                "UTF-8 TXT or Markdown, up to 256 KB per file.");
-            string help = saved && !personalCollection ?
-                L("导入新文件会替换已保存的馆藏。要追加文件，请先打开上次的本地馆藏。",
-                  "Importing replaces your saved library. Open it first to add files.") :
-                LibraryFull ? L("馆藏已满。可以检索现有书籍，或替换本机保存的整套馆藏。",
-                    "Your library is full. Search your books or replace the entire saved library.") :
-                personalCollection ? L("追加时会跳过重复文档。替换会覆盖本机保存的馆藏。",
-                  "Adding skips duplicates. Replacing overwrites the saved library.") :
-                L("可以一次选择多份文档。示例馆藏与扩建演示不会写入个人馆藏。",
-                  "Select multiple files at once. Samples and demos leave your personal library untouched.");
-            DeskNote(formats + "\n\n" + help);
-
-            ActionButton(card, L("返回主菜单", "Main menu"), -32, -249, 214, 48,
-                () => Load(ArcaneArchive.Core.MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Left);
+            bool extra = personalCollection || saved;
+            if (extra)
+                ActionButton(card, personalCollection ? L("替换本地馆藏", "Replace library") :
+                    L("导入文件并替换本地馆藏", "Import files and replace my library"), 0, 60, 522, 42,
+                    () => ChooseFiles(false), Tone.Warning, Symbol.Replace, 16);
+            DeskRow(L("载入示例馆藏", "Sample library"), Symbol.Book, extra ? 12 : 48, LoadIslandTour);
+            DeskRow(L("体验扩建   3 + 1", "3 + 1 demo"), Symbol.Gallery, extra ? -40 : -15, StartPractice);
+            ToggleChoice(-132, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
+            ToggleChoice(132, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ShowVisitMenu(); });
+            DeskNote(extra ? L("替换会覆盖本机保存的馆藏。示例和演示不会更改个人文件。",
+                "Replacing overwrites your saved library. Samples and demos leave it untouched.") :
+                L("文档仅保存在本机，可多选。主馆每种格式有 3 个书位，第 4 份同类文档会开启新展廊。",
+                "Files stay on this device. Select several at once. A fourth file of the same type opens a new wing."));
+            Rule(card, 0, -208, DeskWidth);
+            ActionButton(card, L("返回主菜单", "Main menu"), -185, -241, 165, 44,
+                () => Load(ArcaneArchive.Core.MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Left, 16);
+            ActionButton(card, SettingsCaption, 0, -241, 165, 44, ShowLanguageSettings, Tone.Plain, Symbol.Settings, 16);
             if (books.Length > 0)
-            {
-                if (personalCollection && saved)
-                    ActionButton(card, L("打开上次的本地馆藏", "Open my saved library"), 164, -249, 212, 48, LoadSaved, Tone.Soft, Symbol.History, 15);
-                else if (saved)
-                    ActionButton(card, L("导入并替换馆藏", "Import and replace"), 164, -249, 212, 48, () => ChooseFiles(false), Tone.Warning, Symbol.Replace, 15);
-                ActionButton(card, L("继续参观", "Resume visit"), 370, -249, 170, 48, CloseCard, Tone.Main, Symbol.Right, 17);
-            }
-            else if (saved) ActionButton(card, L("导入文件并替换本地馆藏", "Import files and replace my library"),
-                275, -249, 360, 48, () => ChooseFiles(false), Tone.Warning, Symbol.Replace, 17);
-            else Label(card, "Local only", L("文档仅保存在本机", "Stored on this device"), 290, -249, 330, 38, 16, Muted, false, TextAlignmentOptions.MidlineRight);
+                ActionButton(card, L("继续参观", "Resume visit"), 181, -241, 164, 44, CloseCard, Tone.Main, Symbol.Right, 16);
         }
 
         private void ShowTerminal()
         {
             DeskPanel(true);
-            ActionButton(card, L("检索馆藏", "Search library"), DeskLeft, 150, DeskHalf, 60, ShowSearch, Tone.Main, Symbol.Search, 20);
+            DeskRow(L("检索馆藏", "Search library"), Symbol.Search, 154, ShowSearch, CollectionSummary);
             string add = LibraryFull ? L("馆藏已满", "Library full") :
                 personalCollection ? L("添加文件", "Add files") : L("添加本地文件", "Add local files");
-            var append = ActionButton(card, add, DeskRight, 150, DeskHalf, 60, OpenLocalImport,
-                LibraryFull ? Tone.Warning : Tone.Soft, LibraryFull ? Symbol.Info : Symbol.Plus);
+            var append = DeskRow(add, Symbol.Plus, 82, OpenLocalImport);
             if (LibraryFull) SetAvailable(append, false);
-            ActionButton(card, L("最近入藏", "Recently added"), DeskLeft, 77, DeskHalf, 52, () => ShowSelection(false), Tone.Soft, Symbol.History);
-            ActionButton(card, L("我的书单", "Reading list"), DeskRight, 77, DeskHalf, 52, () => ShowSelection(true), Tone.Soft, Symbol.Bookmark);
-            if (practice && books.Length == 3)
-                ActionButton(card, L("加入《纸桥》", "Add Paper Bridge"), DeskX, 9, DeskWidth, 52, AddPracticeFile, Tone.Warning, Symbol.Gallery);
+            DeskRow(L("最近入藏", "Recently added"), Symbol.History, 28, () => ShowSelection(false));
+            DeskRow(L("我的书单", "Reading list"), Symbol.Bookmark, -26, () => ShowSelection(true));
+            bool demo = practice && books.Length == 3;
+            if (demo)
+                ActionButton(card, L("加入《纸桥》", "Add Paper Bridge"), 0, -92, DeskWidth, 52, AddPracticeFile, Tone.Warning, Symbol.Gallery);
+            else if (practice && books.Length == 4)
+                ActionButton(card, L("定位", "Locate") + "  " + BookTitle(3), 0, -92, DeskWidth, 52, () => HighlightBook(3), Tone.Main, Symbol.Route);
             else
-                ActionButton(card, L("带我去阅读角", "Take me to the lounge"), DeskX, 9, DeskWidth, 52, () => LeadTo(Stop.Lounge), Tone.Soft, Symbol.Route);
-            DeskNote(practice && books.Length == 3 ?
-                L("加入《纸桥》，就有了第 4 份 TXT。回头沿着向导的路线，走近雾幕，看看新开的展廊。\n\n这次演示不会更改个人馆藏。",
-                  "Add Paper Bridge as the fourth TXT. Turn around and follow the route through the mist to open a new wing.\n\nThe demo leaves your library untouched.") :
-                L("在「最近入藏」中找到刚添加的书。点击书名，跟随紫色路线前往书架。\n\n想坐下读书，可以把书加入书单，再去阅读角。",
-                  "Choose a title in Recently added and follow the purple path to its shelf.\n\nSave books to your reading list to read them in the lounge."));
-            ActionButton(card, L("馆藏菜单", "Library menu"), -32, -249, 214, 48, ShowVisitMenu, Tone.Plain, Symbol.Left);
-            ActionButton(card, L("继续参观", "Resume visit"), 346, -249, 218, 48, CloseCard, Tone.Main, Symbol.Right);
+                ActionButton(card, L("带我去阅读角", "Take me to the lounge"), 0, -92, DeskWidth, 52, () => LeadTo(Stop.Lounge), Tone.Soft, Symbol.Route);
+            DeskNote(demo ? L("第 4 份 TXT 会开启新展廊。加入后，转身沿紫色路线走向雾幕。",
+                "The fourth TXT opens a wing. Turn around and follow the purple path through the mist.") :
+                L("从「最近入藏」选择一本书，沿紫色路线到达书架。", "Choose a recent title and follow the purple path to its shelf."), -166);
+            if (practice)
+                ActionButton(card, L("阅读角", "Lounge"), 0, -248, 115, 44, () => LeadTo(Stop.Lounge), Tone.Plain, Symbol.Route, 15);
+            Rule(card, 0, -218, DeskWidth);
+            ActionButton(card, L("馆藏菜单", "Library menu"), -165, -248, 204, 44, ShowVisitMenu, Tone.Plain, Symbol.Left);
+            ActionButton(card, L("继续参观", "Resume visit"), 165, -248, 204, 44, CloseCard, Tone.Plain, Symbol.Right);
         }
 
         private void OpenLocalImport()
@@ -224,7 +195,7 @@ namespace ArcaneArchive.UI
             ActionButton(card, L("打开上次的本地馆藏", "Open my saved library"), DeskX, 9, DeskWidth, 56,
                 LoadSaved, Tone.Main, Symbol.History);
             DeskNote(L("示例书籍会单独存放，不会混入你的个人馆藏。", "Sample books stay separate from your personal files."));
-            ActionButton(card, L("返回电脑", "Back to PC"), -32, -249, 214, 48, ShowTerminal, Tone.Plain, Symbol.Left);
+            ActionButton(card, L("返回电脑", "Back to PC"), -165, -248, 214, 48, ShowTerminal, Tone.Plain, Symbol.Left);
         }
 
         private void StartPractice() => PracticeImport(false);

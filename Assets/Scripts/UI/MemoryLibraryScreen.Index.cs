@@ -14,10 +14,11 @@ namespace ArcaneArchive.UI
 
         private void ShowSearch()
         {
-            OpenPanel(new Vector2(890, 594));
+            OpenPanel(new Vector2(890, 594), indexSheets: true);
             PageHeading(L("检索馆藏", "Search library"), Symbol.Search,
                 L("点击书名，定位到书架", "Choose a title to find its shelf"));
-            var input = Panel(card, "Search field", new Vector2(0, 168), new Vector2(810, 58), Mist);
+            Box(card, "Search outline", 0, 168, 813, 61, Muted, true);
+            var input = Panel(card, "Search field", new Vector2(0, 168), new Vector2(810, 58), Sheet);
             var surface = input.GetComponent<Image>();
             surface.sprite = MaskSprite(false);
             surface.type = Image.Type.Sliced;
@@ -108,7 +109,7 @@ namespace ArcaneArchive.UI
             if (start > 0) excerpt = "…" + excerpt.TrimStart('，', '。', '、', ',', '.', ' ');
             if (end < body.Length) excerpt += "…";
 
-            var paper = Box(parent, "Preview", 0, -55, 810, 194, Mist, true);
+            var paper = Box(parent, "Preview", 0, -55, 810, 194, Color.clear);
             Icon(paper, Symbol.Book, -367, 58, 23, Teal);
             Label(paper, "Preview heading", hit >= 0 ? L("匹配原文", "Matching passage") : L("开篇预览", "Opening lines"),
                 -189, 58, 305, 32, 18, Teal, true);
@@ -138,7 +139,7 @@ namespace ArcaneArchive.UI
             int[] indices = saved ? readingList.Select(b => Array.IndexOf(books, b)).Where(i => i >= 0).Reverse().ToArray()
                 : Enumerable.Range(recentStart, books.Length - recentStart).Reverse().ToArray();
             if (first >= indices.Length) first = Mathf.Max(0, first - RowsPerPage);
-            OpenPanel(new Vector2(890, 594));
+            OpenPanel(new Vector2(890, 594), indexSheets: true);
             PageHeading(saved ? L("我的书单", "Reading list") : L("最近入藏", "Recently added"),
                 saved ? Symbol.Bookmark : Symbol.History, seated ?
                 L("点击书名，在阅读角打开", "Choose a title to read here") :
@@ -172,14 +173,16 @@ namespace ArcaneArchive.UI
             float dx = withList ? 65 : 0;
             float height = withList ? 66 : 58;
             string name = BookTitle(index);
-            var b = Control(root, name, -dx, y, 810 - dx * 2, height, choose, Tone.Row);
+            var b = Control(root, name, -dx, y, 810 - dx * 2, height, choose, Tone.Plain);
             var rect = (RectTransform)b.transform;
-            Box(rect, "Format", -352 + dx, 0, 70, 30, md ? PaleGold : PaleCyan, true);
+            Box(rect, "Format", -352 + dx, 0, 70, 30, new Color32(230, 224, 211, 255), true);
             Label(rect, "Extension", md ? "MD" : "TXT", -352 + dx, 0, 70, 30, 15, md ? WarmInk : Teal, true, TextAlignmentOptions.Center);
-            var title = Label(rect, "Label", name, -76, 0, 440 - dx * 2, 38, 20, Ink, true);
+            var title = Label(rect, "Label", name, withList ? -76 : -116, 0, withList ? 310 : 360, 38, 20, Ink, true);
             SingleLine(title, 16);
-            var address = Label(rect, "Address", addresses[index], 258 - dx, 0, 192, 34, 16, Muted, false, TextAlignmentOptions.MidlineRight);
+            var address = Label(rect, "Address", addresses[index], withList ? 193 : 157, 0, 180, 34, 16, Muted, false, TextAlignmentOptions.MidlineRight);
             SingleLine(address);
+            if (!withList)
+                Label(rect, "Find shelf", L("定位书架", "Find shelf"), 315, 0, 109, 34, 16, Teal, true, TextAlignmentOptions.Center);
             Icon(rect, Symbol.Right, 378 - dx, 0, 18, Teal);
             if (withList)
             {
@@ -210,6 +213,8 @@ namespace ArcaneArchive.UI
             int here = first / RowsPerPage + 1;
             label.text = IsEnglish ? $"{count} {(count == 1 ? "book" : "books")}    ·    {here} / {pages}" :
                 $"共 {count} 本    ·    第 {here} / {pages} 页";
+            previous.gameObject.SetActive(pages > 1);
+            next.gameObject.SetActive(pages > 1);
             SetAvailable(previous, first > 0);
             SetAvailable(next, first + RowsPerPage < count);
         }

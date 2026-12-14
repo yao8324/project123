@@ -20,8 +20,8 @@ namespace ArcaneArchive.UI
         private bool handlingBook;
         private int readingIndex = -1;
 
-        private static readonly Vector3 ReadingPosition = new(.263f, -.049f, .575f);
-        private static readonly Quaternion ReadingRotation = Quaternion.Euler(22, -13, 5);
+        private static readonly Vector3 ReadingPosition = new(0, -.018f, .328f);
+        private static readonly Quaternion ReadingRotation = Quaternion.Euler(0, 5.5f, 0);
         private static readonly Vector3 RightGrip = new(.180f, -.125f, -.015f);
         private static readonly Vector3 ClosedGrip = RightGrip + Vector3.back * .035f;
         private static readonly Quaternion ShelfRotation = Quaternion.Euler(3, -5, -3);
@@ -58,29 +58,28 @@ namespace ArcaneArchive.UI
                 if (offset <= start) ++page;
             }
 
-            OpenPanel(new Vector2(578, 636));
-            card.anchoredPosition = new Vector2(-309, 0);
-            veilUI.GetComponent<Image>().color = new Color32(14, 31, 36, 41);
-            Color tab = book.markdown ? AmberTab : CyanTab;
-            Box(card, "Type tab", -241, 298, 26, 40, tab);
-            Label(card, "Format", book.markdown ? "MD" : "TXT", -214, 249, 76, 36, 17,
-                book.markdown ? WarmInk : Teal, true);
-            var address = Label(card, "Shelf address", addresses[index], -108, 249, 170, 36, 16, Muted);
-            SingleLine(address, 14);
-            ActionButton(card, saved ? L("移出书单", "Unsave") : L("加入书单", "Save"), 178, 254, 144, 43, () =>
+            // The 3D cover, leaves and hands are the entire reading surface.
+            OpenPanel(new Vector2(800, 600), true);
+            var address = Label(card, "Shelf address", addresses[index], -195, 195, 283, 36, 16, Muted);
+            SingleLine(address);
+            Rule(card, -195, 165, 283, Brass);
+            Icon(card, Symbol.Library, -195, 92, 38, Teal);
+            var title = Label(card, "Book title", BookTitle(index), -195, -6, 272, 138, 31, Ink, true, TextAlignmentOptions.Center);
+            title.font = DisplayFace();
+            title.enableAutoSizing = true;
+            title.fontSizeMax = 31;
+            title.fontSizeMin = 17;
+            title.overflowMode = TextOverflowModes.Ellipsis;
+            Label(card, "Format", book.markdown ? "MARKDOWN" : "TXT", -195, -114, 236, 34, 14, Muted, false, TextAlignmentOptions.Center);
+            ActionButton(card, saved ? L("移出书单", "Unsave") : L("加入书单", "Save"), 267, 196, 148, 42, () =>
             {
                 if (pageMotion != null || handlingBook) return;
                 ToggleList(index);
                 ReadBook(index, start);
-            }, saved ? Tone.Main : Tone.Soft, saved ? Symbol.Check : Symbol.Bookmark, 17);
-            var title = Label(card, "Book title", BookTitle(index), 0, 193, 504, 64, 27, Ink, true);
-            title.enableAutoSizing = true;
-            title.fontSizeMax = 27;
-            title.fontSizeMin = 17;
-            title.overflowMode = TextOverflowModes.Ellipsis;
-            Rule(card, 0, 150, 504);
+            }, Tone.Plain, saved ? Symbol.Check : Symbol.Bookmark, 16);
+            Rule(card, 195, 165, 288, Brass);
             var body = TextViewport(card, "Book page", "Original text", content.Substring(start, end - start),
-                0, -25, 504, 312, readingSize, Ink, Teal, true);
+                195, -34, 294, 365, readingSize, Ink, Teal, true);
             var scroll = body.GetComponentInParent<ScrollRect>();
             void Size(int step)
             {
@@ -91,10 +90,10 @@ namespace ArcaneArchive.UI
                 scroll.verticalNormalizedPosition = ratio;
             }
             Label(card, "Reading guide", L("滚轮浏览   ·   右键收起", "Scroll to read   ·   Right-click to close"),
-                -93, -208, 320, 32, 15, Muted);
-            var minus = SmallButton(card, L("缩小字号", "Smaller text"), Symbol.Minus, 119, -208, () => Size(-2), Tone.Soft);
-            Label(card, "Type size", L("字号", "Size"), 164, -208, 51, 38, 16, Muted, true, TextAlignmentOptions.Center);
-            var plus = SmallButton(card, L("放大字号", "Larger text"), Symbol.Plus, 210, -208, () => Size(2), Tone.Soft);
+                -170, -183, 254, 32, 14, Muted);
+            var minus = SmallButton(card, L("缩小字号", "Smaller text"), Symbol.Minus, -238, -232, () => Size(-2), Tone.Plain);
+            Label(card, "Type size", L("字号", "Size"), -192, -232, 51, 38, 16, Muted, true, TextAlignmentOptions.Center);
+            var plus = SmallButton(card, L("放大字号", "Larger text"), Symbol.Plus, -146, -232, () => Size(2), Tone.Plain);
             void UpdateSizes()
             {
                 SetAvailable(minus, readingSize > 17);
@@ -103,22 +102,22 @@ namespace ArcaneArchive.UI
             minus.onClick.AddListener(UpdateSizes);
             plus.onClick.AddListener(UpdateSizes);
             UpdateSizes();
-            Rule(card, 0, -234, 504);
+            Rule(card, 173, -230, 245);
             if (pages > 1)
             {
-                var prev = SmallButton(card, L("上一页", "Previous"), Symbol.Left, -230, -273,
-                    () => TurnTo(index, PreviousPage(content, start), false), Tone.Soft);
-                var next = SmallButton(card, L("下一页", "Next"), Symbol.Right, -48, -273,
-                    () => TurnTo(index, end, true), Tone.Soft);
+                var prev = SmallButton(card, L("上一页", "Previous"), Symbol.Left, 74, -259,
+                    () => TurnTo(index, PreviousPage(content, start), false), Tone.Plain);
+                var next = SmallButton(card, L("下一页", "Next"), Symbol.Right, 255, -259,
+                    () => TurnTo(index, end, true), Tone.Plain);
                 SetAvailable(prev, start > 0);
                 SetAvailable(next, end < content.Length);
             }
             var number = Label(card, "Page count", IsEnglish ? $"Page {page} / {pages}" : $"第 {page} / {pages} 页",
-                pages > 1 ? -139 : -171, -273, pages > 1 ? 130 : 160, 40, 17, Muted, true,
+                pages > 1 ? 165 : 131, -259, pages > 1 ? 130 : 160, 40, 17, Muted, true,
                 pages > 1 ? TextAlignmentOptions.Center : TextAlignmentOptions.MidlineLeft);
             SingleLine(number, 14);
-            ActionButton(card, L("合上书", "Close"), 174, -273, 152, 48,
-                () => StartCoroutine(PutBookBack()), Tone.Main, Symbol.Book);
+            ActionButton(card, L("合上书", "Close"), 113, 196, 130, 42,
+                () => StartCoroutine(PutBookBack()), Tone.Plain, Symbol.Book);
             Canvas.ForceUpdateCanvases();
             scroll.verticalNormalizedPosition = position;
         }
@@ -136,6 +135,12 @@ namespace ArcaneArchive.UI
             return previous;
         }
 
+        private void FitReadingView()
+        {
+            float height = Mathf.Max(720, canvas.rect.height);
+            bookCamera.fieldOfView = Mathf.Atan(height / 720f * Mathf.Tan(30 * Mathf.Deg2Rad)) * 2 * Mathf.Rad2Deg;
+        }
+
         private IEnumerator TakeBook(int index)
         {
             handlingBook = true;
@@ -143,7 +148,8 @@ namespace ArcaneArchive.UI
             shelfBookInHand = bookObjects[index];
             var shelf = shelfBookInHand.transform;
             heldBook = Instantiate(heldBookPrefab, view.transform);
-            bookCamera.fieldOfView = view.fieldOfView;
+            // Match the UI's 720-unit minimum height even on narrower displays.
+            FitReadingView();
             bookCamera.enabled = true;
             var pose = heldBook.transform;
             movingCover = pose.Find("Moving cover");
@@ -177,7 +183,7 @@ namespace ArcaneArchive.UI
 
             if (!seated) shelfBookInHand.SetActive(false);
             foreach (var renderer in pose.GetComponentsInChildren<Renderer>(true))
-                renderer.enabled = true;
+                renderer.enabled = renderer.name != "Printed line";
             UpdateGrip(0);
             var startRotation = pose.localRotation;
             var tucked = ReadingPosition - new Vector3(.122f, .03f, .032f);
@@ -263,6 +269,8 @@ namespace ArcaneArchive.UI
 
         private IEnumerator AnimateLeaf(int index, int start, bool forward)
         {
+            // Keep overlay ink off the moving leaf until the next page settles.
+            card.gameObject.SetActive(false);
             turningLeaf.gameObject.SetActive(true);
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .30f)
             {

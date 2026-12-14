@@ -90,12 +90,14 @@ namespace ArcaneArchive.UI
             overlay.anchorMin=Vector2.zero; overlay.anchorMax=Vector2.one;
             overlay.gameObject.AddComponent<CanvasGroup>().blocksRaycasts=false;
             overlay.SetAsFirstSibling();
-            cue = Box(overlay, "Guide step", 199, -82, 348, 114, new Color32(16, 48, 58, 251), true);
+            cue = Box(overlay, "Guide step", 199, -82, 348, 114, Sheet);
             cue.anchorMin = cue.anchorMax = new Vector2(0, 1);
-            Icon(cue, Symbol.Route, -144, 30, 19, new Color32(206, 189, 255, 255));
-            caption = Label(cue, "Directions", "", 21, 30, 287, 26, 14, new Color32(216, 207, 255, 255), true);
-            heading = Label(cue, "Destination", "", 1, 0, 306, 38, 22, Color.white, true);
-            detail = Label(cue, "Action", "", 1, -32, 306, 28, 16, QuietWhite);
+            Grain(cue);
+            Rule(cue, 0, 13, 306);
+            Icon(cue, Symbol.Route, -144, 30, 19, Violet);
+            caption = Label(cue, "Directions", "", 21, 30, 287, 26, 14, Teal, true);
+            heading = Label(cue, "Destination", "", 1, -3, 306, 32, 20, Ink, true);
+            detail = Label(cue, "Action", "", 1, -32, 306, 28, 16, Muted);
             SingleLine(caption, 12);
             SingleLine(heading, 16);
             SingleLine(detail, 13);
@@ -104,12 +106,15 @@ namespace ArcaneArchive.UI
             compass.anchorMin = compass.anchorMax = Vector2.one;
             radar = new Texture2D(MapSize, MapSize, TextureFormat.RGBA32, false) { name = "Archive plan", wrapMode = TextureWrapMode.Clamp };
             compass.gameObject.AddComponent<RawImage>().texture = radar;
-            var legend = Box(compass, "Map legend", 0, -96, 150, 31, Night, true);
-            mapTitle = Label(legend, "Floor", "", 0, 0, 140, 29, 14, Color.white, true, TextAlignmentOptions.Center);
+            var legend = Box(compass, "Map legend", 0, -96, 150, 31, Sheet);
+            mapTitle = Label(legend, "Floor", "", 0, 0, 140, 29, 14, Ink, true, TextAlignmentOptions.Center);
             Label(compass, "North", "N", 0, 59, 22, 22, 13, Color.white, true, TextAlignmentOptions.Center);
-            toast = Box(overlay, "Intake notice", 0, -52, 480, 48, Teal, true);
+            toast = Box(overlay, "Intake notice", 0, -52, 480, 48, Sheet);
             toast.anchorMin = toast.anchorMax = new Vector2(.5f, 1);
-            toastText = Label(toast, "Message", "", 0, 0, 460, 43, 17, Color.white, true, TextAlignmentOptions.Center);
+            Grain(toast);
+            Rivet(toast, -225, 13);
+            Rivet(toast, 225, 13);
+            toastText = Label(toast, "Message", "", 0, 0, 426, 43, 17, Teal, true, TextAlignmentOptions.Center);
             SingleLine(toastText);
             marker = Box(overlay, "Location", 0, 0, 150, 35, Violet, true);
             focusTag = Label(marker, "Tag", "", 0, 0, 138, 31, 15, Color.white, true, TextAlignmentOptions.Center);
@@ -119,7 +124,8 @@ namespace ArcaneArchive.UI
         private void LateUpdate()
         {
             if (mode!=Mode.Visitor) return;
-            if (card && !reducedMotion)
+            if (heldBook && bookCamera.enabled) FitReadingView();
+            if (card && !reducedMotion && !heldBook)
             {
                 float p=Ease(Mathf.Clamp01((Time.unscaledTime-panelTime)/.14f));
                 card.localScale=Vector3.one*Mathf.Lerp(.968f,1,p);
@@ -207,7 +213,7 @@ namespace ArcaneArchive.UI
                 label=chairGoal?L("到红沙发坐下阅读", "Sit in the red chair"):L("前往馆藏电脑", "Go to the library PC");
                 focusTag.text=chairGoal?L("阅读角", "Lounge"):L("馆藏电脑", "Library PC");
                 detail.text=chairGoal?L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
-                    L("在电脑选择「示例入藏」", "Choose Add sample at the PC."):L("左键使用，添加或检索文档", "Click to add or find a file.");
+                    L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):L("左键使用，添加或检索文档", "Click to add or find a file.");
             }
             heading.text=label;
             nav.Build(here,approach,trail);

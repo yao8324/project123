@@ -44,28 +44,31 @@ namespace ArcaneArchive.UI
             Box(card, "Gold foil", left + 35, IsEnglish ? 9 : 36, 66, 3, Brass);
             Rule(card, left + 250, IsEnglish ? 9 : 36, 364, new Color32(163, 139, 94, 125));
 
-            void Entrance(string text, string line, float y, Symbol icon, bool main, string scene)
+            void Entrance(string text, float y, bool main, string scene)
             {
-                const float width = 432, height = 86;
-                float x = left + width / 2;
-                Box(card, "Paper shadow", x, y - 5, width + 34, height + 34, new Color32(24, 56, 61, 38), true, true);
-                var b = Control(card, text, x, y, width, height, () => Load(scene), main ? Tone.Main : Tone.Row);
-                var rect = (RectTransform)b.transform;
-                Color ink = main ? Color.white : Ink;
-                Icon(rect, icon, -171, 0, 32, main ? Color.white : Teal);
-                Box(rect, "Divider", -137, 0, 1, 42, main ? new Color32(222, 243, 241, 90) : Line);
-                Label(rect, "Label", text, 25, 13, 278, 36, 22, ink, true);
-                var note = Label(rect, "Summary", line, 25, -16, 278, 25, 15, main ? QuietWhite : Muted);
-                SingleLine(note, 13);
-                Icon(rect, Symbol.Right, 178, 0, 24, main ? Color.white : Teal);
+                float w = main ? 422 : 386, h = main ? 88 : 64;
+                float x = left + w / 2;
+                Box(card, "Cast shadow", x, y - 6, w + 26, h + 26, new Color32(52, 32, 12, 110), true, true);
+                Box(card, "Edge", x, y - 2, w, h + 4, main ? Brass : WarmInk);
+                var plate = Box(card, "Sign", x, y, w - 2, h - 2, main ? Sheet : new Color32(255, 218, 171, 255));
+                Grain(plate, !main);
+                var button = Control(plate, text, 0, 0, w - 8, h - 8, () => Load(scene), Tone.Plain);
+                var rect = (RectTransform)button.transform;
+                foreach (int side in new[] { -1, 1 })
+                {
+                    Rule(rect, 0, side * (h / 2 - 6), w - 12, new Color32(142, 102, 52, 95));
+                    if (!main) continue;
+                    Rivet(rect, side * 195, 28);
+                    Rivet(rect, side * 195, -28);
+                }
+                var label = Label(rect, "Label", text, -14, 0, w - 122, h - 12, main ? 34 : 26, main ? Night : Ink, true);
+                label.font = DisplayFace();
+                SingleLine(label, 19);
+                Icon(rect, Symbol.Right, w / 2 - 61, 0, main ? 34 : 27, main ? Teal : Ink);
             }
             float offset = IsEnglish ? -19 : 0;
-            Entrance(L("参观图书馆", "Visit the library"),
-                L("带上本地文档，或从示例馆藏开始", "Bring your files or try our samples"),
-                -52 + offset, Symbol.Book, true, MemoryLibraryFlow.Visitor);
-            Entrance(L("进入主角房间", "Enter the bedroom"),
-                L("在房间的电脑上打开《裂隙守望》", "Play Riftwatch on the bedroom PC"),
-                -154 + offset, Symbol.Room, false, MemoryLibraryFlow.Bedroom);
+            Entrance(L("参观图书馆", "Visit the library"), -52 + offset, true, MemoryLibraryFlow.Visitor);
+            Entrance(L("进入主角房间", "Enter the bedroom"), -158 + offset, false, MemoryLibraryFlow.Bedroom);
             ActionButton(card, SettingsCaption, left + 80, -250 + offset, 190, 44, ShowLanguageSettings,
                 Tone.Plain, Symbol.Settings, 17);
         }

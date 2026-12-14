@@ -67,9 +67,10 @@ namespace ArcaneArchive.UI
 
             bool visiting = mode == Mode.Visitor;
             var plate = Box(canvas, "Prompt strip", 0, visiting ? 51 : 96, visiting ? 742 : 820, 48,
-                new Color32(15, 46, 56, 234), true);
+                visiting ? Sheet : new Color32(15, 46, 56, 234), !visiting);
+            if (visiting) Grain(plate);
             plate.anchorMin = plate.anchorMax = new Vector2(.5f, 0);
-            prompt = Label(plate, "Interaction", "", 0, 0, plate.sizeDelta.x - 36, 42, visiting ? 18 : 21, Color.white,
+            prompt = Label(plate, "Interaction", "", 0, 0, plate.sizeDelta.x - 36, 42, visiting ? 18 : 21, visiting ? Ink : Color.white,
                 false, TextAlignmentOptions.Center);
             SingleLine(prompt, 15);
             plate.gameObject.SetActive(false);
@@ -302,7 +303,7 @@ namespace ArcaneArchive.UI
             ActionButton(card, L("返回主菜单", "Main menu"), 0, -137, 386, 49, () => Load(MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Home);
         }
 
-        private void OpenPanel(Vector2 size, bool cover = false)
+        private void OpenPanel(Vector2 size, bool cover = false, bool indexSheets = false)
         {
             languageSettings = false;
             modal = true;
@@ -322,14 +323,22 @@ namespace ArcaneArchive.UI
                 return;
             }
 
-            veilUI = Box(canvas, "Focus", 0, 0, 0, 0, new Color32(10, 30, 38, 101));
+            veilUI = Box(canvas, "Focus", 0, 0, 0, 0, new Color32(27, 23, 20, 70));
             Fill(veilUI);
             card = Area(canvas, "Memory Library Panel", Vector2.zero, size);
             Box(card, "Elevation", 0, -6, size.x + 34, size.y + 34, new Color32(7, 30, 36, 93), true, true);
             if (desktopOpen && mode == Mode.Bedroom)
                 card.gameObject.AddComponent<Image>();
             else
-                Box(card, "Paper", 0, 0, size.x, size.y, Sheet, true);
+            {
+                if (indexSheets)
+                {
+                    var stack = Box(card, "Index sheets", 4, -5, size.x, size.y, new Color32(217, 207, 186, 255));
+                    stack.localRotation = Quaternion.Euler(0, 0, -1.3f);
+                    Box(card, "Second sheet", -3, -3, size.x, size.y, Sheet).localRotation = Quaternion.Euler(0, 0, .8f);
+                }
+                Grain(Box(card, "Paper", 0, 0, size.x, size.y, Sheet));
+            }
         }
 
         private void CloseCard()
@@ -350,6 +359,7 @@ namespace ArcaneArchive.UI
             DisposeDirections();
             ReleaseMask(corners);
             ReleaseMask(shadow);
+            if (stationery) Destroy(stationery);
             if (filePaper) Destroy(filePaper);
             if (roomPaper) Destroy(roomPaper);
             if (wallpaper) Destroy(wallpaper);

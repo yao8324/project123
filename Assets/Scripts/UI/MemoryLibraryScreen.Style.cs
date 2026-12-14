@@ -151,6 +151,37 @@ namespace ArcaneArchive.UI
             return t;
         }
 
+        private Texture2D stationery;
+        private void Grain(RectTransform parent, bool wood = false)
+        {
+            if (!stationery)
+            {
+                const int n = 256;
+                var pixels = new Color32[n*n];
+                var rng = new System.Random(54);
+                for (int i = 0; i < pixels.Length; i++)
+                {
+                    float v = Mathf.PerlinNoise((i % n) * .024f, (i / n) * .51f);
+                    pixels[i] = new Color32(88, 51, 19, (byte)(rng.Next(36) + v * 43));
+                }
+                stationery = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "Paper tooth" };
+                stationery.SetPixels32(pixels);
+                stationery.Apply(false, true);
+            }
+            var layer = Area(parent, "Grain", Vector2.zero, parent.sizeDelta - Vector2.one * 6);
+            var grain = layer.gameObject.AddComponent<RawImage>();
+            grain.texture = stationery;
+            grain.color = new Color(1, 1, 1, wood ? .85f : .115f);
+            grain.uvRect = new Rect(0, 0, layer.sizeDelta.x / (wood ? 510 : 256), layer.sizeDelta.y / 256);
+            grain.raycastTarget = false;
+        }
+
+        private void Rivet(RectTransform root, float x, float y)
+        {
+            Box(root, "Stud", x, y, 10, 10, Brass, true);
+            Box(root, "Slot", x, y, 7, 1, Ink).localRotation = Quaternion.Euler(0, 0, 35);
+        }
+
         private Button Control(RectTransform parent, string name, float x, float y, float w, float h,
             Action callback, Tone tone = Tone.Soft)
         {
