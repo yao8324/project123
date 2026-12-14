@@ -21,7 +21,7 @@ namespace ArcaneArchive.UI
         private static readonly Color PaleGold = new Color32(254, 243, 220, 255);
         private static readonly Color PaleCyan = new Color32(217, 241, 240, 255);
         private static readonly Color QuietWhite = new Color32(208, 229, 228, 255);
-        private static readonly Color Violet = new Color32(89, 62, 174, 255);
+        private static readonly Color Pine = new Color32(21, 65, 53, 255);
         private static TMP_FontAsset mediumFont, displayFont, englishDisplayFont;
         private Sprite corners, shadow;
         private RectTransform veilUI;

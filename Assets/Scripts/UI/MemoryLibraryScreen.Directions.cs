@@ -13,7 +13,6 @@ namespace ArcaneArchive.UI
         private Transform veil, horizon, runway;
         private Material floorGlow;
         private Material mist, gate, pathInk;
-        private LineRenderer ribbon;
         private RectTransform overlay, compass, cue, toast, marker;
         private TMP_Text heading, detail, caption, toastText, mapTitle, focusTag;
         private bool mapHidden;
@@ -25,9 +24,9 @@ namespace ArcaneArchive.UI
         private Texture2D radar;
         private const int MapSize = 192;
         private readonly Color32[] pixels = new Color32[MapSize * MapSize];
-        private static readonly Color32 MapInk = new(13, 40, 49, 250);
-        private static readonly Color32 MapPath = new(58, 99, 108, 255);
-        private static readonly Color32 MapTarget = new(255, 204, 95, 255);
+        private static readonly Color32 MapInk = new(12, 42, 36, 253);
+        private static readonly Color32 MapPath = new(42, 91, 77, 255);
+        private static readonly Color32 MapTarget = new(255, 225, 158, 255);
 
         private void RefreshFloor(bool open, float formerEdge)
         {
@@ -39,7 +38,9 @@ namespace ArcaneArchive.UI
             veil.gameObject.SetActive(open && !reducedMotion);
             veil.position=new Vector3(0,3.44f,formerEdge+offset);
             gate.SetFloat("_Open",0);
-            runway.gameObject.SetActive(open);
+            expandedWing = open;
+            runway.gameObject.SetActive(false);
+            HideStardust();
             if (open)
             {
                 float length=veil.position.z-horizon.position.z;
@@ -74,18 +75,7 @@ namespace ArcaneArchive.UI
             pathInk=new Material(Resources.Load<Shader>(ArchiveResources+"Guide"));
             floorGlow=new Material(pathInk);
             runway=FogPlane("Gallery light strips",floorGlow);
-            ribbon=new GameObject("Violet directions",typeof(LineRenderer)).GetComponent<LineRenderer>();
-            ribbon.transform.SetParent(arrival.parent,true);
-            ribbon.transform.rotation=Quaternion.Euler(90,0,0);
-            ribbon.useWorldSpace=true;
-            ribbon.alignment=LineAlignment.TransformZ;
-            ribbon.textureMode=LineTextureMode.Tile;
-            ribbon.widthMultiplier=.31f;
-            ribbon.numCornerVertices=5;
-            ribbon.numCapVertices=3;
-            ribbon.sharedMaterial=pathInk;
-            ribbon.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
-            ribbon.enabled=false;
+            CreateStardust();
             overlay=Area(canvas,"Visitor guidance",Vector2.zero,Vector2.zero);
             overlay.anchorMin=Vector2.zero; overlay.anchorMax=Vector2.one;
             overlay.gameObject.AddComponent<CanvasGroup>().blocksRaycasts=false;
@@ -94,7 +84,7 @@ namespace ArcaneArchive.UI
             cue.anchorMin = cue.anchorMax = new Vector2(0, 1);
             Grain(cue);
             Rule(cue, 0, 13, 306);
-            Icon(cue, Symbol.Route, -144, 30, 19, Violet);
+            Icon(cue, Symbol.Route, -144, 30, 19, Pine);
             caption = Label(cue, "Directions", "", 21, 30, 287, 26, 14, Teal, true);
             heading = Label(cue, "Destination", "", 1, -3, 306, 32, 20, Ink, true);
             detail = Label(cue, "Action", "", 1, -32, 306, 28, 16, Muted);
@@ -116,8 +106,9 @@ namespace ArcaneArchive.UI
             Rivet(toast, 225, 13);
             toastText = Label(toast, "Message", "", 0, 0, 426, 43, 17, Teal, true, TextAlignmentOptions.Center);
             SingleLine(toastText);
-            marker = Box(overlay, "Location", 0, 0, 150, 35, Violet, true);
-            focusTag = Label(marker, "Tag", "", 0, 0, 138, 31, 15, Color.white, true, TextAlignmentOptions.Center);
+            marker = Box(overlay, "Location", 0, 0, 152, 36, Pine, true);
+            Box(marker, "Gold inlay", 0, -15, 125, 1, MapTarget);
+            focusTag = Label(marker, "Tag", "", 0, 0, 138, 31, 15, MapTarget, true, TextAlignmentOptions.Center);
             SingleLine(focusTag, 12);
         }
 
@@ -133,9 +124,16 @@ namespace ArcaneArchive.UI
             }
             if(!overlay) return;
             bool show=!modal && !handlingBook && !seated && !seatMoving;
-            overlay.gameObject.SetActive(show);
-            if(!show){ ribbon.enabled=false; AnimateDocent(false); return; }
-            UpdateMist();
+            overlay.gameObject.SetActive(show && !cleanShot);
+            if (show) UpdateMist();
+            bool guiding = show && !cleanShot && guided && destination != Stop.None;
+            runway.gameObject.SetActive(expandedWing && guiding);
+            if (!show || cleanShot)
+            {
+                HideStardust();
+                AnimateDocent(false);
+                return;
+            }
             compass.gameObject.SetActive(!mapHidden);
             bool active=destination!=Stop.None;
             cue.gameObject.SetActive(active);
@@ -146,20 +144,23 @@ namespace ArcaneArchive.UI
                 float slide=reducedMotion?0:Mathf.Max(0,noticeUntil-Time.unscaledTime-5.18f);
                 toast.anchoredPosition=new Vector2(0,-50-slide*54);
             }
-            if(Time.unscaledTime>=nextRoute || currentStop!=destination || currentFile!=highlightedBook || (routeOrigin-player.transform.position).sqrMagnitude>.17f)
+            bool refresh = Time.unscaledTime >= nextRoute || currentStop != destination ||
+                currentFile != highlightedBook || (routeOrigin - player.transform.position).sqrMagnitude > .17f;
+            if (refresh)
             {
                 nextRoute=Time.unscaledTime+.10f;
                 routeOrigin=player.transform.position;
                 currentStop=destination;
                 currentFile=highlightedBook;
                 RebuildTrail();
-                ChooseGuideSpot();
                 if(!mapHidden) PaintRadar();
             }
             UpdateMarker();
-            AnimateDocent(active);
-            ribbon.enabled=active && trail.Count>1 && goalDistance>.58f;
-            if(ribbon.enabled)ribbon.SetPosition(0,TrailPoint(player.transform.position));
+            if (guiding && (refresh || beginDeparture || !iris || !iris.gameObject.activeSelf ||
+                Time.unscaledTime - departure < 1f)) ChooseGuideSpot();
+            AnimateDocent(guiding);
+            if (guiding && trail.Count > 1) DrawStardust();
+            else HideStardust();
         }
 
         private void UpdateMist()
@@ -178,16 +179,8 @@ namespace ArcaneArchive.UI
             if(blend>=1 || reducedMotion)veil.gameObject.SetActive(false);
         }
 
-        private Vector3 TrailPoint(Vector3 p)
-        {
-            bool steps=nav.OnStair(p);
-            if(steps)
-            {
-                var b=stair.GetComponent<Collider>().bounds;
-                p.y=Mathf.InverseLerp(b.min.z,b.max.z,p.z)*nav.Upper;
-            }
-            return p + Vector3.up*(steps ? .152f : .043f);
-        }
+        // The polyline already interpolates the two endpoints of each stair flight.
+        private Vector3 TrailPoint(Vector3 p) => p + Vector3.up * (nav.OnStair(p) ? .152f : .043f);
 
         private void RebuildTrail()
         {
@@ -224,14 +217,11 @@ namespace ArcaneArchive.UI
             bool down=approach.y<here.y-1.4f;
             bool turnBack = Vector3.Dot((trail[Mathf.Min(1,trail.Count-1)]-here).normalized,player.transform.forward)<-.33f;
             string where=up?L("上楼", "Go up"):down?L("下楼", "Go down"):goalDistance<.85f?L("已抵达", "Arrived"):
-                turnBack?L("请转身", "Turn back"):L("跟随紫线", "Follow path");
+                turnBack?L("请转身", "Turn back"):guided ? L("跟随星尘", "Follow stardust") : L("查看地图", "Check map");
             string stage = guided ? (practice?L("IRIS  /  示例", "IRIS  /  Demo"):L("IRIS  /  导览", "IRIS  /  Tour")) : L("定位", "Route");
             caption.text=$"{stage}  ·  {where}  ·  {goalDistance:0.0} m";
             if (destination==Stop.Shelf && guided && veil.gameObject.activeSelf && revealAt<0)
                 detail.text=turnBack?L("回头跟我来，靠近雾幕即可开通。", "Turn around and walk to the mist."):L("跟我靠近雾幕，看看新展廊。", "Follow me through the mist.");
-            ribbon.positionCount=trail.Count;
-            for(int i=0;i<trail.Count;i++)ribbon.SetPosition(i,TrailPoint(trail[i]));
-            pathInk.SetFloat("_Motion",reducedMotion?0:1);
         }
 
         private void UpdateMarker()
@@ -266,7 +256,7 @@ namespace ArcaneArchive.UI
                 int rr=x*x+y*y;
                 var point=here+new Vector3(x/scale,0,y/scale);
                     pixels[(y + c) * MapSize + x + c] = rr > 9025 ? new Color32(0, 0, 0, 0) : rr > 8649 ? new Color32(252, 252, 246, 255) :
-                        nav.OnStair(point) ? new Color32(119, 150, 156, 255) : nav.Walkable(point, f) ? MapPath : MapInk;
+                        nav.OnStair(point) ? new Color32(115, 146, 121, 255) : nav.Walkable(point, f) ? MapPath : MapInk;
             }
             void Dot(Vector3 pos,int r,Color32 color,bool clamp=false)
             {
@@ -280,7 +270,7 @@ namespace ArcaneArchive.UI
             {
                 float boundary=veil.gameObject.activeSelf ? veil.position.z : horizon.position.z;
                 for(int j=-22;j<=22;j++)
-                    Dot(new Vector3(.245f*j,0,boundary+.12f*Mathf.Sin(j)),1,new Color32(157,169,223,240));
+                    Dot(new Vector3(.245f*j,0,boundary+.12f*Mathf.Sin(j)),1,new Color32(171,184,149,240));
                 Dot(terminal.bounds.center,5,new Color32(71,238,230,255));
                 Dot(lounge.bounds.center,5,new Color32(255,109,92,255));
             }
@@ -289,12 +279,12 @@ namespace ArcaneArchive.UI
                 var pos=bookObjects[i].transform.position;
                 if((pos.y>nav.Upper?1:0)==f)Dot(pos,2,books[i].markdown?AmberTab:CyanTab);
             }
-            for(int i=1;i<trail.Count;i++)
+            for(int i=1;guided && i<trail.Count;i++)
             {
                 if ((trail[i-1].y>nav.Upper*.5f?1:0)!=f) break;
                 float length=Vector3.Distance(trail[i-1],trail[i]);
                 for(float step=0;step<length;step+=.18f)
-                    Dot(Vector3.Lerp(trail[i - 1], trail[i], step / length), 2, new Color32(213, 174, 255, 255));
+                    Dot(Vector3.Lerp(trail[i - 1], trail[i], step / length), 2, MapTarget);
             }
             if(trail.Count>0)
             {
@@ -323,6 +313,7 @@ namespace ArcaneArchive.UI
 
         private void DisposeDirections()
         {
+            if (dustMesh) Destroy(dustMesh);
             if (radar) Destroy(radar);
             if (mist) Destroy(mist);
             if (gate) Destroy(gate);

@@ -79,7 +79,16 @@ Shader "CloudMemory/Sunlit Archive"
      float fibre=rand2(floor(q*4096))-.5;
      paint*=.92+.11*glint+.062*fibre;
      paint+=float3(.35,.24,.08)*foil*glint;
-     paint+=_Chosen>1.5?float3(.17,.042,.008):_Chosen>.5?float3(.008,.11,.115):float3(0,0,0);
+     if (_Chosen > 1.5 && k == 20) {
+         // Each cover occupies one 512 x 768 tile along the top of the atlas.
+         float2 tile=float2(frac(q.x*4), (1-q.y)*2048/768);
+         float2 edge=min(tile,1-tile)*float2(1,1.5);
+         float rim=abs(min(edge.x,edge.y)-.038);
+         float nearBook=1-smoothstep(1.6,4.2,length(i.p-_WorldSpaceCameraPos));
+         float pulse=_Chosen>2.5 ? 1 : .92+.08*sin(_Time.y*2.9);
+         float light=(.74*(1-smoothstep(.005,.017,rim))+.21*(1-smoothstep(.01,.07,rim))+.23*foil);
+         paint+=float3(1,.68,.25)*light*nearBook*pulse;
+     } else if (_Chosen>.5) paint+=float3(.008,.11,.085);
      return half4(paint,1);
     }
     if(k==22){

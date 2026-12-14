@@ -143,7 +143,7 @@ namespace ArcaneArchive.UI
             DeskRow(L("载入示例馆藏", "Sample library"), Symbol.Book, extra ? 12 : 48, LoadIslandTour);
             DeskRow(L("体验扩建   3 + 1", "3 + 1 demo"), Symbol.Gallery, extra ? -40 : -15, StartPractice);
             ToggleChoice(-132, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
-            ToggleChoice(132, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ShowVisitMenu(); });
+            ToggleChoice(132, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; TintFile(highlightedBook); ShowVisitMenu(); });
             DeskNote(extra ? L("替换会覆盖本机保存的馆藏。示例和演示不会更改个人文件。",
                 "Replacing overwrites your saved library. Samples and demos leave it untouched.") :
                 L("文档仅保存在本机，可多选。主馆每种格式有 3 个书位，第 4 份同类文档会开启新展廊。",
@@ -173,9 +173,9 @@ namespace ArcaneArchive.UI
                 ActionButton(card, L("定位", "Locate") + "  " + BookTitle(3), 0, -92, DeskWidth, 52, () => HighlightBook(3), Tone.Main, Symbol.Route);
             else
                 ActionButton(card, L("带我去阅读角", "Take me to the lounge"), 0, -92, DeskWidth, 52, () => LeadTo(Stop.Lounge), Tone.Soft, Symbol.Route);
-            DeskNote(demo ? L("第 4 份 TXT 会开启新展廊。加入后，转身沿紫色路线走向雾幕。",
-                "The fourth TXT opens a wing. Turn around and follow the purple path through the mist.") :
-                L("从「最近入藏」选择一本书，沿紫色路线到达书架。", "Choose a recent title and follow the purple path to its shelf."), -166);
+            DeskNote(demo ? L("第 4 份 TXT 会开启新展廊。加入后，转身前往雾幕，开启向导可跟随金色星尘。",
+                "The fourth TXT opens a wing. Turn toward the mist. With Iris on, follow the gold dust.") :
+                L("从「最近入藏」选择一本书，开启向导可跟随金色星尘前往书架。", "Choose a recent title. With Iris on, follow the gold dust to its shelf."), -166);
             if (practice)
                 ActionButton(card, L("阅读角", "Lounge"), 0, -248, 115, 44, () => LeadTo(Stop.Lounge), Tone.Plain, Symbol.Route, 15);
             Rule(card, 0, -218, DeskWidth);
@@ -220,14 +220,15 @@ namespace ArcaneArchive.UI
         private void ToggleTour()
         {
             guided = !guided;
+            nextRoute = 0;
             if (destination == Stop.Shelf)
             {
-                Announce(guided ? L("向导已回来，继续带你找书", "Iris is back. Follow her to your book.") : L("已隐藏向导，保留书本定位", "Guide hidden. Your route stays visible."));
+                Announce(guided ? L("向导已回来，继续带你找书", "Iris is back. Follow her to your book.") : L("自由探索已开启，保留书本定位", "Free roam. Your book stays marked."));
                 return;
             }
             if (guided) LeadTo(Stop.Terminal, false);
             else destination = Stop.None;
-            Announce(guided ? L("导览已开启，跟随紫色箭头去馆藏电脑", "Follow the arrows to the library PC.") : L("已切换至自由探索，按 G 恢复导览", "Free roam. Press G to bring Iris back."));
+            Announce(guided ? L("导览已开启，跟随星尘去馆藏电脑", "Follow the stardust to the library PC.") : L("已切换至自由探索，按 G 恢复导览", "Free roam. Press G to bring Iris back."));
         }
 
         private void LeadTo(Stop stop, bool close = true)
@@ -247,6 +248,7 @@ namespace ArcaneArchive.UI
         private void VisitorInput(Collider hit, bool interact)
         {
             var keys = Keyboard.current;
+            if (keys?.hKey.wasPressedThisFrame == true) ToggleCleanShot();
             if (keys?.bKey.wasPressedThisFrame == true) { ShowSelection(true); return; }
             if (seated) { LoungeInput(interact); return; }
             if (keys?.gKey.wasPressedThisFrame==true) ToggleTour();

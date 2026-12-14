@@ -287,6 +287,7 @@ namespace ArcaneArchive.UI
             int previous = highlightedBook;
             highlightedBook = index;
             destination = Stop.Shelf;
+            beginDeparture = true;
 
             TintFile(previous);
             TintFile(highlightedBook);
@@ -347,7 +348,7 @@ namespace ArcaneArchive.UI
             modal = false;
             desktopOpen = false;
             RemoveCard();
-            reticle.SetActive(!seated);
+            reticle.SetActive(!seated && !cleanShot);
             if (!player) return;
             player.WaitForReleasedControls();
             player.SetGameplayInputEnabled(!seated);
@@ -383,7 +384,7 @@ namespace ArcaneArchive.UI
         private void SetPrompt(string message)
         {
             prompt.text = message;
-            prompt.transform.parent.gameObject.SetActive(message.Length > 0);
+            prompt.transform.parent.gameObject.SetActive(!cleanShot && message.Length > 0);
         }
 
         private void Load(string scene) => SceneManager.LoadScene(scene);

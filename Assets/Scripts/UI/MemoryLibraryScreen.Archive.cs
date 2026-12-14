@@ -256,31 +256,31 @@ namespace ArcaneArchive.UI
         {
             if (i < 0 || i >= bookObjects.Count) return;
             var props = new MaterialPropertyBlock();
-            bool marked = i == highlightedBook;
+            bool marked = !cleanShot && i == highlightedBook;
+            bool pointed = !cleanShot && i == hovered;
             if (arrival && daylight)
             {
                 Color32 binding = (i % 4) switch {
                     0 => new Color32(34,75,93,255), 1 => new Color32(118,49,38,255),
                     2 => new Color32(46,87,70,255), _ => new Color32(41,54,97,255)
                 };
-                if (i == hovered) binding = new Color32(27,116,123,255);
-                if (marked) binding = new Color32(157,65,24,255);
+                if (pointed && !marked) binding = new Color32(27,116,123,255);
                 props.SetColor("_BaseColor", binding);
                 var face=bookObjects[i].transform.GetChild(0).Find("Binding "+(i%4));
                 if(face){
                     var foil=face.GetComponent<MeshRenderer>();
                     var accent=new MaterialPropertyBlock();
                     foil.GetPropertyBlock(accent);
-                    accent.SetFloat("_Chosen",marked ? 2 : i==hovered ? 1 : 0);
+                    accent.SetFloat("_Chosen",marked ? (reducedMotion ? 3 : 2) : pointed ? 1 : 0);
                     foil.SetPropertyBlock(accent);
                 }
-                if (marked || i == hovered) props.SetColor("_EmissionColor", new Color(.045f,.022f,.009f,1));
+                if (pointed && !marked) props.SetColor("_EmissionColor", new Color(.045f,.022f,.009f,1));
             }
             else if (arrival)
             {
-                Color baseColor = i == hovered ? new Color32(159,231,235,255) : new Color32(250,249,245,255);
-                props.SetColor("_BaseColor", marked ? new Color32(250,172,106,255) : baseColor);
-                if (marked) props.SetColor("_EmissionColor", new Color(.58f,.09f,.025f,1));
+                Color baseColor = pointed ? new Color32(159,231,235,255) : new Color32(250,249,245,255);
+                props.SetColor("_BaseColor", marked ? new Color32(255,224,161,255) : baseColor);
+                if (marked) props.SetColor("_EmissionColor", new Color(.16f,.085f,.02f,1));
             }
             else if (marked)
             {
@@ -305,8 +305,8 @@ namespace ArcaneArchive.UI
                 return (practice ? L("扩建演示    ·    ", "Demo  ·  ") : "") + CollectionSummary + L("     ·     WASD 移动    鼠标环视", "   ·   WASD move    Mouse look");
             if (!arrival && highlightedBook >= 0) return addresses[highlightedBook] + "    ·    " + BookTitle(highlightedBook);
             if (destination == Stop.Shelf)
-                return L("左键取书     ·     B  书单     ·     X  结束定位     ·     G  向导", "Click to read    B  List    X  End route    G  Guide");
-            return L("WASD  移动     左键交互     F  检索     B  书单     G  向导     Esc  菜单", "WASD  Move    Click  Use    F  Search    B  List    G  Guide    Esc  Menu");
+                return L("左键取书     ·     B  书单     ·     X  结束定位     ·     G  向导     ·     H  净屏", "Click to read    B  List    X  End route    G  Guide    H  Hide HUD");
+            return L("WASD  移动     左键交互     F  检索     B  书单     G  向导     H  净屏     Esc  菜单", "WASD  Move    Click  Use    F  Search    B  List    G  Guide    H  Hide HUD    Esc  Menu");
         }
     }
 }

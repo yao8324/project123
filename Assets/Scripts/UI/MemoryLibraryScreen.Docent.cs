@@ -9,7 +9,8 @@ namespace ArcaneArchive.UI
         private Vector3 guidePoint, guideAim;
         private float waveTime, guideScale;
         private bool moveGuide, relocating;
-        private Stop previousStop;
+        private bool beginDeparture;
+        private float departure;
 
         private void InstallDocent()
         {
@@ -32,7 +33,18 @@ namespace ArcaneArchive.UI
             if(!iris || trail.Count<2)return;
             // Stay on the same polyline as the player. Step aside at the destination.
             Vector3 feet=trail[0], tangent=player.transform.forward;
-            float ahead=Mathf.Min(2.55f,goalDistance);
+            // Only a new lookup starts the lead-in. Closing a menu or revealing the HUD
+            // should resume the same route without bringing Iris back to the camera.
+            if (beginDeparture)
+            {
+                beginDeparture = false;
+                departure = waveTime = Time.unscaledTime;
+                ClearWake();
+            }
+            float lead = destination == Stop.Shelf && !reducedMotion
+                ? Mathf.SmoothStep(1.58f, 3.35f, (Time.unscaledTime - departure) / .94f)
+                : 2.85f;
+            float ahead = Mathf.Min(lead, goalDistance);
             for(int i=1;i<trail.Count;i++)
             {
                 var edge=trail[i]-trail[i-1];
@@ -45,7 +57,7 @@ namespace ArcaneArchive.UI
             bool stairway=nav.OnStair(feet);
             int f=feet.y>nav.Upper*.5f?1:0;
             Vector3 aside=Vector3.Cross(Vector3.up,tangent).normalized;
-            float offset=stairway ? .57f : .88f;
+            float offset=stairway ? .50f : .69f;
             var a=feet+aside*offset;
             var b=feet-aside*offset;
             if(goalDistance<2.65f)
@@ -56,15 +68,19 @@ namespace ArcaneArchive.UI
                 b=approach+forward*.47f-right*1.06f;
             }
             bool Fits(Vector3 p)=>stairway ? nav.OnStair(p) : nav.Walkable(p,f);
-            if(Fits(a))feet=a;
-            else if(Fits(b))feet=b;
+            // Prefer a visible shoulder of the path when a bookcase blocks one side.
+            bool Visible(Vector3 p)
+            {
+                Vector3 ray = p + Vector3.up * 1.19f - view.transform.position;
+                return !Physics.SphereCast(view.transform.position, .21f, ray.normalized, out var hit,
+                    ray.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    || hit.transform.IsChildOf(player.transform);
+            }
+            if (Fits(a) && Visible(a)) feet = a;
+            else if (Fits(b) && Visible(b)) feet = b;
+            else if (goalDistance < 2.65f) feet = Fits(a) ? a : Fits(b) ? b : feet;
             guidePoint=feet+Vector3.up*1.19f;
             guideAim=goalDistance<3 ? focal : feet+tangent*2+Vector3.up*1.2f;
-            if(!iris.gameObject.activeSelf || previousStop!=destination)
-            {
-                waveTime=Time.unscaledTime;
-                previousStop=destination;
-            }
         }
 
         private void AnimateDocent(bool visible)
@@ -73,7 +89,7 @@ namespace ArcaneArchive.UI
             visible=visible && guided && destination!=Stop.None && trail.Count>=2;
             if(!visible){iris.gameObject.SetActive(false);return;}
             var now=Time.unscaledTime;
-            var dt=Time.unscaledDeltaTime;
+            var dt = Mathf.Min(Time.unscaledDeltaTime, .08f);
             if(!iris.gameObject.activeSelf)
             {
                 iris.position=guidePoint;

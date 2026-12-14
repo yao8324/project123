@@ -1,50 +1,88 @@
-Shader "CloudMemory/Guide ribbon"
+Shader "CloudMemory/Guide stardust"
 {
- Properties { _Motion ("Motion",Float)=1 _Runway ("Threshold length",Float)=0 _Reveal ("Reveal",Float)=0 }
- SubShader {
-   Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
-   Pass {
-     Blend SrcAlpha OneMinusSrcAlpha
-     Cull Off ZWrite Off
-     HLSLPROGRAM
-     #pragma vertex vert
-     #pragma fragment frag
-     #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-     float _Motion, _Runway, _Reveal;
-     struct App {float3 pos:POSITION;float2 uv:TEXCOORD0;};
-     struct Vary {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;};
-     Vary vert(App v){ Vary o;o.pos=TransformObjectToHClip(v.pos);o.uv=v.uv;return o;}
-     half4 frag(Vary v):SV_Target
-     {
-         float d=abs(v.uv.y*2-1);
-         if (_Runway>0)
-         {
-             float depth=1-v.uv.y;
-             float offset=abs(v.uv.x-.5);
-             float band=abs(offset-.37);
-             float light=_Reveal*1.55-depth;
-             float pulse=saturate(1-abs(light-.12)*4);
-             float bar=1-smoothstep(.003,.011,band);
-             float bloom=1-smoothstep(.003,.086,band);
-             float clipEnd=1-smoothstep(.91,1,depth);
-             float ticks=1-smoothstep(.27,.38,abs(frac(depth*_Runway*2)-.5));
-             float3 color=lerp(float3(.13,.06,.56),float3(.52,.32,1),pulse);
-             return half4(color,(bar*ticks*.55+bloom*(.11+.34*pulse))*smoothstep(0,.14,light)*clipEnd);
-         }
-         float t=_Time.y*_Motion;
-         float x=v.uv.x-.98*t;
-         float pulse=frac(x+.5);
-         float ink=1-smoothstep(.32,.42,d);
-         float arrow=1-smoothstep(.041,.063,abs(frac(x*1.19+.49+.21*d)-.5));
-         arrow*=1-smoothstep(.74,.82,d);
-         float dotLight=pow(saturate(1-abs(pulse-.5)*5),3);
-         float3 c=lerp(float3(.024,.009,.084),float3(.092,.014,.53),1-smoothstep(.18,.32,d));
-         c+=float3(.48,.22,.68)*dotLight*(1-smoothstep(.02,.16,d));
-         c=lerp(c,float3(.55,.29,1),arrow);
-         float edge=1-smoothstep(.96,1,d);
-         return half4(c,saturate(max(ink,arrow)+.28*(1-d))*edge);
-     }
-     ENDHLSL
-   }
- }
+    Properties
+    {
+        _Runway ("Threshold length", Float) = 0
+        _Reveal ("Reveal", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Transparent" "RenderType"="Transparent" }
+        Pass
+        {
+            Blend SrcAlpha OneMinusSrcAlpha
+            Cull Off ZWrite Off
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float _Runway, _Reveal;
+            CBUFFER_END
+            struct App { float3 pos:POSITION; float4 uv:TEXCOORD0; };
+            struct Vary { float4 pos:SV_POSITION; float4 uv:TEXCOORD0; float3 world:TEXCOORD1; };
+            Vary vert(App v)
+            {
+                Vary o;
+                o.world = TransformObjectToWorld(v.pos);
+                o.pos = TransformWorldToHClip(o.world);
+                o.uv = v.uv;
+                return o;
+            }
+
+            static const float3 pine = float3(.009,.063,.043);
+            static const float3 champagne = float3(1,.69,.285);
+
+            half4 frag(Vary v):SV_Target
+            {
+                if (_Runway > 0)
+                {
+                    float depth = 1-v.uv.y;
+                    float band = abs(abs(v.uv.x-.5)-.37);
+                    float light = _Reveal*1.55-depth;
+                    float pulse = saturate(1-abs(light-.12)*4);
+                    float tick = abs(frac(depth*_Runway*1.4)-.5);
+                    float core = 1-smoothstep(.002,.005,band);
+                    float trim = 1-smoothstep(.005,.009,band);
+                    float wash = 1-smoothstep(.0,.045,band);
+                    float reach = 1-smoothstep(3.3,5.8,distance(v.world,_WorldSpaceCameraPos));
+                    float fade = reach*smoothstep(0,.14,light)*(1-smoothstep(.90,1,depth));
+                    float3 ink = lerp(pine,champagne,core*(.73+.27*pulse));
+                    return half4(ink,fade*(trim*.76*(1-smoothstep(.28,.36,tick))+wash*.16*pulse));
+                }
+
+                float2 p = v.uv.xy;
+                float r = length(p);
+                if (v.uv.z > 1.5)
+                {
+                    // A compass ring with a gold nib pointing down the outgoing segment.
+                    float2 q = float2(abs(p.x),p.y);
+                    float ring = abs(r-.77);
+                    float nib = max(abs(q.y-.45+q.x*1.16)*.66,q.x-.45);
+                    float tail = abs(q.x+abs(q.y+.24)*.62-.146);
+                    float dist = min(min(nib,tail),ring+.035);
+                    float aa = clamp(fwidth(dist),.008,.064);
+                    float rim = 1-smoothstep(.076,.076+aa,dist);
+                    float gold = 1-smoothstep(.054,.054+aa,dist);
+                    float disc = 1-smoothstep(.71,.86,r);
+                    return half4(lerp(pine,champagne,gold),v.uv.w*max(.4*disc,.96*rim));
+                }
+
+                float d = r;
+                if (v.uv.z > .5)
+                {
+                    float2 f = sqrt(abs(p));
+                    d = min(r*1.36,(f.x+f.y)*.32);
+                }
+                float core = 1-smoothstep(.095,.23,d);
+                float gilt = 1-smoothstep(.18,.315,d);
+                float halo = pow(saturate(1-r),3);
+                float3 col = lerp(float3(.48,.204,.021),champagne,gilt);
+                col = lerp(col,float3(1.8,1.38,.68),core);
+                return half4(col, v.uv.w*saturate(gilt+.6*halo));
+            }
+            ENDHLSL
+        }
+    }
 }
