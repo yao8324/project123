@@ -91,7 +91,8 @@ namespace ArcaneArchive.UI
                 case Mode.Visitor:
                     InstallArchive();
                     catalogue = new VisitorCatalogue(Path.Combine(Application.persistentDataPath, "MemoryLibrary"));
-                    ShowVisitMenu();
+                    if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) ShowRecoveredArrival();
+                    else ShowVisitMenu();
                     break;
                 case Mode.Bedroom:
                     ApplyMonitorWallpaper();
@@ -149,6 +150,20 @@ namespace ArcaneArchive.UI
                 if (desktopOpen) UpdateDesktopKeys();
                 return;
             }
+            if (recoveredPrompt)
+            {
+                bool confirm = player.Bindings.InteractAction.WasPressedThisFrame() ||
+                               Mouse.current?.leftButton.wasPressedThisFrame == true ||
+                               Keyboard.current?.enterKey.wasPressedThisFrame == true;
+                if (confirm || Time.unscaledTime >= recoveredPromptUntil)
+                {
+                    recoveredPrompt = false;
+                    recoveredPromptUntil = 0;
+                    SetPrompt("");
+                    ShowVisitMenu();
+                }
+                return;
+            }
 
             var ray = view.ViewportPointToRay(new Vector3(.5f, .5f, 0));
             bool canSee = Physics.Raycast(ray, out var hit, 3.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -196,11 +211,13 @@ namespace ArcaneArchive.UI
             }
             int added = Math.Max(0, imported.Length - originalCount);
             int skipped = paths.Count - added;
-            if (skipped > 0)
-                importNotice = (IsEnglish ? $"Added {added} · Skipped {skipped}" : $"新增 {added} 本，跳过 {skipped} 份") +
-                    (string.IsNullOrEmpty(importNotice) ? "" : "\n" + importNotice);
+            string details = importNotice;
+            string summary = skipped > 0
+                ? L(added + " 本书，" + skipped + " 份文件未载入", "Added " + added + " books, " + skipped + " files not loaded")
+                : L("已载入 " + added + " 本书", "Loaded " + added + " books");
+            importNotice = summary + (string.IsNullOrEmpty(details) ? "" : "\n" + details);
             if (imported.Length > 0) SetBooks(imported, personal: true, append: append);
-            if (imported.Length == 0 || !string.IsNullOrEmpty(importNotice)) ShowVisitMenu();
+            ShowVisitMenu();
         }
 
         private void LoadIslandTour()
@@ -215,7 +232,13 @@ namespace ArcaneArchive.UI
                 var all = new List<string>(paths);
                 all.AddRange(notes);
                 var tour = catalogue.ImportFiles(all, ImportLimit, out importNotice, save: false);
-                if (tour.Length > 0) SetBooks(tour);
+                if (tour.Length > 0)
+                {
+                    SetBooks(tour);
+                    importNotice = L("已载入 " + tour.Length + " 本示例书籍（仅作展示，不写入个人馆藏）",
+                        "Loaded " + tour.Length + " sample books (display only, not saved)");
+                    ShowVisitMenu();
+                }
                 else LoadSamples();
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is NotSupportedException)
@@ -237,7 +260,12 @@ namespace ArcaneArchive.UI
             {
                 var saved = catalogue.LoadSaved(ImportLimit);
                 importNotice = null;
-                if (saved.Length > 0) SetBooks(saved, personal: true);
+                if (saved.Length > 0)
+                {
+                    SetBooks(saved, personal: true);
+                    importNotice = L("已重新打开 " + saved.Length + " 本书", "Reopened " + saved.Length + " books");
+                    ShowVisitMenu();
+                }
                 else SetStatus(L("上次的馆藏没有书籍。请重新选择文件或载入示例馆藏。", "Your saved library is empty. Choose files or open the samples."));
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException ||

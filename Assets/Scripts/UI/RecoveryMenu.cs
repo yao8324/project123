@@ -83,6 +83,7 @@ namespace ArcaneArchive.UI
         private void Update()
         {
             if(soulbinder || (Encounter && Encounter.DefeatPlaying))return;
+            if (ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu) return;
             UpdateForbiddenArchiveObjective();
             if(Campaign && Campaign.ShowingStory)
             {
@@ -111,6 +112,7 @@ namespace ArcaneArchive.UI
             // Runs after the player's legacy Esc cursor handler.
             if(IsOpen)player.SetCursorLocked(false);
             else if(syncCursor){syncCursor=false;player.SetCursorLocked(true);}
+            if(ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu)return;
             if(soulbinder){if(crosshair)crosshair.SetActive(!IsOpen && soulbinder.Started && !soulbinder.IsPaused);return;}
             UpdateWorldGuidance();
         }

@@ -87,7 +87,8 @@ namespace ArcaneArchive.Visuals.Editor
             keyboard = InputSystem.AddDevice<Keyboard>("MemoryLibraryAcceptanceKeyboard");
             for (int untilFrame = Time.frameCount + 4; Time.frameCount < untilFrame;) yield return null;
             Check(SceneManager.GetActiveScene().name == MemoryLibraryFlow.Menu, "Dual-mode menu opens.");
-            Click("参观图书馆");
+            Click("自由体验");
+            Click("辉煌的图书馆");
             while (SceneManager.GetActiveScene().name != MemoryLibraryFlow.Visitor) yield return null;
             for (int untilFrame = Time.frameCount + 6; Time.frameCount < untilFrame;) yield return null;
 
@@ -122,7 +123,7 @@ namespace ArcaneArchive.Visuals.Editor
 
             Click("载入示例馆藏");
             Check(GameObject.Find("馆藏 01") && GameObject.Find("馆藏 02") &&
-                ImportStatus().Contains("2 本示例书籍") && !GameObject.Find("Import details"),
+                ImportStatus().Contains("本示例书籍") && !ImportStatus().Contains("未载入") && !GameObject.Find("Import details"),
                 "Demo books appear, with a success message replacing the error.");
 
             importFiles.Invoke(screen, new object[] { new[] { txt, md } });
@@ -171,11 +172,16 @@ namespace ArcaneArchive.Visuals.Editor
             while (!book.gameObject.activeSelf) yield return null;
             Check(!FindButton("合上书"), "Closing the held book restores the shelf copy.");
 
-            for (int untilFrame = Time.frameCount + 3; Time.frameCount < untilFrame;) yield return null;
-            Keys(Key.F);
-            for (int untilFrame = Time.frameCount + 4; Time.frameCount < untilFrame;) yield return null;
-            Keys();
-            var search = Object.FindFirstObjectByType<TMP_InputField>();
+            TMP_InputField search = null;
+            float searchDeadline = Time.realtimeSinceStartup + 4f;
+            while (!search && Time.realtimeSinceStartup < searchDeadline)
+            {
+                Keys(Key.F);
+                for (int untilFrame = Time.frameCount + 4; Time.frameCount < untilFrame;) yield return null;
+                Keys();
+                search = Object.FindFirstObjectByType<TMP_InputField>();
+                for (int untilFrame = Time.frameCount + 2; Time.frameCount < untilFrame;) yield return null;
+            }
             Check(search, "Search field opens from the shelf.");
             search.text = "Cloudlight";
             Check(FindButton("Windows") && !FindButton("Arrival"), "Search matches words in the original body.");
@@ -193,7 +199,8 @@ namespace ArcaneArchive.Visuals.Editor
 
             while (SceneManager.GetActiveScene().name != MemoryLibraryFlow.Menu) yield return null;
             for (int untilFrame = Time.frameCount + 4; Time.frameCount < untilFrame;) yield return null;
-            Click("进入主角房间");
+            Click("自由体验");
+            Click("主角房间");
             while (SceneManager.GetActiveScene().name != MemoryLibraryFlow.Bedroom) yield return null;
             for (int untilFrame = Time.frameCount + 6; Time.frameCount < untilFrame;) yield return null;
             player = Object.FindFirstObjectByType<FirstPersonController>();
@@ -318,6 +325,13 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static void PointPlayer(FirstPersonController player, Vector3 feet, Vector3 point)
         {
+            // White Archive shelves can sit on the upper gallery; probe downwards from the target's own height
+            // so the visitor stands on the floor that actually serves the requested object.
+            Vector3 probe = new Vector3(feet.x, point.y + 1.2f, feet.z);
+            if (Physics.Raycast(probe, Vector3.down, out var floorHit, 9f, ~0, QueryTriggerInteraction.Ignore) && floorHit.normal.y >= .75f)
+                feet.y = floorHit.point.y + .05f;
+            else
+                feet.y = Mathf.Min(feet.y, .2f);
             Vector3 horizontal = point - feet;
             horizontal.y = 0;
             Check(player.TryReturnToSpawn(feet, Quaternion.LookRotation(horizontal)), "Interaction point has standing clearance.");
@@ -356,6 +370,8 @@ namespace ArcaneArchive.Visuals.Editor
             Debug.Log("Memory Library review: " + message);
         }
 
+        public static bool KeepEditorOpen;
+
         private static void Finish(Exception failure)
         {
             EditorApplication.update -= Tick;
@@ -364,9 +380,12 @@ namespace ArcaneArchive.Visuals.Editor
             inputScope?.Dispose();
             SessionState.EraseBool(KeyName);
             EditorSceneManager.playModeStartScene = null;
+            bool passed = failure == null && Errors.Count == 0;
             File.WriteAllLines(Path.Combine(Output, "Results.txt"), Results.Concat(Errors)
-                .Concat(failure == null ? Array.Empty<string>() : new[] { "FAIL  " + failure }));
-            EditorApplication.Exit(failure == null && Errors.Count == 0 ? 0 : 1);
+                .Concat(failure == null ? Array.Empty<string>() : new[] { "FAIL  " + failure })
+                .Concat(new[] { passed ? "RESULT PASS" : "RESULT FAIL" }));
+            if (KeepEditorOpen) { EditorApplication.isPlaying = false; return; }
+            EditorApplication.Exit(passed ? 0 : 1);
         }
     }
 }

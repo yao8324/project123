@@ -1,0 +1,98 @@
+[
+  {
+    "id": "zh_01",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 4,
+    "text": "……连上了。屏幕前的你，能听见吗？"
+  },
+  {
+    "id": "zh_02",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 4,
+    "text": "我是 IRIS，图书馆最后的管理者。"
+  },
+  {
+    "id": "zh_03",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 4,
+    "text": "很久以前，裂隙摧毁了这里。污染渗进每一页书，连时间也被扭曲了。"
+  },
+  {
+    "id": "zh_04",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 4,
+    "text": "有时，我还能看见阳光照在从前的书架上。"
+  },
+  {
+    "id": "zh_05",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 4,
+    "text": "你来自另一个世界。只有你能进入两界交汇的地方。"
+  },
+  {
+    "id": "zh_06",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 4,
+    "text": "请净化这里，让图书馆重现昔日的辉煌。"
+  },
+  {
+    "id": "zh_07",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 4,
+    "text": "等等，信号……请别断开！我还……在……这……"
+  },
+  {
+    "id": "zh_08",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 0,
+    "text": "你把光带回来了。这里还有空着的书架……愿意留下一段你世界里的记忆吗？"
+  },
+  {
+    "id": "en_01",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 4,
+    "text": "Connection established. Can you hear me, out there?"
+  },
+  {
+    "id": "en_02",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 4,
+    "text": "I am IRIS, the last keeper of the library."
+  },
+  {
+    "id": "en_03",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 4,
+    "text": "Long ago, the rift destroyed this place. Corruption seeped into every page, and even time was twisted."
+  },
+  {
+    "id": "en_04",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 4,
+    "text": "Sometimes I can still see sunlight on the shelves as they were."
+  },
+  {
+    "id": "en_05",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 4,
+    "text": "You come from another world. Only you can enter where the two worlds meet."
+  },
+  {
+    "id": "en_06",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 4,
+    "text": "Please cleanse this place, and let the library shine as it once did."
+  },
+  {
+    "id": "en_07",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 4,
+    "text": "Wait, the signal... please do not disconnect! I am still... here..."
+  },
+  {
+    "id": "en_08",
+    "voice": "Microsoft Zira Desktop",
+    "rate": 0,
+    "text": "You brought the light back. There are still empty shelves here... would you leave a memory from your world?"
+  }
+]

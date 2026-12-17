@@ -67,6 +67,7 @@ namespace ArcaneArchive.Core
 
         public bool FieldActive => fieldStation;
         public Vector3 FieldTarget => fieldStation ? fieldStation.transform.position : transform.position;
+        public bool FieldStationReachable => CanReachFieldStation();
         public string FieldObjective => findingManual ? T("寻找维护手册") : T(Chapter?.repairTask);
         public string FieldDetail => findingManual ? T("沿大厅进入，找到发光档案台旁的修复领队。") : T(Chapter?.repairDetail);
 
@@ -98,7 +99,10 @@ namespace ArcaneArchive.Core
         void Start()
         {
             if (!definition || !definition.book) return;
-            menu.TryReturnToCampaignEntrance();
+            bool entranceReady = menu.TryReturnToCampaignEntrance();
+            // Main-line handoff: consume the one-shot arrival before the cover can show, and fall back to the cover if it fails.
+            if (MemoryLibraryFlow.ConsumeMainStoryArrival() && entranceReady && StartChapter(0, true, true))
+                return;
             menu.ShowBook(definition.book);
         }
 
@@ -117,7 +121,7 @@ namespace ArcaneArchive.Core
 
         void OnFieldInteract(InputAction.CallbackContext context)
         {
-            if(!player.Bindings.SuppressInputThisFrame)
+            if(!player.Bindings.SuppressInputThisFrame && !ArcaneArchive.Visuals.WorldMergePurifier.ClaimsInteract)
                 TryUseFieldStation();
         }
 
@@ -171,10 +175,15 @@ namespace ArcaneArchive.Core
             ClearField();
             if (archive)
                 Show(definition.archiveTitle,definition.archiveIntro,StoryStep.Archive);
-            else if (Chapter.relayComic != null && Chapter.relayComic.Length > 0)
-                Show(Chapter.relayComicTitle, Chapter.repairDetail, StoryStep.RelayComic);
             else
-                AdvanceChapter();
+            {
+                // Post-battle repairs lower the pollution only along the continuous main line.
+                if (mainLine) WorldMergeProgress.MarkRepair(ChapterIndex);
+                if (Chapter.relayComic != null && Chapter.relayComic.Length > 0)
+                    Show(Chapter.relayComicTitle, Chapter.repairDetail, StoryStep.RelayComic);
+                else
+                    AdvanceChapter();
+            }
             return true;
         }
 
@@ -255,7 +264,9 @@ namespace ArcaneArchive.Core
             ClearField();
         }
 
-        public bool StartChapter(int index, bool sequential)
+        public bool StartChapter(int index, bool sequential) => StartChapter(index, sequential, false);
+
+        bool StartChapter(int index, bool sequential, bool fromMainStory)
         {
             if (!definition || definition.chapters == null || index < 0 || index >= definition.chapters.Length ||
                 ShowingStory || FieldActive || encounter.IsActive) return false;
@@ -264,6 +275,7 @@ namespace ArcaneArchive.Core
             ArchiveWardUnlocked=false;
             ChapterIndex = index;
             Sequential = sequential;
+            mainLine = sequential && fromMainStory;
             Victories = 0;
             Complete = false;
             Error = null;
@@ -366,7 +378,7 @@ namespace ArcaneArchive.Core
                     return true;
                 case StoryStep.Ending:
                 case StoryStep.Report:
-                    ReturnToBook();
+                    CompleteEnding();
                     return true;
                 case StoryStep.Aftermath:
                     if(Sequential && ChapterIndex==0 && !ArchiveWardUnlocked)
@@ -480,6 +492,26 @@ namespace ArcaneArchive.Core
             }
         }
 
+        // The continuous main line plays the rebirth once, after the real ending is read.
+        // Reports, single-chapter practice and free exploration return to the book page directly.
+        public void CompleteEnding()
+        {
+            if (step == StoryStep.Ending && mainLine)
+            {
+                if (rebirthRequested) return;
+                rebirthRequested = true;
+                mainLine = false;
+                WorldMergeProgress.MarkFinalSeal();
+                WorldMergeDirector.PlayRebirth();
+                return;
+            }
+            ReturnToBook();
+        }
+
+        public bool MainLineRun => mainLine && Sequential;
+        bool mainLine;
+        bool rebirthRequested;
+
         public void ReturnToBook()
         {
             if (encounter.IsActive && !encounter.ReturnToLibrary()) return;
@@ -491,6 +523,8 @@ namespace ArcaneArchive.Core
             ChapterIndex = -1;
             ShowingStory = false;
             Error = null;
+            mainLine = false;
+            rebirthRequested = false;
             menu.ShowBook(definition.book);
         }
     }

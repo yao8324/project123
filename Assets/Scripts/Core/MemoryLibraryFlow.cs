@@ -10,22 +10,42 @@ namespace ArcaneArchive.Core
         public const string Bedroom = "MemoryLibraryRoom";
         public const string Riftwatch = "IMMonster_ThreeBoss_Book";
 
+        private enum Arrival { None, MainStory, RecoveredLibrary }
+
         private static bool enteredFromBedroom;
+        private static bool enteredFromMenu;
         private static bool returningFromRiftwatch;
+        private static Arrival arrival;
 
         public static bool CanReturnToBedroom =>
             enteredFromBedroom && SceneManager.GetActiveScene().name == Riftwatch;
+        public static bool CanReturnToMenu =>
+            enteredFromMenu && SceneManager.GetActiveScene().name == Riftwatch;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
         {
             enteredFromBedroom = false;
+            enteredFromMenu = false;
             returningFromRiftwatch = false;
+            arrival = Arrival.None;
         }
 
+        // Bedroom computer or its virtual desktop: returning leads back to the bedroom.
         public static void EnterRiftwatch()
         {
             enteredFromBedroom = true;
+            enteredFromMenu = false;
+            arrival = Arrival.None;
+            SceneManager.LoadScene(Riftwatch);
+        }
+
+        // Free-experience entry from the main menu: the corrupted library's own book page, returning to the menu.
+        public static void EnterRiftwatchFromMenu()
+        {
+            enteredFromBedroom = false;
+            enteredFromMenu = true;
+            arrival = Arrival.None;
             SceneManager.LoadScene(Riftwatch);
         }
 
@@ -37,6 +57,46 @@ namespace ArcaneArchive.Core
             SceneManager.LoadScene(Bedroom);
         }
 
+        public static void ReturnToMenu()
+        {
+            enteredFromBedroom = false;
+            enteredFromMenu = false;
+            arrival = Arrival.None;
+            SceneManager.LoadScene(Menu);
+        }
+
+        // Shared handoff for a natural opening finish and every skip: both enter the same campaign start.
+        public static void BeginMainStory()
+        {
+            enteredFromBedroom = false;
+            enteredFromMenu = true;
+            arrival = Arrival.MainStory;
+            SceneManager.LoadScene(Riftwatch);
+        }
+
+        // Single-use: BookCampaign.Start consumes it so the old cover never flashes and a reload cannot replay the start.
+        internal static bool ConsumeMainStoryArrival()
+        {
+            bool result = arrival == Arrival.MainStory;
+            arrival = Arrival.None;
+            return result;
+        }
+
+        public static void BeginRecoveredLibrary()
+        {
+            enteredFromBedroom = false;
+            enteredFromMenu = false;
+            arrival = Arrival.RecoveredLibrary;
+            SceneManager.LoadScene(Visitor);
+        }
+
+        internal static bool ConsumeRecoveredLibraryArrival()
+        {
+            bool result = arrival == Arrival.RecoveredLibrary;
+            arrival = Arrival.None;
+            return result;
+        }
+
         internal static bool ConsumeBedroomReturn()
         {
             bool result = returningFromRiftwatch;
@@ -45,4 +105,3 @@ namespace ArcaneArchive.Core
         }
     }
 }
-

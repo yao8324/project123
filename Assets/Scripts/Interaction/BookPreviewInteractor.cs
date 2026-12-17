@@ -27,7 +27,7 @@ namespace ArcaneArchive.Interaction
             if(!player.GameplayInputEnabled || !player.CursorIsLocked || menu.IsOpen ||
                 !bindings || bindings.SuppressInputThisFrame) {ClearTarget();return;}
             var campaign=GetComponent<ArcaneArchive.Core.BookCampaign>();
-            if(campaign && campaign.FieldActive){if(bindings.InteractAction.WasPressedThisFrame())campaign.TryUseFieldStation();return;}
+            if(campaign && campaign.FieldActive){if(bindings.InteractAction.WasPressedThisFrame() && !ArcaneArchive.Visuals.WorldMergePurifier.ClaimsInteract)campaign.TryUseFieldStation();return;}
             bool pressed=bindings.InteractAction.WasPressedThisFrame();
             if (menu.TryUseArchiveStoryProp(view,pressed) || menu.TryUseMemoryCircle(pressed))
             {

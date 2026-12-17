@@ -93,8 +93,28 @@ namespace ArcaneArchive.UI
         private void DeskNote(string normal, float y = -154)
         {
             string message = importNotice ?? normal;
+            string details = null;
             bool report = !string.IsNullOrEmpty(importNotice);
             importNotice = null;
+            if (report)
+            {
+                int breakAt = message.IndexOf('\n');
+                if (breakAt >= 0)
+                {
+                    details = message.Substring(breakAt + 1).Trim();
+                    message = message.Substring(0, breakAt);
+                }
+            }
+            if (!string.IsNullOrEmpty(details))
+            {
+                status = TextViewport(card, "Notice area", "Import status", "", 0, y + 16, 510, 36, 16,
+                    report ? WarmInk : Muted, Teal, false);
+                scrollHint = Label(card, "Scroll hint", "", 111, y - 46, 296, 20, 13, Muted, false, TextAlignmentOptions.MidlineRight);
+                TextViewport(card, "Details area", "Import details", details, 0, y - 22, 500, 38, 14, Muted, Teal, false);
+                SetStatus(message.Replace("\n\n", "\n"));
+                scrollHint.text = "";
+                return;
+            }
             status = TextViewport(card, "Notice area", "Import status", "", 0, y, 510, 66, 16,
                 report ? WarmInk : Muted, Teal, false);
             scrollHint = Label(card, "Scroll hint", "", 111, y - 43, 296, 20, 13, Muted, false, TextAlignmentOptions.MidlineRight);
@@ -119,6 +139,18 @@ namespace ArcaneArchive.UI
             if (on) Icon(rect, Symbol.Check, -95, 0, 17, Color.white);
             else Box(rect, "Unchecked", -95, 0, 19, 19, Sheet, true);
             Label(rect, "Label", title, 21, 0, 174, 34, 17, Ink);
+        }
+
+        // Arriving from the rebirth sequence: the hall is restored, IRIS speaks, then the visitor register opens.
+        private bool recoveredPrompt;
+        private float recoveredPromptUntil;
+
+        private void ShowRecoveredArrival()
+        {
+            recoveredPrompt = true;
+            recoveredPromptUntil = Time.unscaledTime + 3.6f;
+            SetPrompt(L("IRIS：你把光带回来了。这里还有空着的书架……愿意留下一段你世界里的记忆吗？",
+                "IRIS: You brought the light back. There are still empty shelves here... would you leave a memory from your world?"));
         }
 
         private void ShowVisitMenu()

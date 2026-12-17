@@ -632,7 +632,8 @@ namespace ArcaneArchive.Visuals.Editor
    if(keyboard!=null){InputSystem.RemoveDevice(keyboard);keyboard=null;}input?.Dispose();Application.logMessageReceived-=Log;EditorApplication.update-=Tick;SessionState.SetBool(Key,false);
    if(errors.Count>0 && failure==null)failure="Runtime error log is nonempty";
    File.WriteAllText(Path.Combine(Output,"Acceptance.txt"),"Play Mode: real WASD input and autonomous AI smoke checks, followed by controlled repeated-melee and campaign flow checks. Not a first-time human playthrough or Windows native runtime check.\n"+string.Join("\n",checks)+"\nERRORS\n"+string.Join("\n",errors)+"\nFailure: "+(failure??"none"));
-   Debug.Log("THREE_BOSS_ACCEPTANCE "+(failure??"PASS"));EditorApplication.Exit(failure==null?0:1);
+   Debug.Log("THREE_BOSS_ACCEPTANCE "+(failure??"PASS"));if(KeepEditorOpen){EditorApplication.isPlaying=false;return;}EditorApplication.Exit(failure==null?0:1);
   }
+  public static bool KeepEditorOpen;
  }
 }

@@ -1,0 +1,218 @@
+using System;
+using System.Collections.Generic;
+using ArcaneArchive.Core;
+using ArcaneArchive.UI;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+
+namespace ArcaneArchive.Visuals
+{
+    // Owns the opening and rebirth sequences. Natural end, skip and repeated input all go through Handoff.
+    public sealed partial class WorldMergeDirector : MonoBehaviour
+    {
+        private enum Sequence { Opening, Rebirth }
+
+        private static WorldMergeDirector running;
+        private Sequence sequence;
+        private bool handingOff;
+        private bool ready;
+        private WorldMergeConfig config;
+        private WorldMergeStage stage;
+        private WorldMergeOverlay overlay;
+        private bool reduced, english;
+        private float elapsed;
+        private GameObject ownEventSystemGo;
+
+        private AudioSource bootSource, openSource, beepSource, voiceSource, glitchVoiceSource;
+        private AudioSource alarmSource, padSource, twistSource, crackSource, ambienceSource, sweepSource;
+
+        public static bool Busy => running != null;
+        internal static WorldMergeDirector Active => running;
+        internal float Elapsed => elapsed;
+        internal WorldMergeOverlay Overlay => overlay;
+        internal WorldMergeStage Stage => stage;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => running = null;
+
+        public static void PlayOpening()
+        {
+            if (running) return;
+            running = Create(Sequence.Opening);
+        }
+
+        public static void PlayRebirth()
+        {
+            if (running) return;
+            running = Create(Sequence.Rebirth);
+        }
+
+        private static WorldMergeDirector Create(Sequence seq)
+        {
+            var go = new GameObject("World Merge Director");
+            DontDestroyOnLoad(go);
+            var director = go.AddComponent<WorldMergeDirector>();
+            director.sequence = seq;
+            director.Begin();
+            return director;
+        }
+
+        private void Begin()
+        {
+            config = WorldMergeConfig.Load();
+            reduced = WorldMergeSettings.ReducedMotion;
+            english = LibraryLanguage.IsEnglish;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            SuspendScenePresentation();
+            EnsureEventSystem();
+
+            int width = Screen.width > 0 ? Screen.width : 1280;
+            int height = Screen.height > 0 ? Screen.height : 720;
+            var stageGo = new GameObject("World Merge Stage");
+            stageGo.transform.SetParent(transform, false);
+            stage = stageGo.AddComponent<WorldMergeStage>();
+            if (!stage.Build(width, height))
+            {
+                Debug.LogError("[WorldMerge] Stage build failed; continuing directly to the next scene.");
+                Handoff(sequence == Sequence.Opening ? MemoryLibraryFlow.BeginMainStory : MemoryLibraryFlow.BeginRecoveredLibrary);
+                return;
+            }
+            var overlayGo = new GameObject("World Merge Overlay");
+            overlayGo.transform.SetParent(transform, false);
+            overlay = overlayGo.AddComponent<WorldMergeOverlay>();
+            overlay.Build(stage);
+            overlay.SkipClicked += RequestSkip;
+            CreateAudio();
+            ResetSequenceEvents();
+            elapsed = 0f;
+            ApplyFrame(0f);
+            ready = true;
+        }
+
+        private void SuspendScenePresentation()
+        {
+            foreach (var cam in FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) cam.enabled = false;
+            foreach (var listener in FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) listener.enabled = false;
+            foreach (var es in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) es.gameObject.SetActive(false);
+        }
+
+        private void EnsureEventSystem()
+        {
+            ownEventSystemGo = new GameObject("World Merge Event System", typeof(EventSystem), typeof(InputSystemUIInputModule));
+            ownEventSystemGo.transform.SetParent(transform, false);
+            ownEventSystemGo.GetComponent<InputSystemUIInputModule>().AssignDefaultActions();
+        }
+
+        private AudioSource MakeSource(string name, float volume)
+        {
+            var source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.volume = volume;
+            return source;
+        }
+
+        private void CreateAudio()
+        {
+            gameObject.AddComponent<AudioListener>();
+            bootSource = MakeSource("Boot", 0.72f);
+            openSource = MakeSource("Open", 0.58f);
+            beepSource = MakeSource("Beep", 0.5f);
+            voiceSource = MakeSource("Voice", 0.95f);
+            glitchVoiceSource = MakeSource("Voice glitch", 0.95f);
+            alarmSource = MakeSource("Alarm", 0.42f);
+            padSource = MakeSource("Reform pad", 0.62f);
+            twistSource = MakeSource("Twist tone", 0.5f);
+            crackSource = MakeSource("Crack", 0.68f);
+            ambienceSource = MakeSource("Ambience", 0.6f);
+            sweepSource = MakeSource("Rebirth sweep", 0.68f);
+        }
+
+        private void StopAllAudio()
+        {
+            foreach (var s in new[] { bootSource, openSource, beepSource, voiceSource, glitchVoiceSource, alarmSource, padSource, twistSource, crackSource, ambienceSource, sweepSource })
+                if (s) s.Stop();
+        }
+
+        private static AudioClip Clip(string name) => Resources.Load<AudioClip>("WorldMerge/Audio/" + name);
+
+        private void PlayFrom(AudioSource source, string clipName, float startOffset, bool loop = false)
+        {
+            if (!source) return;
+            var clip = Clip(clipName);
+            if (!clip) return;
+            source.clip = clip;
+            source.loop = loop;
+            source.Play();
+            if (startOffset > 0.02f && startOffset < clip.length - 0.1f) source.time = startOffset;
+        }
+
+        private void OneShot(AudioSource source, string clipName, float volume = 1f)
+        {
+            if (!source) return;
+            var clip = Clip(clipName);
+            if (clip) source.PlayOneShot(clip, volume);
+        }
+
+        private static bool debugFreeze;
+
+        private void Update()
+        {
+            if (!ready || handingOff) return;
+            if (Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame))
+            {
+                RequestSkip();
+                return;
+            }
+            if (debugFreeze) return;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            elapsed += dt;
+            ApplyFrame(elapsed);
+        }
+
+        private void RequestSkip()
+        {
+            if (handingOff) return;
+            OneShot(beepSource, "sfx_ui_click", 0.5f);
+            Handoff(sequence == Sequence.Opening ? MemoryLibraryFlow.BeginMainStory : MemoryLibraryFlow.BeginRecoveredLibrary);
+        }
+
+        private void ApplyFrame(float t)
+        {
+            if (sequence == Sequence.Opening) ApplyOpening(t);
+            else ApplyRebirth(t);
+        }
+
+        // Single re-entry guard shared by natural finish, skip and repeated presses.
+        private void Handoff(Action arrive)
+        {
+            if (handingOff) return;
+            handingOff = true;
+            ready = false;
+            StopAllAudio();
+            if (overlay) { overlay.Dispose(); overlay = null; }
+            if (stage) { stage.Dispose(); stage = null; }
+            if (ownEventSystemGo) { Destroy(ownEventSystemGo); ownEventSystemGo = null; }
+            if (running == this) running = null;
+            Destroy(gameObject);
+            arrive();
+        }
+
+        internal void DebugSeek(float t)
+        {
+            elapsed = t;
+            ApplyFrame(t);
+        }
+
+        private static float Ease(float a, float b, float x) => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a, b, x));
+
+        private static float Hash01(float x)
+        {
+            float h = Mathf.Sin(x * 12.9898f) * 43758.5453f;
+            return h - Mathf.Floor(h);
+        }
+    }
+}

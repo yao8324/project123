@@ -114,6 +114,8 @@ namespace ArcaneArchive.UI
                 BookButton(front,T("查看修复报告"),new Vector2(-142,-181),new Vector2(135,37),campaign.OpenReport);
             if (MemoryLibraryFlow.CanReturnToBedroom)
                 BookButton(front,T("返回房间"),new Vector2(9,-181),new Vector2(112,37),MemoryLibraryFlow.ReturnToBedroom);
+            else if(MemoryLibraryFlow.CanReturnToMenu)
+                BookButton(front,T("返回主菜单"),new Vector2(9,-181),new Vector2(118,37),MemoryLibraryFlow.ReturnToMenu);
             else if(CurrentPage==Page.Menu)
                 BookButton(front,T("退出游戏"),new Vector2(9,-181),new Vector2(112,37),()=>ShowPage(Page.Exit));
             BookButton(front,T("记忆上传阵"),new Vector2(150,-181),new Vector2(135,37),BeginArchiveExploration);
@@ -307,7 +309,7 @@ namespace ArcaneArchive.UI
             story.fontSizeMin=19;
             story.fontSizeMax=24;
             if(Campaign.ReturnsToBook)
-                Button(p,Campaign.ContinueLabel,new Vector2(0,-172),new Vector2(270,46),Campaign.ReturnToBook);
+                Button(p,Campaign.ContinueLabel,new Vector2(0,-172),new Vector2(270,46),Campaign.CompleteEnding);
             else
             {
                 BookButton(p,Campaign.ContinueLabel,new Vector2(246,-172),new Vector2(272,46),()=>Campaign.ContinueStory(),true,false);

@@ -1,0 +1,467 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using ArcaneArchive.Core;
+using ArcaneArchive.Player;
+using ArcaneArchive.Soulbinder;
+using ArcaneArchive.UI;
+using ArcaneArchive.Visuals;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace ArcaneArchive.Visuals.Editor
+{
+    // One-click end-to-end review of the unified main line: menu -> opening (skipped) -> three chapters
+    // with real relay repairs -> ending -> rebirth -> recovered library. Run from a clean purify save.
+    public static class WorldMergeMainlineProbe
+    {
+        private const string KeyName = "WorldMergeMainlineProbe";
+        private const string Output = "Logs/WorldMerge/mainline";
+        private const string LogFile = Output + "/mainline_log.txt";
+        private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        private static readonly List<string> Lines = new();
+        private static readonly List<string> Errors = new();
+        private static readonly Stack<IEnumerator> Stack = new Stack<IEnumerator>();
+        private static Keyboard keyboard;
+        private static BossTestInputScope inputScope;
+        private static double deadline;
+        private static bool subscribed;
+
+        public static void Run()
+        {
+            Directory.CreateDirectory(Output);
+            if (File.Exists(LogFile)) File.Delete(LogFile);
+            File.WriteAllText(LogFile, "WorldMerge mainline probe\n");
+            // This feature's own purify state (not the reader's library catalogue) is reset for a clean run;
+            // the previous state is kept beside the logs.
+            string progressPath = Path.Combine(Application.persistentDataPath, "WorldMerge", "purify-progress.json");
+            if (File.Exists(progressPath)) File.Copy(progressPath, Output + "/save_before_probe.json", true);
+            Directory.CreateDirectory(Path.GetDirectoryName(progressPath));
+            File.WriteAllText(progressPath, "{\"shelvesPurified\":[],\"shardCollected\":[],\"shardUsed\":[],\"selected\":-1}");
+            SessionState.SetBool(KeyName, true);
+            if (!subscribed)
+            {
+                EditorApplication.playModeStateChanged += OnPlayMode;
+                subscribed = true;
+            }
+            EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(
+                $"Assets/CloudMemoryLibrary/Scenes/{MemoryLibraryFlow.Menu}.unity");
+            EditorApplication.isPlaying = true;
+        }
+
+        private static void OnPlayMode(PlayModeStateChange state)
+        {
+            if (!SessionState.GetBool(KeyName, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            Lines.Clear();
+            Errors.Clear();
+            deadline = EditorApplication.timeSinceStartup + 300;
+            Stack.Clear();
+            Stack.Push(Review());
+            Application.logMessageReceived += OnLog;
+            EditorApplication.update += Tick;
+        }
+
+        // Nested IEnumerators yielded from the review coroutine are driven here like Unity's own scheduler.
+        private static bool Step()
+        {
+            if (Stack.Count == 0) return false;
+            var top = Stack.Peek();
+            if (!top.MoveNext()) { Stack.Pop(); return true; }
+            var nested = top.Current as IEnumerator;
+            if (nested != null) Stack.Push(nested);
+            return true;
+        }
+
+        private static void OnLog(string message, string stack, LogType type)
+        {
+            if ((type == LogType.Error || type == LogType.Exception || type == LogType.Assert) &&
+                !stack.Contains("UnityEditor.Search.SearchDatabase"))
+                Errors.Add(message + "\n" + stack);
+        }
+
+        private static void Tick()
+        {
+            try
+            {
+                if (EditorApplication.timeSinceStartup > deadline)
+                    throw new TimeoutException("Mainline probe timed out in scene " + SceneManager.GetActiveScene().name);
+                if (EditorApplication.isPaused) EditorApplication.isPaused = false;
+                EditorApplication.QueuePlayerLoopUpdate();
+                if (!Step()) Finish(null);
+            }
+            catch (Exception error) { Finish(error.GetBaseException()); }
+        }
+
+        private static void Log(string message)
+        {
+            Lines.Add(message);
+            File.AppendAllText(LogFile, message + "\n");
+        }
+
+        private static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidOperationException("CHECK FAILED: " + message);
+            Log("PASS  " + message);
+        }
+
+        private static void Finish(Exception failure)
+        {
+            EditorApplication.update -= Tick;
+            Stack.Clear();
+            Application.logMessageReceived -= OnLog;
+            if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
+            inputScope?.Dispose();
+            SessionState.EraseBool(KeyName);
+            EditorSceneManager.playModeStartScene = null;
+            bool passed = failure == null && Errors.Count == 0;
+            var tail = new List<string>();
+            if (failure != null) tail.Add("FAIL  " + failure);
+            foreach (var error in Errors) tail.Add("ERROR " + error);
+            tail.Add(passed ? "RESULT PASS" : "RESULT FAIL");
+            foreach (var line in tail) Log(line);
+            if (EditorApplication.isPlaying) EditorApplication.isPlaying = false;
+        }
+
+        private static Button FindButton(string label) =>
+            Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.gameObject.name == label ||
+                b.GetComponentInChildren<TMP_Text>()?.text == label);
+
+        private static Button FindButtonContaining(string fragment) =>
+            Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b =>
+                !string.IsNullOrEmpty(fragment) && (b.GetComponentInChildren<TMP_Text>()?.text?.Contains(fragment) ?? false));
+
+        private static IEnumerator WaitReal(float seconds)
+        {
+            double until = Time.realtimeSinceStartupAsDouble + seconds;
+            while (Time.realtimeSinceStartupAsDouble < until) yield return null;
+        }
+
+        private static IEnumerator Shot(string name, float settle = 0.35f)
+        {
+            ScreenCapture.CaptureScreenshot(Path.GetFullPath(Output + "/" + name + ".png"));
+            yield return WaitReal(settle);
+        }
+
+        private static IEnumerator Until(Func<bool> condition, string what, float timeout = 30f)
+        {
+            double until = Time.realtimeSinceStartupAsDouble + timeout;
+            while (!condition())
+            {
+                if (Time.realtimeSinceStartupAsDouble > until)
+                    throw new TimeoutException("Timed out waiting for " + what);
+                yield return null;
+            }
+        }
+
+        private static void Keys(params Key[] keys) =>
+            InputSystem.QueueStateEvent(Keyboard.current ?? keyboard, new KeyboardState(keys));
+
+        private static IEnumerator Press(Key key, int holdFrames = 4)
+        {
+            Keys(key);
+            for (int untilFrame = Time.frameCount + holdFrames; Time.frameCount < untilFrame;) yield return null;
+            Keys();
+            for (int untilFrame = Time.frameCount + 2; Time.frameCount < untilFrame;) yield return null;
+        }
+
+        private static object Flag(BookCampaign c, string field)
+        {
+            var f = typeof(BookCampaign).GetField(field, Private);
+            return f != null ? f.GetValue(c) : null;
+        }
+
+        private static IEnumerator PlaceAtStation(BookCampaign campaign, FirstPersonController player)
+        {
+            Vector3 target = campaign.FieldTarget;
+            Vector3 anchor = Object.FindFirstObjectByType<RecoveryMenu>().CampaignEntrance;
+            Vector3 dir = Vector3.ProjectOnPlane(anchor - target, Vector3.up);
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.back;
+            dir.Normalize();
+            Vector3 feet = target + dir * 1.25f;
+            Vector3 probe = new Vector3(feet.x, target.y + 1.2f, feet.z);
+            if (Physics.Raycast(probe, Vector3.down, out var floorHit, 9f, ~0, QueryTriggerInteraction.Ignore) && floorHit.normal.y >= .75f)
+                feet.y = floorHit.point.y + 0.05f;
+            Vector3 look = target - feet;
+            look.y = 0;
+            bool placed = player.TryReturnToSpawn(feet, Quaternion.LookRotation(look));
+            Log("  station at " + target.ToString("F2") + " feet " + feet.ToString("F2") + " placed=" + placed);
+            yield return null;
+            yield return WaitReal(0.25f);
+            Log("  fieldActive=" + campaign.FieldActive + " objective=" + campaign.FieldObjective + " player=" + player.transform.position.ToString("F2"));
+        }
+
+        private static IEnumerator PressRelayAndCheck(BookCampaign campaign, FirstPersonController player, string tag, int expectedPollution)
+        {
+            yield return PlaceAtStation(campaign, player);
+            yield return WaitReal(0.4f);
+            yield return Shot(tag + "_station");
+            yield return Press(Key.E);
+            yield return Until(() => campaign.ShowingStory, tag + " relay station opens its story");
+            Log(tag + ": pollution=" + WorldMergeProgress.Pollution + " expected=" + expectedPollution +
+                " story=" + campaign.StoryTitle + " repairs=" + WorldMergeProgress.IsNodeSatisfied("repair1") + "/" +
+                WorldMergeProgress.IsNodeSatisfied("repair2") + "/" + WorldMergeProgress.IsNodeSatisfied("repair3"));
+            Check(WorldMergeProgress.Pollution == expectedPollution, tag + " lowers pollution to " + expectedPollution);
+        }
+
+        private static IEnumerator AdvanceStory(BookCampaign campaign, string tag, float settle = 0.6f)
+        {
+            yield return Until(() => campaign != null && campaign.ShowingStory, tag + " story panel", 20f);
+            yield return Until(() => campaign == null || !campaign.CinematicPlaying, tag + " cinematic ends", 15f);
+            yield return WaitReal(settle);
+            var live = Object.FindFirstObjectByType<BookCampaign>();
+            if (!live) { Log(tag + ": campaign gone"); yield break; }
+            string label = live.ContinueLabel;
+            string title = live.StoryTitle;
+            Button button = FindButton(label);
+            if (button == null) button = FindButtonContaining(label);
+            string clickedText = button ? (button.GetComponentInChildren<TMP_Text>()?.text ?? button.name) : "(none)";
+            Log(tag + ": story=[" + title + "] continue=[" + label + "] button=[" + clickedText + "]");
+            yield return Shot(tag + "_story", 0.3f);
+            if (button) button.onClick.Invoke();
+            else
+            {
+                bool direct = live.ContinueStory();
+                Log(tag + ": direct ContinueStory=" + direct);
+            }
+            yield return null;
+            yield return null;
+            var after = Object.FindFirstObjectByType<BookCampaign>();
+            if (after) Log(tag + ": after click showing=" + after.ShowingStory + " cinematic=" + after.CinematicPlaying +
+                " field=" + after.FieldActive + " chapter=" + after.ChapterIndex + " story=[" + after.StoryTitle + "] error=[" + after.Error + "]");
+        }
+
+        private static IEnumerator Review()
+        {
+            Application.runInBackground = true;
+            EditorApplication.isPaused = false;
+            Time.timeScale = 1;
+            inputScope = new BossTestInputScope();
+            keyboard = InputSystem.AddDevice<Keyboard>("WorldMergeMainlineProbeKeyboard");
+            yield return null;
+            Log("keyboard added=" + keyboard.name + " current=" + (Keyboard.current != null ? Keyboard.current.name : "null"));
+            for (int untilFrame = Time.frameCount + 6; Time.frameCount < untilFrame;) yield return null;
+            Log("scene=" + SceneManager.GetActiveScene().name + " pollution(start)=" + WorldMergeProgress.Pollution +
+                " save=" + WorldMergeProgress.SaveFilePath + " saveExists=" + File.Exists(WorldMergeProgress.SaveFilePath));
+            Check(SceneManager.GetActiveScene().name == MemoryLibraryFlow.Menu, "Main menu scene opens");
+            Check(WorldMergeProgress.Pollution == 100, "Fresh save starts at pollution 100");
+            yield return Shot("m0_menu");
+
+            var startButton = FindButton("开始游戏");
+            Check(startButton, "Main menu exposes the single primary button 开始游戏");
+            startButton.onClick.Invoke();
+            yield return Until(() => WorldMergeDirector.Busy, "opening sequence starts", 10f);
+            yield return WaitReal(1.4f);
+            yield return Shot("m1_opening");
+            var director = Object.FindFirstObjectByType<WorldMergeDirector>();
+            Check(director != null, "Opening director owns the screen");
+            yield return Press(Key.Space, 4);
+            yield return WaitReal(0.6f);
+            if (Object.FindFirstObjectByType<WorldMergeDirector>() != null)
+            {
+                Log("Space did not skip the opening; clicking the overlay skip button (keyboard current=" +
+                    (Keyboard.current != null ? Keyboard.current.name : "null") + ")");
+                Button skipButton = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b =>
+                {
+                    string text = b.GetComponentInChildren<TMP_Text>()?.text ?? "";
+                    return text.Contains("跳过") || text.IndexOf("skip", StringComparison.OrdinalIgnoreCase) >= 0;
+                });
+                if (skipButton) skipButton.onClick.Invoke();
+                else
+                {
+                    var skip = typeof(WorldMergeDirector).GetMethod("RequestSkip", Private);
+                    var d = Object.FindFirstObjectByType<WorldMergeDirector>();
+                    if (skip != null && d != null) skip.Invoke(d, null);
+                }
+                yield return WaitReal(0.5f);
+            }
+            if (Object.FindFirstObjectByType<WorldMergeDirector>() == null) Log("Opening skipped through real input");
+            else Log("Opening skip via reflection/unavailable");
+
+            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "handoff enters the Riftwatch campaign scene", 15f);
+            var campaign = Object.FindFirstObjectByType<BookCampaign>();
+            yield return Until(() => campaign && campaign.ShowingStory, "main line prologue opens", 15f);
+            Check(campaign.MainLineRun && campaign.Sequential && campaign.ChapterIndex == 0,
+                "Opening handoff starts the sequential main line at chapter 1");
+            Check(WorldMergeProgress.Pollution == 100, "Main line starts with pollution 100");
+            var player = campaign.GetComponent<FirstPersonController>();
+            Log("after handoff: mainLine=" + campaign.MainLineRun + " sequential=" + campaign.Sequential +
+                " chapter=" + campaign.ChapterIndex + " story=" + campaign.StoryTitle + " pollution=" + WorldMergeProgress.Pollution);
+            yield return WaitReal(0.8f);
+
+            yield return AdvanceStory(campaign, "m2_prologue");
+            // Prologue -> archive relay station inside the hall.
+            yield return Until(() => campaign.FieldActive, "archive station appears", 10f);
+            yield return PressRelayAndCheck(campaign, player, "m3_archive", 100);
+            yield return AdvanceStory(campaign, "m4_archive_panel"); // Archive -> Manual
+            yield return AdvanceStory(campaign, "m5_manual");         // Manual -> chapter 1 briefing (cinematic)
+            yield return AdvanceStory(campaign, "m5b_briefing");      // Briefing -> Soulbinder external scene
+            Log("chapter 1 started: pollution=" + WorldMergeProgress.Pollution);
+
+            SoulbinderLevel level = null;
+            double loadDeadline = Time.realtimeSinceStartupAsDouble + 20;
+            double nextReport = 0;
+            while (Time.realtimeSinceStartupAsDouble < loadDeadline)
+            {
+                if (SoulbinderCampaignBridge.Active && !SoulbinderCampaignBridge.Transitioning)
+                {
+                    level = Object.FindFirstObjectByType<SoulbinderLevel>();
+                    if (level != null && level.Started) break;
+                }
+                if (Time.realtimeSinceStartupAsDouble >= nextReport)
+                {
+                    nextReport = Time.realtimeSinceStartupAsDouble + 1.5;
+                    var c = Object.FindFirstObjectByType<BookCampaign>();
+                    Log("  waiting soulbinder: scene=" + SceneManager.GetActiveScene().name + " bridge=" + SoulbinderCampaignBridge.Active +
+                        "/" + SoulbinderCampaignBridge.Transitioning + " level=" + (level != null) + " started=" + (level != null && level.Started) +
+                        " campaign=" + (c != null) + (c != null ? " showing=" + c.ShowingStory + " field=" + c.FieldActive + " chapter=" + c.ChapterIndex + " story=[" + c.StoryTitle + "] error=[" + c.Error + "]" : ""));
+                }
+                yield return null;
+            }
+            if (level == null) throw new TimeoutException("Soulbinder chapter did not load");
+            Log("soulbinder loaded: started=" + level.Started + " automated=" + level.Automated);
+            level.Automated = true;
+            level.SaveOverride = Path.GetFullPath(Output + "/probe-soulbinder-save.json");
+            yield return WaitReal(1.2f);
+            yield return Shot("m6_ch1_soulbinder");
+            yield return Press(Key.F6, 4);
+            double skipEnd = Time.realtimeSinceStartupAsDouble + 6;
+            while (level && !level.DefeatPlaying && !level.ConsoleOpen && Time.realtimeSinceStartupAsDouble < skipEnd) yield return null;
+            Log("soulbinder skip: defeatPlaying=" + level.DefeatPlaying + " console=" + level.ConsoleOpen + " defeat=" + level.Model.Phase);
+            yield return Until(() => level != null && level.ConsoleOpen, "Soulbinder skip reaches the soul console", 25f);
+            yield return Shot("m7_ch1_console");
+            level.Choose("Contain");
+            level.ExitDemo();
+            yield return Until(() => !SoulbinderCampaignBridge.Active, "Soulbinder bridge returns to the library", 20f);
+            yield return Until(() => campaign && campaign.ShowingStory && campaign.Victories == 1, "chapter 1 aftermath", 15f);
+            Log("chapter 1 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
+                " story=[" + campaign.StoryTitle + "]");
+            yield return WaitReal(0.6f);
+            yield return Shot("m8_ch1_aftermath");
+            yield return AdvanceStory(campaign, "m8b_ch1_aftermath_continue"); // Aftermath -> archive exploration
+            yield return WaitReal(0.8f);
+            Check(campaign.FilingArchive && !campaign.ShowingStory, "Chapter 1 aftermath opens archive exploration");
+            yield return Shot("m9_archive_exploration");
+            var unlock = typeof(BookCampaign).GetMethod("UnlockArchiveWard", Private);
+            var afterArchive = typeof(BookCampaign).GetMethod("AdvanceAfterArchive", Private);
+            bool unlocked = (bool)unlock.Invoke(campaign, null);
+            Log("archive: unlocked=" + unlocked + " archiveWardUnlocked=" + campaign.ArchiveWardUnlocked);
+            bool beganRepair = (bool)afterArchive.Invoke(campaign, null);
+            Log("archive: AdvanceAfterArchive=" + beganRepair + " fieldActive=" + campaign.FieldActive);
+            yield return null;
+            yield return Until(() => campaign.FieldActive, "chapter 1 repair relay appears", 10f);
+
+            yield return PressRelayAndCheck(campaign, player, "m10_repair1", 70);
+            // Chapter one has no relay comic: the station already advanced to the chapter two briefing.
+            yield return AdvanceStory(campaign, "m11_ch2_briefing"); // Briefing -> chapter 2 encounter
+
+            var encounter = campaign.GetComponent<BossEncounter>();
+            yield return Until(() => encounter.IsActive, "chapter 2 encounter begins", 20f);
+            yield return WaitReal(1.4f);
+            yield return Shot("m12_ch2_combat");
+            yield return Press(Key.F6, 4);
+            double winEnd = Time.realtimeSinceStartupAsDouble + 3;
+            while (Time.realtimeSinceStartupAsDouble < winEnd && !encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won) yield return null;
+            if (!encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won)
+            {
+                Log("first F6 in chapter 2 had no effect; opening pause menu and retrying like the skip regression");
+                Object.FindFirstObjectByType<RecoveryMenu>().Open();
+                yield return null;
+                yield return Press(Key.F6, 4);
+            }
+            yield return Until(() => encounter.FightSkipped && encounter.CurrentState == BossEncounter.State.Won,
+                "chapter 2 fight skips to victory", 20f);
+            yield return Until(() => !encounter.DefeatPlaying, "chapter 2 defeat animation ends", 20f);
+            yield return WaitReal(0.5f);
+            yield return Shot("m13_ch2_result");
+            var resultButton = FindButton("查看战后记录") ?? FindButton("查看战后剧情") ?? FindButtonContaining("查看战后");
+            Check(resultButton, "Chapter 2 skip reaches the battle result page");
+            resultButton.onClick.Invoke();
+            yield return Until(() => campaign.ShowingStory && campaign.Victories == 2, "chapter 2 aftermath", 15f);
+            Log("chapter 2 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
+                " story=[" + campaign.StoryTitle + "]");
+            yield return AdvanceStory(campaign, "m14_ch2_aftermath"); // Aftermath -> repair field
+            yield return Until(() => campaign.FieldActive, "chapter 2 repair relay appears", 10f);
+
+            yield return PressRelayAndCheck(campaign, player, "m15_repair2", 40);
+            yield return AdvanceStory(campaign, "m15b_ch2_relay"); // RelayComic -> chapter 3 briefing
+            yield return AdvanceStory(campaign, "m16_ch3_briefing"); // Briefing -> knight + ArenaReveal cinematic
+            yield return Until(() => encounter.IsActive, "chapter 3 knight encounter begins", 20f);
+            yield return Until(() => !campaign.ShowingStory && !campaign.CinematicPlaying, "chapter 3 arena reveal ends", 15f);
+            yield return WaitReal(1.2f);
+            yield return Shot("m17_ch3_knight");
+            yield return Press(Key.F6, 4);
+            double kEnd = Time.realtimeSinceStartupAsDouble + 3;
+            while (Time.realtimeSinceStartupAsDouble < kEnd && !encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won) yield return null;
+            if (!encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won)
+            {
+                Log("first F6 in chapter 3 had no effect; calling Finish(false) and retrying");
+                encounter.Finish(false);
+                yield return null;
+                yield return Press(Key.F6, 4);
+            }
+            yield return Until(() => encounter.FightSkipped && encounter.CurrentState == BossEncounter.State.Won,
+                "chapter 3 fight skips to victory", 20f);
+            yield return Until(() => !encounter.DefeatPlaying, "chapter 3 defeat animation ends", 20f);
+            yield return WaitReal(0.5f);
+            resultButton = FindButton("查看战后记录") ?? FindButton("查看战后剧情") ?? FindButtonContaining("查看战后");
+            Check(resultButton, "Chapter 3 skip reaches the battle result page");
+            resultButton.onClick.Invoke();
+            yield return Until(() => campaign.ShowingStory && campaign.Victories == 3, "chapter 3 aftermath", 15f);
+            Log("chapter 3 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
+                " story=[" + campaign.StoryTitle + "]");
+            yield return AdvanceStory(campaign, "m18_ch3_aftermath"); // Aftermath -> repair field
+            yield return Until(() => campaign.FieldActive, "chapter 3 repair relay appears", 10f);
+            yield return PlaceAtStation(campaign, player);
+            yield return WaitReal(0.5f);
+            yield return Shot("m19_repair3_station");
+            yield return Press(Key.E);
+            yield return Until(() => campaign.ShowingStory, "chapter 3 relay opens its story", 10f);
+            Log("repair 3: pollution=" + WorldMergeProgress.Pollution + " repairs=" + WorldMergeProgress.IsNodeSatisfied("repair3"));
+            Check(WorldMergeProgress.Pollution == 10, "Third repair lowers pollution to 10");
+            yield return AdvanceStory(campaign, "m19b_repair3_relay"); // RelayComic -> AdvanceChapter -> Ending cinematic
+            yield return Until(() => campaign.ShowingStory && !campaign.CinematicPlaying, "ending cinematic ends", 20f);
+            yield return WaitReal(0.8f);
+            yield return Shot("m20_ending");
+            Log("ending panel: story=[" + campaign.StoryTitle + "] complete=" + campaign.Complete + " pollution=" + WorldMergeProgress.Pollution);
+
+            var endingButton = FindButton(campaign.ContinueLabel) ?? FindButtonContaining(campaign.ContinueLabel);
+            Log("ending: continueLabel=[" + campaign.ContinueLabel + "] button=" + (endingButton != null));
+            if (endingButton) endingButton.onClick.Invoke();
+            else campaign.CompleteEnding();
+            yield return null;
+            yield return Until(() => WorldMergeDirector.Busy, "rebirth sequence starts", 10f);
+            Log("rebirth started: pollution=" + WorldMergeProgress.Pollution + " finalSeal=" + WorldMergeProgress.IsNodeSatisfied("finalSeal") + " complete=" + campaign.Complete);
+            Check(WorldMergeProgress.Pollution == 0, "Final seal lowers pollution to 0");
+            yield return WaitReal(0.9f);
+            yield return Shot("m21_rebirth_early", 0.2f);
+            yield return WaitReal(2.0f);
+            yield return Shot("m22_rebirth_reignite", 0.2f);
+            yield return WaitReal(2.2f);
+            yield return Shot("m23_rebirth_white", 0.2f);
+            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Visitor, "rebirth hands off to the recovered library", 25f);
+            yield return WaitReal(1.2f);
+            yield return Shot("m24_recovered_prompt", 0.2f);
+            yield return Until(() => FindButton("导入本地文件") != null, "recovered library entrance panel", 12f);
+            yield return WaitReal(0.4f);
+            yield return Shot("m25_recovered_menu");
+            Log("recovered library: buttons=" + string.Join(",", Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+                .Select(b => b.GetComponentInChildren<TMP_Text>()?.text ?? b.name).Where(t => !string.IsNullOrEmpty(t)).Distinct().Take(14)));
+            Check(FindButton("导入本地文件") && FindButton("载入示例馆藏") && FindButton("返回主菜单"),
+                "Recovered library shows the original entrance choices without clearing the collection");
+            Check(WorldMergeProgress.Pollution == 0 && File.Exists(WorldMergeProgress.SaveFilePath),
+                "Final pollution 0 is persisted on disk");
+            Log("final: pollution=" + WorldMergeProgress.Pollution + " save=" + File.ReadAllText(WorldMergeProgress.SaveFilePath).Replace("\n", " ").Replace("\r", ""));
+        }
+    }
+}

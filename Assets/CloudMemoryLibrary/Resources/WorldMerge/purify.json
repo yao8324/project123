@@ -1,0 +1,111 @@
+{
+  "hallScene": "IMMonster_ThreeBoss_Book",
+  "collectibleRange": 3.6,
+  "inspectAimDegrees": 9.0,
+  "shelfRange": 3.4,
+  "shelfAimDegrees": 16.0,
+  "nodes": [
+    {
+      "id": "side1",
+      "target": 97
+    },
+    {
+      "id": "side2",
+      "target": 94
+    },
+    {
+      "id": "side3",
+      "target": 91
+    },
+    {
+      "id": "sideAll",
+      "target": 90
+    },
+    {
+      "id": "repair1",
+      "target": 70
+    },
+    {
+      "id": "repair2",
+      "target": 40
+    },
+    {
+      "id": "repair3",
+      "target": 10
+    },
+    {
+      "id": "finalSeal",
+      "target": 0
+    }
+  ],
+  "shards": [
+    {
+      "id": "dawn",
+      "nameZh": "晨光碎片",
+      "nameEn": "Dawnlight Shard",
+      "memoryZh": "小时候，奶奶总把清晨第一缕阳光留在我的书桌上。",
+      "memoryEn": "As a child, I remember Grandma leaving the first morning sunlight on my desk.",
+      "shelfId": "west_dawn",
+      "color": "#FFD27A",
+      "x": -2.9,
+      "y": 1.02,
+      "z": 6.55
+    },
+    {
+      "id": "lullaby",
+      "nameZh": "摇篮曲碎片",
+      "nameEn": "Lullaby Shard",
+      "memoryZh": "母亲哼过的摇篮曲，我至今还记得每一句歌词。",
+      "memoryEn": "I still remember every line of the lullaby my mother hummed to me.",
+      "shelfId": "east_lullaby",
+      "color": "#8FD8FF",
+      "x": 2.9,
+      "y": 1.02,
+      "z": 5.75
+    },
+    {
+      "id": "paperbridge",
+      "nameZh": "纸桥碎片",
+      "nameEn": "Paper Bridge Shard",
+      "memoryZh": "我用旧试卷叠了一座纸桥，它真的撑住了一枚硬币。",
+      "memoryEn": "I folded a bridge from old test papers, and it really held a coin.",
+      "shelfId": "west_bridge",
+      "color": "#FFA9C8",
+      "x": -2.85,
+      "y": 1.02,
+      "z": 4.75
+    }
+  ],
+  "shelves": [
+    {
+      "id": "west_dawn",
+      "nameZh": "西侧旧书架 · 晨读",
+      "nameEn": "West Shelf · Morning Reading",
+      "restoreZh": "黑纹退去，散落的旧书重新装订，台灯亮起。",
+      "restoreEn": "The dark veins recede, the scattered books are rebound, and the lamp comes on.",
+      "x": -4.05,
+      "z": 6.45,
+      "yaw": 90
+    },
+    {
+      "id": "east_lullaby",
+      "nameZh": "东侧旧书架 · 童谣",
+      "nameEn": "East Shelf · Lullabies",
+      "restoreZh": "红光熄灭，缺页的童谣集补全，暖灯亮起。",
+      "restoreEn": "The red light goes out, the missing pages are restored, and a warm lamp glows.",
+      "x": 4.05,
+      "z": 5.35,
+      "yaw": -90
+    },
+    {
+      "id": "west_bridge",
+      "nameZh": "西侧旧书架 · 手工",
+      "nameEn": "West Shelf · Handcraft",
+      "restoreZh": "黑纹消散，压皱的手工书重新装订，台灯点亮。",
+      "restoreEn": "The dark veins dissolve, the creased handcraft books are rebound, and the lamp is lit.",
+      "x": -4.05,
+      "z": 4.35,
+      "yaw": 90
+    }
+  ]
+}

@@ -1,0 +1,658 @@
+using System.Collections.Generic;
+using ArcaneArchive.Core;
+using UnityEngine;
+
+namespace ArcaneArchive.Visuals
+{
+    // Procedural world props for the purification example: corrupted side shelves, floating memory shards,
+    // hall ash, gold dust bursts and the IRIS static loop. Everything is built at runtime on default layer.
+    public sealed partial class WorldMergePurifier
+    {
+        private const int AshCount = 200;
+        private const int GoldCount = 96;
+
+        private sealed class ShelfVisual
+        {
+            public int index;
+            public GameObject root;
+            public Material material;
+            public Material orbMaterial;
+            public MeshRenderer booksBroken;
+            public MeshRenderer booksRestored;
+            public Light lamp;
+            public float seed;
+            public float progress;
+            public bool animating;
+            public float animFrom, animStart, animDuration;
+            public float highlight;
+        }
+
+        private sealed class ShardVisual
+        {
+            public int index;
+            public GameObject root;
+            public Transform core;
+            public Transform outline;
+            public Transform halo;
+            public Material coreMaterial;
+            public Material outlineMaterial;
+            public Material haloMaterial;
+            public Light glow;
+            public Vector3 basePos;
+            public float phase;
+            public Color color;
+        }
+
+        private struct AshSeed
+        {
+            public Vector3 basePos;
+            public float fall, sway, phase, size, twinkle;
+        }
+
+        private struct GoldSeed
+        {
+            public Vector3 pos, velocity;
+            public float age, life, size;
+            public bool active;
+        }
+
+        private GameObject worldRoot;
+        private ShelfVisual[] shelfVisuals;
+        private ShardVisual[] shardVisuals;
+        private readonly List<Object> owned = new List<Object>();
+        private Material particleMaterial;
+        private ParticleSystem ashSystem, goldSystem;
+        private ParticleSystem.Particle[] ashBuffer, goldBuffer;
+        private AshSeed[] ashSeeds;
+        private GoldSeed[] goldSeeds;
+        private AudioSource irisNoise, purifyAudio;
+        private AudioClip purifyClip;
+        private float worldTime;
+
+        private T Own<T>(T asset) where T : Object
+        {
+            if (asset) owned.Add(asset);
+            return asset;
+        }
+
+        private void DisposeOwned()
+        {
+            foreach (var asset in owned) if (asset) Destroy(asset);
+            owned.Clear();
+        }
+
+        private void BuildWorld()
+        {
+            worldRoot = new GameObject("WM Purify World");
+            worldRoot.layer = 0;
+            // Scene-root parent so shelves, shards and particles stay put while the player walks around.
+            worldRoot.transform.SetParent(null, false);
+            worldRoot.transform.localPosition = Vector3.zero;
+            worldRoot.transform.localRotation = Quaternion.identity;
+            worldRoot.transform.localScale = Vector3.one;
+
+            var particleShader = Resources.Load<Shader>("WorldMerge/StageParticle");
+            particleMaterial = Own(new Material(particleShader));
+            particleMaterial.SetFloat("_Softness", 1.05f);
+
+            shardVisuals = new ShardVisual[config.shards.Length];
+            for (int i = 0; i < config.shards.Length; i++) shardVisuals[i] = BuildShard(i);
+
+            shelfVisuals = new ShelfVisual[config.shelves.Length];
+            for (int s = 0; s < config.shelves.Length; s++) shelfVisuals[s] = BuildShelf(s);
+
+            BuildParticles();
+            BuildAudio();
+            builtWorld = true;
+        }
+
+        // ---------------- shards ----------------
+
+        private ShardVisual BuildShard(int index)
+        {
+            var def = config.shards[index];
+            Color color = WorldMergePurifyConfig.ParseColor(def.color, new Color(0.72f, 0.9f, 1f, 1f));
+            var root = new GameObject("Memory Shard - " + def.id);
+            root.layer = 0;
+            root.transform.SetParent(worldRoot.transform, false);
+            Vector3 basePos = new Vector3(def.x, def.y, def.z);
+            root.transform.position = basePos;
+
+            var coreMat = Own(new Material(Resources.Load<Shader>("WorldMerge/MemoryShard")));
+            coreMat.SetColor("_Color", color);
+            coreMat.SetColor("_RimColor", Color.Lerp(color, Color.white, 0.7f));
+            coreMat.SetFloat("_Glow", 1.15f);
+            coreMat.SetFloat("_Pulse", index * 0.37f);
+            var outlineMat = Own(new Material(Resources.Load<Shader>("WorldMerge/ShardOutline")));
+            outlineMat.SetColor("_Color", Color.Lerp(color, Color.white, 0.45f));
+            outlineMat.SetFloat("_Pulse", index * 0.41f);
+            var haloMat = Own(new Material(Resources.Load<Shader>("WorldMerge/ShardRune")));
+            haloMat.SetColor("_Color", Color.Lerp(color, Color.white, 0.35f));
+            haloMat.SetFloat("_Alpha", 0.85f);
+
+            var crystalBuilder = new WorldMergeMeshBuilder();
+            crystalBuilder.Crystal(Vector3.zero, 0.115f, 0.35f, Color.white, new Color(0.8f, 0.82f, 0.9f), 6, 11 + index);
+            Mesh crystal = Own(crystalBuilder.Build("Shard Crystal " + index));
+            var core = MakeRendererChild(root.transform, "Crystal", crystal, coreMat, Vector3.one);
+            var outline = MakeRendererChild(root.transform, "Contour", crystal, outlineMat, Vector3.one * 1.11f);
+            var haloBuilder = new WorldMergeMeshBuilder();
+            haloBuilder.Quad(Vector3.zero, 0.76f, 0.76f, Color.white);
+            Mesh haloMesh = Own(haloBuilder.Build("Shard Rune Halo " + index));
+            var halo = MakeRendererChild(root.transform, "Rune Halo", haloMesh, haloMat, Vector3.one);
+            halo.localPosition = new Vector3(0f, 0f, 0.0f);
+
+            var lightGo = new GameObject("Shard Glow");
+            lightGo.layer = 0;
+            lightGo.transform.SetParent(root.transform, false);
+            lightGo.transform.localPosition = Vector3.zero;
+            var glow = lightGo.AddComponent<Light>();
+            glow.type = LightType.Point;
+            glow.range = 2.8f;
+            glow.intensity = 0.95f;
+            glow.color = color;
+            glow.shadows = LightShadows.None;
+
+            return new ShardVisual
+            {
+                index = index,
+                root = root,
+                core = core,
+                outline = outline,
+                halo = halo,
+                coreMaterial = coreMat,
+                outlineMaterial = outlineMat,
+                haloMaterial = haloMat,
+                glow = glow,
+                basePos = basePos,
+                phase = index * 1.93f + 0.4f,
+                color = color
+            };
+        }
+
+        private static Transform MakeRendererChild(Transform parent, string name, Mesh mesh, Material material, Vector3 scale)
+        {
+            var go = new GameObject(name);
+            go.layer = parent.gameObject.layer;
+            go.transform.SetParent(parent, false);
+            go.transform.localScale = scale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = go.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            return go.transform;
+        }
+
+        // ---------------- shelves ----------------
+
+        private static readonly Color[] BookPalette =
+        {
+            new Color(0.62f, 0.2f, 0.22f), new Color(0.16f, 0.45f, 0.46f), new Color(0.18f, 0.28f, 0.52f),
+            new Color(0.72f, 0.56f, 0.26f), new Color(0.82f, 0.76f, 0.62f), new Color(0.24f, 0.42f, 0.28f),
+            new Color(0.42f, 0.24f, 0.46f), new Color(0.66f, 0.36f, 0.2f), new Color(0.35f, 0.56f, 0.7f),
+            new Color(0.74f, 0.45f, 0.5f)
+        };
+
+        private ShelfVisual BuildShelf(int index)
+        {
+            var def = config.shelves[index];
+            var root = new GameObject("Corrupted Shelf - " + def.id);
+            root.layer = 0;
+            root.transform.SetParent(worldRoot.transform, false);
+            root.transform.position = new Vector3(def.x, 0f, def.z);
+            root.transform.rotation = Quaternion.Euler(0f, def.yaw, 0f);
+
+            var shelfMat = Own(new Material(Resources.Load<Shader>("WorldMerge/CorruptedShelf")));
+            float seed = 1.7f + index * 3.9f;
+            shelfMat.SetFloat("_Seed", seed);
+            shelfMat.SetColor("_VeinColor", new Color(0.86f, 0.1f, 0.24f, 1f));
+            shelfMat.SetColor("_DarkTint", new Color(0.24f, 0.2f, 0.34f, 1f));
+            shelfMat.SetFloat("_Glow", 1.15f);
+            shelfMat.SetFloat("_Purify", 0f);
+
+            var cabinetBuilder = new WorldMergeMeshBuilder();
+            AddCabinetGeometry(cabinetBuilder);
+            Mesh cabinetMesh = Own(cabinetBuilder.Build("Shelf Cabinet " + index));
+            MakeRendererChild(root.transform, "Cabinet", cabinetMesh, shelfMat, Vector3.one);
+
+            var brokenBuilder = new WorldMergeMeshBuilder();
+            AddBooks(brokenBuilder, index, false);
+            Mesh brokenMesh = Own(brokenBuilder.Build("Broken Books " + index));
+            var broken = MakeRendererChild(root.transform, "Books Broken", brokenMesh, shelfMat, Vector3.one).GetComponent<MeshRenderer>();
+
+            var restoredBuilder = new WorldMergeMeshBuilder();
+            AddBooks(restoredBuilder, index, true);
+            Mesh restoredMesh = Own(restoredBuilder.Build("Restored Books " + index));
+            var restored = MakeRendererChild(root.transform, "Books Restored", restoredMesh, shelfMat, Vector3.one).GetComponent<MeshRenderer>();
+
+            var orbMat = Own(new Material(Resources.Load<Shader>("WorldMerge/ShelfLamp")));
+            orbMat.SetFloat("_Seed", index * 1.3f + 0.2f);
+            orbMat.SetColor("_CorruptColor", new Color(1f, 0.14f, 0.2f, 1f));
+            orbMat.SetColor("_WarmColor", new Color(1f, 0.82f, 0.5f, 1f));
+            orbMat.SetFloat("_Purify", 0f);
+            orbMat.SetFloat("_Intensity", 1.5f);
+            var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var orbCollider = orb.GetComponent<Collider>();
+            if (orbCollider) Destroy(orbCollider);
+            orb.name = "Lamp Orb";
+            orb.layer = 0;
+            orb.transform.SetParent(root.transform, false);
+            orb.transform.localPosition = new Vector3(0.5f, 2.52f, 0.02f);
+            orb.transform.localScale = Vector3.one * 0.19f;
+            var orbRenderer = orb.GetComponent<MeshRenderer>();
+            orbRenderer.sharedMaterial = orbMat;
+            orbRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            orbRenderer.receiveShadows = false;
+
+            var lightGo = new GameObject("Shelf Lamp Light");
+            lightGo.layer = 0;
+            lightGo.transform.SetParent(root.transform, false);
+            lightGo.transform.localPosition = new Vector3(0.42f, 2.1f, 0.24f);
+            var lamp = lightGo.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.range = 4.8f;
+            lamp.intensity = 1.7f;
+            lamp.color = new Color(1f, 0.16f, 0.22f, 1f);
+            lamp.shadows = LightShadows.None;
+
+            return new ShelfVisual
+            {
+                index = index,
+                root = root,
+                material = shelfMat,
+                orbMaterial = orbMat,
+                booksBroken = broken,
+                booksRestored = restored,
+                lamp = lamp,
+                seed = seed,
+                progress = 0f,
+                highlight = 0f
+            };
+        }
+
+        private static void AddCabinetGeometry(WorldMergeMeshBuilder b)
+        {
+            Color wood = new Color(0.42f, 0.28f, 0.16f);
+            Color woodDark = new Color(0.29f, 0.19f, 0.11f);
+            Color woodLight = new Color(0.55f, 0.38f, 0.21f);
+            Color brass = new Color(0.66f, 0.5f, 0.24f);
+            b.Beam(new Vector3(0f, 0.06f, 0f), new Vector3(1.58f, 0.12f, 0.46f), woodDark);
+            b.Beam(new Vector3(-0.745f, 1.07f, 0f), new Vector3(0.07f, 1.94f, 0.42f), wood);
+            b.Beam(new Vector3(0.745f, 1.07f, 0f), new Vector3(0.07f, 1.94f, 0.42f), wood);
+            b.Beam(new Vector3(0f, 1.07f, -0.185f), new Vector3(1.44f, 1.9f, 0.05f), woodDark);
+            foreach (float y in new[] { 0.2f, 0.82f, 1.44f, 1.98f })
+                b.Beam(new Vector3(0f, y, 0f), new Vector3(1.44f, 0.05f, 0.4f), wood);
+            b.Beam(new Vector3(0f, 2.08f, 0.005f), new Vector3(1.62f, 0.08f, 0.49f), woodLight);
+            b.Beam(new Vector3(0f, 2.15f, 0.005f), new Vector3(1.5f, 0.06f, 0.41f), woodLight);
+            b.Beam(new Vector3(0f, 0.012f, 0.225f), new Vector3(1.46f, 0.024f, 0.02f), brass);
+            // Lamp stem.
+            b.Beam(new Vector3(0.5f, 2.24f, 0.02f), new Vector3(0.09f, 0.1f, 0.09f), brass);
+            b.Beam(new Vector3(0.5f, 2.4f, 0.02f), new Vector3(0.035f, 0.26f, 0.035f), brass);
+        }
+
+        private static void AddBook(WorldMergeMeshBuilder b, float x, float bottomY, float width, float height, float depth, Color color, float roll = 0f, float z = 0.04f)
+        {
+            b.Beam(new Vector3(x + width * 0.5f, bottomY + height * 0.5f, z), new Vector3(width, height, depth), color, roll);
+        }
+
+        private static void AddBooks(WorldMergeMeshBuilder b, int seed, bool restored)
+        {
+            var rnd = new System.Random(seed * 131 + 17 + (restored ? 999 : 1));
+            float R() => (float)rnd.NextDouble();
+            float[] bottoms = { 0.225f, 0.845f, 1.465f };
+            Color page = new Color(0.84f, 0.79f, 0.66f);
+            for (int row = 0; row < bottoms.Length; row++)
+            {
+                float bottom = bottoms[row];
+                if (restored)
+                {
+                    float x = -0.685f;
+                    while (x < 0.665f)
+                    {
+                        float w = 0.042f + R() * 0.05f;
+                        if (x + w > 0.69f) break;
+                        float h = 0.28f + R() * 0.16f;
+                        if (R() < 0.12f) h += 0.05f;
+                        Color color = BookPalette[(int)(R() * BookPalette.Length)];
+                        AddBook(b, x, bottom, w, h, 0.2f, color, 0f, 0.04f);
+                        x += w + 0.006f;
+                    }
+                }
+                else
+                {
+                    float x = -0.68f;
+                    bool stacked = false;
+                    while (x < 0.66f)
+                    {
+                        if (R() < 0.26f)
+                        {
+                            x += 0.08f + R() * 0.14f;
+                            continue;
+                        }
+                        float w = 0.045f + R() * 0.05f;
+                        if (x + w > 0.69f) break;
+                        float h = 0.24f + R() * 0.16f;
+                        Color color = BookPalette[(int)(R() * BookPalette.Length)] * 0.82f;
+                        color.a = 1f;
+                        float roll = R() < 0.24f ? (R() < 0.5f ? -0.28f : 0.28f) : 0f;
+                        AddBook(b, x, bottom, w, h, 0.2f, color, roll, 0.04f);
+                        x += w + (roll != 0f ? 0.055f : 0.01f);
+                        if (!stacked && row == 1 && x > 0.15f)
+                        {
+                            stacked = true;
+                            // A toppled little stack of two books.
+                            b.Beam(new Vector3(x + 0.16f, bottom + 0.025f, 0.05f), new Vector3(0.3f, 0.05f, 0.2f), BookPalette[3], 0.03f);
+                            b.Beam(new Vector3(x + 0.15f, bottom + 0.072f, 0.05f), new Vector3(0.26f, 0.042f, 0.19f), BookPalette[7], -0.06f);
+                            x += 0.34f;
+                        }
+                    }
+                }
+            }
+            if (!restored)
+            {
+                // A fallen book and loose pages on the floor in front of the shelf.
+                b.Beam(new Vector3(0.2f, 0.035f, 0.62f), new Vector3(0.34f, 0.055f, 0.24f), new Color(0.55f, 0.34f, 0.22f), 0.32f);
+                b.Beam(new Vector3(0.34f, 0.032f, 0.7f), new Vector3(0.18f, 0.01f, 0.12f), page, -0.6f);
+                b.Beam(new Vector3(-0.12f, 0.028f, 0.75f), new Vector3(0.17f, 0.009f, 0.11f), page, 1.1f);
+                b.Beam(new Vector3(0.02f, 0.04f, 0.52f), new Vector3(0.16f, 0.009f, 0.1f), page, 0.25f);
+                b.Beam(new Vector3(-0.42f, 0.026f, 0.64f), new Vector3(0.15f, 0.009f, 0.1f), page, -1.3f);
+            }
+        }
+
+        // ---------------- particles & audio ----------------
+
+        private ParticleSystem MakeParticleSystem(string name, int capacity)
+        {
+            var go = new GameObject(name);
+            go.layer = 0;
+            go.transform.SetParent(worldRoot.transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = false;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            main.startLifetime = 100000f;
+            main.startSpeed = 0f;
+            main.startSize = 0.03f;
+            main.maxParticles = capacity + 16;
+            main.startColor = Color.white;
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.material = particleMaterial;
+            renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            ps.Play();
+            ps.Emit(capacity);
+            return ps;
+        }
+
+        private void BuildParticles()
+        {
+            var rnd = new System.Random(77031);
+            float R() => (float)rnd.NextDouble();
+            ashSeeds = new AshSeed[AshCount];
+            for (int i = 0; i < AshCount; i++)
+            {
+                ashSeeds[i] = new AshSeed
+                {
+                    basePos = new Vector3(Mathf.Lerp(-5.2f, 5.2f, R()), Mathf.Lerp(0f, 3.4f, R()), Mathf.Lerp(1.2f, 9.2f, R())),
+                    fall = 0.16f + R() * 0.28f,
+                    sway = 0.08f + R() * 0.22f,
+                    phase = R() * 6.2832f,
+                    size = 0.012f + R() * 0.03f,
+                    twinkle = 0.3f + R() * 0.7f
+                };
+            }
+            ashSystem = MakeParticleSystem("Hall Ash", AshCount);
+            ashBuffer = new ParticleSystem.Particle[AshCount];
+
+            goldSeeds = new GoldSeed[GoldCount];
+            goldSystem = MakeParticleSystem("Purify Gold Dust", GoldCount);
+            goldBuffer = new ParticleSystem.Particle[GoldCount];
+            for (int i = 0; i < GoldCount; i++)
+            {
+                goldBuffer[i] = new ParticleSystem.Particle { startColor = new Color(1f, 0.85f, 0.45f, 0f), startSize = 0.02f, startLifetime = 100000f, remainingLifetime = 99999f, position = new Vector3(0f, -50f, 0f) };
+            }
+            goldSystem.SetParticles(goldBuffer, GoldCount);
+        }
+
+        private void BuildAudio()
+        {
+            irisNoise = gameObject.AddComponent<AudioSource>();
+            irisNoise.playOnAwake = false;
+            irisNoise.loop = true;
+            irisNoise.spatialBlend = 0f;
+            irisNoise.volume = 0f;
+            irisNoise.clip = Resources.Load<AudioClip>("WorldMerge/Audio/sfx_iris_noise");
+            irisNoise.Play();
+            purifyAudio = gameObject.AddComponent<AudioSource>();
+            purifyAudio.playOnAwake = false;
+            purifyAudio.spatialBlend = 0f;
+            purifyClip = Resources.Load<AudioClip>("WorldMerge/Audio/sfx_pageflip");
+        }
+
+        private void EmitGoldBurst(Vector3 shelfBase, float yaw)
+        {
+            Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
+            var rnd = new System.Random(Mathf.RoundToInt(Time.unscaledTime * 1000f) ^ 0x5f3a);
+            float R() => (float)rnd.NextDouble();
+            int spawned = 0;
+            for (int i = 0; i < goldSeeds.Length && spawned < 64; i++)
+            {
+                Vector3 local = new Vector3(Mathf.Lerp(-0.75f, 0.75f, R()), Mathf.Lerp(0.25f, 2.1f, R()), Mathf.Lerp(0.12f, 0.6f, R()));
+                Vector3 pos = shelfBase + rotation * local;
+                Vector3 velocity = rotation * new Vector3((R() - 0.5f) * 0.9f, 0.35f + R() * 0.95f, 0.15f + R() * 0.75f);
+                goldSeeds[spawned] = new GoldSeed { pos = pos, velocity = velocity, age = 0f, life = 1.3f + R() * 0.9f, size = 0.02f + R() * 0.035f, active = true };
+                spawned++;
+            }
+        }
+
+        // ---------------- per-frame world update ----------------
+
+        private void UpdateWorld(float dt)
+        {
+            worldTime += dt;
+            bool reduced = WorldMergeSettings.ReducedMotion;
+            Vector3 camPos = view ? view.transform.position : Vector3.zero;
+
+            if (shardVisuals != null)
+            {
+                for (int i = 0; i < shardVisuals.Length; i++)
+                {
+                    var shard = shardVisuals[i];
+                    if (shard == null || !shard.root.activeSelf) continue;
+                    float bob = reduced ? 0f : Mathf.Sin(worldTime * 1.15f + shard.phase) * 0.05f;
+                    shard.root.transform.position = shard.basePos + Vector3.up * bob;
+                    float spin = reduced ? 0f : worldTime * 22f + shard.phase * 30f;
+                    Quaternion tilt = Quaternion.Euler(reduced ? 0f : Mathf.Sin(worldTime * 0.7f + shard.phase) * 5f, spin, 0f);
+                    shard.core.localRotation = tilt;
+                    shard.outline.localRotation = tilt;
+                    if (shard.halo != null)
+                    {
+                        Vector3 toCam = shard.halo.position - camPos;
+                        if (toCam.sqrMagnitude > 0.0001f)
+                            shard.halo.rotation = Quaternion.LookRotation(toCam.normalized, Vector3.up) * Quaternion.Euler(0f, 0f, reduced ? 0f : worldTime * 9f);
+                    }
+                    bool on = hoverShard == i && !BlocksGameMenu;
+                    shard.coreMaterial.SetFloat("_Highlight", on ? 1f : 0f);
+                    shard.outlineMaterial.SetFloat("_Highlight", on ? 1f : 0f);
+                    shard.haloMaterial.SetFloat("_Highlight", on ? 1f : 0f);
+                    if (shard.glow)
+                    {
+                        shard.glow.enabled = Calm;
+                        shard.glow.intensity = (on ? 1.5f : 0.95f) * (0.85f + 0.15f * Mathf.Sin(worldTime * 2.6f + shard.phase));
+                    }
+                }
+            }
+
+            if (shelfVisuals != null)
+            {
+                bool reducedMotion = reduced;
+                for (int s = 0; s < shelfVisuals.Length; s++)
+                {
+                    var shelf = shelfVisuals[s];
+                    if (shelf == null) continue;
+                    float target = hoverShelf == s && !BlocksGameMenu && CanInteract ? (hoverReady ? 1f : 0.4f) : 0f;
+                    shelf.highlight = Mathf.MoveTowards(shelf.highlight, target, dt * 5f);
+                    if (shelf.animating)
+                    {
+                        float t = Mathf.Clamp01((Time.unscaledTime - shelf.animStart) / Mathf.Max(0.05f, shelf.animDuration));
+                        shelf.progress = Mathf.Lerp(shelf.animFrom, 1f, Mathf.SmoothStep(0f, 1f, t));
+                        if (t >= 1f) shelf.animating = false;
+                    }
+                    ApplyShelfVisual(shelf, reducedMotion);
+                }
+            }
+
+            UpdateGold(dt);
+        }
+
+        private void ApplyShelfVisual(ShelfVisual shelf, bool reduced)
+        {
+            float p = Mathf.Clamp01(shelf.progress);
+            shelf.material.SetFloat("_Purify", p);
+            shelf.material.SetFloat("_Highlight", shelf.highlight);
+            float corruptPart = Mathf.Clamp01(1f - p * 2f);
+            float warmPart = Mathf.Clamp01(p * 2f - 1f);
+            shelf.orbMaterial.SetFloat("_Purify", warmPart);
+            shelf.orbMaterial.SetFloat("_Intensity", Mathf.Lerp(1.5f, 1.9f, warmPart));
+            bool restored = p >= 0.5f;
+            if (shelf.booksBroken) shelf.booksBroken.enabled = !restored;
+            if (shelf.booksRestored) shelf.booksRestored.enabled = restored;
+            if (shelf.lamp)
+            {
+                bool lit = Calm;
+                shelf.lamp.enabled = lit;
+                if (lit)
+                {
+                    float pulse = 0.82f + 0.18f * Mathf.Sin(worldTime * 3.0f + shelf.seed);
+                    shelf.lamp.color = Color.Lerp(new Color(1f, 0.16f, 0.22f, 1f), new Color(1f, 0.82f, 0.55f, 1f), warmPart);
+                    shelf.lamp.intensity = 1.75f * corruptPart * pulse + 2.35f * warmPart;
+                }
+            }
+        }
+
+        private void BeginPurifyAnimation(ShelfVisual shelf)
+        {
+            shelf.animFrom = shelf.progress;
+            shelf.animStart = Time.unscaledTime;
+            shelf.animDuration = WorldMergeSettings.ReducedMotion ? 0.5f : 1.9f;
+            shelf.animating = true;
+        }
+
+        private void UpdateAsh(float pollution01, bool calm)
+        {
+            if (ashSystem == null || ashBuffer == null) return;
+            if (!ashSystem.gameObject.activeSelf) return;
+            bool reduced = WorldMergeSettings.ReducedMotion;
+            int activeCount = Mathf.RoundToInt(AshCount * (reduced ? 0.55f : 1f));
+            Color ashColor = new Color(0.62f, 0.55f, 0.7f, 1f);
+            Color goldColor = new Color(1f, 0.82f, 0.5f, 1f);
+            Color baseColor = Color.Lerp(goldColor, ashColor, Mathf.Clamp01((pollution01 - 0.1f) / 0.7f));
+            float t = worldTime;
+            for (int i = 0; i < AshCount; i++)
+            {
+                var seed = ashSeeds[i];
+                Vector3 p = seed.basePos;
+                p.y = Mathf.Repeat(p.y - t * seed.fall, 3.4f) + 0.15f;
+                if (!reduced)
+                {
+                    p.x += Mathf.Sin(t * 0.5f + seed.phase) * seed.sway;
+                    p.z += Mathf.Cos(t * 0.4f + seed.phase * 1.3f) * seed.sway * 0.6f;
+                }
+                float twinkle = 0.55f + 0.45f * Mathf.Sin(t * (0.6f + seed.twinkle) + seed.phase * 2f);
+                Color c = baseColor;
+                float density = Mathf.Clamp01(0.12f + 0.88f * pollution01);
+                c.a = calm && i < activeCount ? Mathf.Clamp01((0.22f + 0.5f * pollution01) * twinkle * density) : 0f;
+                ashBuffer[i].position = p;
+                ashBuffer[i].startColor = c;
+                ashBuffer[i].startSize = seed.size;
+                ashBuffer[i].startLifetime = 100000f;
+                ashBuffer[i].remainingLifetime = 99999f;
+                ashBuffer[i].velocity = Vector3.zero;
+            }
+            ashSystem.SetParticles(ashBuffer, AshCount);
+        }
+
+        private void UpdateGold(float dt)
+        {
+            if (goldSystem == null || goldBuffer == null || goldSeeds == null) return;
+            bool any = false;
+            for (int i = 0; i < goldSeeds.Length; i++)
+            {
+                var seed = goldSeeds[i];
+                if (seed.active)
+                {
+                    any = true;
+                    seed.age += dt;
+                    if (seed.age >= seed.life)
+                    {
+                        seed.active = false;
+                    }
+                    else
+                    {
+                        seed.velocity += new Vector3(0f, 0.25f, 0f) * dt;
+                        seed.velocity *= 1f - 0.6f * dt;
+                        seed.pos += seed.velocity * dt;
+                    }
+                    goldSeeds[i] = seed;
+                }
+                Color c = new Color(1f, 0.83f, 0.42f, 0f);
+                Vector3 pos = new Vector3(0f, -50f, 0f);
+                float size = 0.02f;
+                if (seed.active)
+                {
+                    float u = seed.age / seed.life;
+                    c.a = Mathf.Clamp01((1f - u) * 1.4f) * Mathf.Clamp01(u * 12f);
+                    pos = seed.pos;
+                    size = seed.size;
+                }
+                goldBuffer[i].position = pos;
+                goldBuffer[i].startColor = c;
+                goldBuffer[i].startSize = size;
+                goldBuffer[i].startLifetime = 100000f;
+                goldBuffer[i].remainingLifetime = 99999f;
+                goldBuffer[i].velocity = Vector3.zero;
+            }
+            if (any || goldDirty)
+            {
+                goldSystem.SetParticles(goldBuffer, GoldCount);
+                goldDirty = any;
+            }
+            if (goldSystem.particleCount < GoldCount)
+            {
+                goldSystem.Play();
+                goldSystem.Emit(GoldCount - goldSystem.particleCount);
+            }
+        }
+
+        private bool goldDirty;
+
+        private void UpdateAtmosphere(float dt)
+        {
+            bool calm = Calm && !menu.IsOpen;
+            float pollution01 = WorldMergeProgress.Pollution / 100f;
+            UpdateAsh(pollution01, calm);
+            if (irisNoise != null)
+            {
+                bool audible = Calm && irisNoise.clip != null;
+                float target = audible ? (0.05f + 0.15f * pollution01) * (WorldMergeSettings.ReducedMotion ? 0.6f : 1f) : 0f;
+                irisNoise.volume = Mathf.MoveTowards(irisNoise.volume, target, dt * 0.6f);
+                irisNoise.pitch = 0.82f + 0.28f * pollution01;
+                if (audible && !irisNoise.isPlaying) irisNoise.Play();
+                else if (!audible && irisNoise.isPlaying && irisNoise.volume <= 0.001f) irisNoise.Stop();
+            }
+            if (ashSystem && ashSystem.gameObject.activeSelf != Active) ashSystem.gameObject.SetActive(Active);
+            if (ashSystem && ashSystem.particleCount < AshCount)
+            {
+                ashSystem.Play();
+                ashSystem.Emit(AshCount - ashSystem.particleCount);
+            }
+        }
+    }
+}
