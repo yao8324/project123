@@ -35,7 +35,14 @@ namespace ArcaneArchive.Soulbinder {
     for(int i=0;i<3;i++)Damage(10+i,240);
     Check(!level.Model.Anchors[0]&&!level.Model.Anchors[1]&&!level.Model.Anchors[2],"Three controls close");
     for(int i=0;i<5;i++)Damage(i,1000,true);Advance(.1f);Check(level.Model.Occupied==0,"Minion death releases slots");Advance(30);Check(level.Model.Occupied==0,"No refill from closed anchors");
-    Damage(-1,1800);Check(level.Model.Phase==EncounterPhase.Won,"Victory reachable without absorption");Check(level.Record.decision=="Pending"&&File.Exists(level.SaveOverride),"Pending saved immediately");Check(!level.stairBarriers[0].activeSelf,"Gallery released after win");
+    Damage(-1,1800);Check(level.Model.Phase==EncounterPhase.Won,"Victory reachable without absorption");
+   }catch(Exception ex){failed=true;Debug.LogException(ex);File.WriteAllText(Path.Combine(report,"runtime-failure.txt"),ex.ToString());}
+   // FinishVictory runs on the cinematic's frame clock, independently of Step().
+   float deadline=Time.realtimeSinceStartup+12f;
+   while(!failed && level.DefeatPlaying && Time.realtimeSinceStartup<deadline)yield return null;
+   if(!failed)try{
+    Check(!level.DefeatPlaying,"Defeat sequence finishes");
+    Check(level.Record!=null&&level.Record.decision=="Pending"&&File.Exists(level.SaveOverride),"Pending saved when defeat sequence ends");Check(!level.stairBarriers[0].activeSelf,"Gallery released after win");
     level.OpenConsole();level.Choose("Contract");Check(SoulbinderCheckpoint.Read(level.SaveOverride,out var record,out _)&&record.assistTokens==1,"Contract atomically saved");level.Choose("Contract");Check(level.Record.assistTokens==1,"Repeated choice cannot farm tokens");level.ReturnToHall();level.ContinueSaved();Check(level.Model.Phase==EncounterPhase.Won,"Saved reload cannot restart enemies");level.OpenConsole();level.Choose("Contain");Check(level.Record.assistTokens==0,"Release contract removes token");level.ExitDemo();Check(level.Completed,"Exit reaches completion screen");
     // Intentionally unwritable path (a file used as parent), not permissions-dependent.
     level.ContinueSaved();string blocked=Path.Combine(report,"save-blocker");File.WriteAllText(blocked,"block");level.SaveOverride=Path.Combine(blocked,"save.json");level.Choose("Contract");Check(level.SaveError!=null,"Save failure visible");level.OpenConsole();level.ExitDemo();Check(level.ConsoleOpen,"Cannot silently exit without failed-save choice");level.AllowUnsaved();level.ExitDemo();Check(level.Completed&&!level.ConsoleOpen,"Explicit unsaved exit works");

@@ -152,7 +152,16 @@ namespace ArcaneArchive.Visuals
             Vector3 velocity=dt>.00001f && displacement.magnitude<1.2f?transform.InverseTransformDirection(displacement/dt):Vector3.zero;
             motionLean=Vector3.Lerp(motionLean,Vector3.ClampMagnitude(velocity,6),1-Mathf.Exp(-8*dt));
             lean+=Mathf.Clamp(motionLean.z*.7f,-4,4);
-            torso.localPosition=torsoBase+Vector3.up*Mathf.Sin(clock*2.1f)*.012f;
+            float impact=0;
+            if(active && (move==KnightMove.OathCombo || move==KnightMove.ShieldBash || move==KnightMove.LeapCleave)
+                && encounter.KnightCurrentSpec.impacts!=null)
+                foreach(float contact in encounter.KnightCurrentSpec.impacts)
+                    if(age>contact) impact+=Mathf.Sin(Mathf.PI*Mathf.Clamp01((age-contact)/.29f));
+            float shift=Mathf.Cos(gaitPhase)*gaitWeight;
+            lean+=5*impact;
+            twist-=4*Mathf.Sin(gaitPhase)*gaitWeight;
+            torso.localPosition=torsoBase+Vector3.right*(.029f*shift)
+                +Vector3.up*(Mathf.Sin(clock*2.1f)*.012f+.018f*shift*shift-.042f*impact);
             torso.localRotation=Quaternion.Slerp(oldTorso,Quaternion.Euler(lean,twist,Mathf.Clamp(-motionLean.x,-5,5)),blend);
             rightArm.localRotation=Quaternion.Slerp(oldRight,Quaternion.Euler(right),blend);
             leftArm.localRotation=Quaternion.Slerp(oldLeft,Quaternion.Euler(left),blend);
@@ -194,6 +203,7 @@ namespace ArcaneArchive.Visuals
             Vector3 lt=new Vector3(gait*23,0,-3),rt=new Vector3(-gait*23,0,3),ls=new Vector3(Mathf.Max(0,-gait)*30,0,0),rs=new Vector3(Mathf.Max(0,gait)*30,0,0);
             if((move==KnightMove.Heavenfall || move==KnightMove.LeapCleave) && (windup||active)){float lift=Mathf.Clamp01((transform.position.y-encounter.Arena.transform.position.y)/1.15f);lt=Vector3.Lerp(lt,new Vector3(-32,0,-8),lift);rt=Vector3.Lerp(rt,new Vector3(18,0,5),lift);ls=Vector3.Lerp(ls,new Vector3(48,0,0),lift);rs=Vector3.Lerp(rs,new Vector3(25,0,0),lift);}
             if(move==KnightMove.LeapCleave && windup){float crouch=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.55f));lt.x-=crouch*18;rt.x-=crouch*18;ls.x+=crouch*30;rs.x+=crouch*30;}
+            lt.x-=6*impact;rt.x-=6*impact;ls.x+=12*impact;rs.x+=12*impact;
             leftThigh.localRotation=Quaternion.Slerp(leftThigh.localRotation,Quaternion.Euler(lt),follow);rightThigh.localRotation=Quaternion.Slerp(rightThigh.localRotation,Quaternion.Euler(rt),follow);
             leftShin.localRotation=Quaternion.Slerp(leftShin.localRotation,Quaternion.Euler(ls),follow);rightShin.localRotation=Quaternion.Slerp(rightShin.localRotation,Quaternion.Euler(rs),follow);
             if(wardShield)wardShield.SetActive(encounter.KnightGuarding || (move==KnightMove.ShieldBash && (windup||active)));

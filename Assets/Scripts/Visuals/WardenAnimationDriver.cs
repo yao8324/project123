@@ -135,7 +135,14 @@ namespace ArcaneArchive.Visuals
             if(meleeVfx)meleeVfx.Tick(dt,meleeBladeBase.position,meleeBladeTip.position,
                 state==BossEncounter.State.Telegraph && attack==5?Mathf.Clamp01(elapsed/Mathf.Max(.01f,warning)):0,slash,elapsed,meleeCenter,meleeReach);
             if(chest && state!=BossEncounter.State.Won && state!=BossEncounter.State.Stagger)
-                chest.localRotation*=Quaternion.Euler(Mathf.Sin(clock*2.1f)*.38f,0,Mathf.Sin(clock*1.3f)*.24f);
+            {
+                float load=state==BossEncounter.State.Telegraph
+                    ? Mathf.Sin(Mathf.PI*Mathf.Clamp01(elapsed/Mathf.Max(.01f,warning))) : 0;
+                float exhale=state==BossEncounter.State.Recovery
+                    ? Mathf.Sin(Mathf.PI*Mathf.Clamp01(elapsed/Mathf.Max(.1f,recovery))) : 0;
+                chest.localRotation*=Quaternion.Euler(Mathf.Sin(clock*2.1f)*.38f-6*load+5*exhale,
+                    (attack==5?-10:5)*load,Mathf.Sin(clock*1.3f)*.24f-3*load);
+            }
             if(phaseSeal)
             {
                 phaseSeal.gameObject.SetActive(state==BossEncounter.State.PhaseBreak);

@@ -63,6 +63,7 @@ namespace ArcaneArchive.Soulbinder {
   Vector3 cameraBase;
   string savePath=>string.IsNullOrWhiteSpace(SaveOverride)?Path.Combine(ArcaneArchive.Core.StorySlots.RunRoot,"soulbinder-v2.json"):ArcaneArchive.Core.LibraryDataPaths.SaveOverride("soulbinder-v2.json",SaveOverride);
   class SoulArrow {
+   public Transform spirals;
    public GameObject visual;
    public Vector3 pos,velocity;
    public float life,damage,gravity,blastRadius;
@@ -240,11 +241,19 @@ namespace ArcaneArchive.Soulbinder {
   }
   bool BossSight(){var from=boss.position+Vector3.up*2;var delta=player.transform.position+Vector3.up*1.1f-from;return !Physics.Raycast(from,delta.normalized,out var hit,delta.magnitude,~0,QueryTriggerInteraction.Ignore)||hit.collider.transform.IsChildOf(player.transform);}
   void UpdateMagicWarnings(){if(magicWarnings==null)return;var origin=boss.position+Vector3.up*2;var direction=(magicAim-origin).normalized;for(int i=0;i<3;i++)if(magicWarnings[i]){magicWarnings[i].SetPosition(0,origin);magicWarnings[i].SetPosition(1,origin+Quaternion.AngleAxis((i-1)*10,Vector3.up)*direction*18);}}
+  SoulSkullVisual skulls;
   public void ShootArrow(Vector3 origin,Vector3 direction,bool bossMagic=false){
-   var go=GameObject.CreatePrimitive(PrimitiveType.Sphere);var collider=go.GetComponent<Collider>();collider.enabled=false;Destroy(collider);
-   go.name=bossMagic?"Boss_可吞印魂弹":"可吞印魂箭";go.transform.position=origin;go.transform.localScale=Vector3.one*(bossMagic?.38f:.22f);go.GetComponent<Renderer>().sharedMaterial=violet;
-   if(bossMagic){MagicBoltsFired++;var trail=go.AddComponent<TrailRenderer>();trail.sharedMaterial=violet;trail.time=.25f;trail.startWidth=.2f;trail.endWidth=.02f;}
-   arrows.Add(new SoulArrow{visual=go,pos=origin,velocity=direction.normalized*(bossMagic?11:8),life=bossMagic?4:6,damage=bossMagic?14:10,bossMagic=bossMagic});
+   GameObject go;
+   if(bossMagic){
+    MagicBoltsFired++;
+    skulls ??= new SoulSkullVisual();
+    go=skulls.Create(origin,direction);
+   }else{
+    go=CreateArrowModel();
+    go.transform.SetPositionAndRotation(origin,Quaternion.LookRotation(direction));
+   }
+   go.name=bossMagic?"Boss_可吞印魂弹":"可吞印魂箭";
+   arrows.Add(new SoulArrow{visual=go,spirals=bossMagic?go.transform.Find("Spirals"):null,pos=origin,velocity=direction.normalized*(bossMagic?11:8),life=bossMagic?4:6,damage=bossMagic?14:10,bossMagic=bossMagic});
   }
   internal GameObject CreateArrowModel(Transform parent=null){
    var arrow=new GameObject("魂箭");
@@ -310,6 +319,16 @@ namespace ArcaneArchive.Soulbinder {
     a.pos+=delta;a.life-=dt;
     a.visual.transform.position=a.pos;
     if(a.gravity>0&&a.velocity.sqrMagnitude>.001f)a.visual.transform.rotation=Quaternion.LookRotation(a.velocity);
+    if(a.bossMagic){
+     if(a.spirals)a.spirals.Rotate(0,0,280*step);
+     if(remove){
+      for(int j=0;j<7;j++){
+       float angle=j*Mathf.PI*2/7;
+       Vector3 ray=a.visual.transform.rotation*new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),-.4f);
+       Beam(a.pos+.07f*ray,a.pos+(.26f+.06f*(j%3))*ray,j%2==0?cyan:violet,.021f,.09f+.018f*j);
+      }
+     }
+    }
     if(remove||a.life<=0)RemoveArrow(i,a);
    }}
   void HandleTerminal(){if(terminalHandled)return;terminalHandled=true;Combat.SuppressUntilReleased();if(combatHud)combatHud.Hide();CancelMagic();bool won=Model.Phase==EncounterPhase.Won;
@@ -359,7 +378,7 @@ namespace ArcaneArchive.Soulbinder {
   void Retire(GameObject obj){if(!obj)return;obj.SetActive(false);Destroy(obj);}
   void CancelMagic(){magicClock=0;magicReleased=false;if(magicWarnings!=null)foreach(var line in magicWarnings)if(line)Retire(line.gameObject);magicWarnings=null;}
   void ClearBattle(){if(DefeatPlaying)defeatShot.Cancel();HideConsoleGuide();CancelMagic();foreach(var a in Actors)if(a){a.gameObject.SetActive(false);Retire(a.gameObject);}Actors=new SoulbinderActor[5];foreach(var a in arrows)if(a.visual)Retire(a.visual);arrows.Clear();foreach(var e in effects)if(e.obj)Retire(e.obj);effects.Clear();}
-  void OnDestroy(){foreach(var fill in menuButtonFills)if(fill)Destroy(fill);ClearBattle();Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
+  void OnDestroy(){foreach(var fill in menuButtonFills)if(fill)Destroy(fill);ClearBattle();skulls?.Release();Cursor.lockState=CursorLockMode.None;Cursor.visible=true;}
   void Play(AudioClip clip,float volume){if(clip&&audioSource)audioSource.PlayOneShot(clip,volume);}
   public void Beam(Vector3 start,Vector3 end,Material mat,float width,float life){var go=new GameObject("秘文轨迹");var lr=go.AddComponent<LineRenderer>();lr.sharedMaterial=mat;lr.positionCount=2;lr.SetPosition(0,start);lr.SetPosition(1,end);lr.startWidth=lr.endWidth=width;effects.Add(new Transient{obj=go,until=elapsed+life});}
   public void Ring(Vector3 center,float radius,Material mat,float life){Sector(center,radius,Vector3.forward,360,mat,life);}

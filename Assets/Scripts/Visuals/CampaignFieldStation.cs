@@ -6,7 +6,7 @@ namespace ArcaneArchive.Visuals
     {
         Material stone, beacon;
         Transform signal;
-        readonly System.Collections.Generic.List<Transform> characters = new System.Collections.Generic.List<Transform>();
+        readonly System.Collections.Generic.List<StationPortrait> characters = new System.Collections.Generic.List<StationPortrait>();
 
         public void PlaceCharacter(string label, GameObject prefab, Vector3 approach, float lateral, bool lantern)
         {
@@ -19,11 +19,13 @@ namespace ArcaneArchive.Visuals
                 point.y = floor.point.y + .012f;
             var model = Instantiate(prefab, point, Quaternion.LookRotation(forward), transform);
             model.name = label;
-            characters.Add(model.transform);
+            var portrait = new StationPortrait(model.transform, lantern);
+            characters.Add(portrait);
             if (!lantern) return;
             var lamp = new GameObject("Foreman lantern light", typeof(Light));
             lamp.transform.SetParent(model.transform, false);
             lamp.transform.localPosition = new Vector3(.32f, .94f, .26f);
+            if (portrait.Spine) lamp.transform.SetParent(portrait.Spine, true);
             var light = lamp.GetComponent<Light>();
             light.type = LightType.Point;
             light.color = new Color(1f, .64f, .32f);
@@ -63,15 +65,15 @@ namespace ArcaneArchive.Visuals
             float t=Time.unscaledTime;
             signal.localPosition=new Vector3(0,1.12f+Mathf.Sin(t*2.7f)*.055f,0);
             signal.localRotation=Quaternion.Euler(18,t*38,13);
-            for (int i = 0; i < characters.Count; i++)
-            {
-                var actor = characters[i];
-                actor.localScale = new Vector3(1, 1 + Mathf.Sin(t * 1.9f + i) * .003f, 1);
-            }
+            if (characters.Count == 0) return;
+            var viewer = Camera.main;
+            foreach (var character in characters)
+                character.Pose(viewer ? viewer.transform : null, t, Time.unscaledDeltaTime);
         }
 
         void OnDestroy()
         {
+            foreach (var character in characters) character.Release();
             if(stone)Destroy(stone);
             if(beacon)Destroy(beacon);
         }
