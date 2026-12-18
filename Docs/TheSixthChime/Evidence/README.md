@@ -13,3 +13,4 @@ The selected observations were transcribed mechanically from test logs. Complete
 Native physical input, human audio listening and Windows executable runtime remain unverified in this environment.
 - `phase-2-all-shelves`: cold-load, remaining two shards, mismatched shelf warning, repairs 97→94→90 and repeated E. No physical mouse recording.
 - `phase-4-fictional-import`: actual running game import handler invoked with isolated fictional file fixtures, covering unsupported/empty/oversized inputs, duplicate and canceled selection, same title different text and mixed formats. Native picker remains unverified.
+- `phase-3-final-integration`: second F6 rapid route with contract data and new illustrated pages, two-stage clock and explicit white-hall registration.

@@ -60,3 +60,7 @@
 - `phase3-story-art.log` Unity 编译与导入完成，新增两张 2×2 叙事画册按真实剧情页映射到现场记录、典狱长、手柄、门缝传纸、救援、两盏灯、巡检簿与交接签字。
 - Phase 2 补测 `profiles/phase1-final-sample/all-shelves/` 首轮在纸桥旁被维护手册抢走 E，修正仅维护手册站的视线判定（中继站优先规则仍保留）。实际 `all-shelves-retest/` PASS，0 游戏 Error：冷加载晨光、保留摇篮曲、检视纸桥、确认错配提示且不消耗，修复 97→94→90 并重复 E 幂等。两轮证据保留。
 - Phase 4 合成文件路径夹具 `profiles/phase4-personal-fictional/visitor-data/` PASS，0 游戏 Error：空选择、空文件/不支持/超限跳过，同名不同正文和 Markdown 完整入藏，两 TXT + 两 MD 不扩建，第四 TXT 同类扩建，重复和取消保持原文件字节。未使用真实私人文件，也未调用原生文件选择器。
+- 最终 F6 快速主线集成 `profiles/phase3-final-integration/mainline-probe/mainline_log.txt` PASS，0 游戏 Error。复核北侧控制台两个选项、契约资格 ×1（调用选择处理器）、新巡检报告和手柄分镜、外环70、内环40、核心10、六声、签字0以及白馆主动登记。此前收容路径也通过。图片及摘录已纳入 Evidence。
+- 按用户额度中止条件，停止新增功能，进行最终构建、验收记录和 GitHub 交付。正式 R1–R6、物理输入及试听、普通完整三战等仍未通过。
+
+- 最终 Windows x64 构建 `win64-20261218-162741` 成功，0 Errors。完整目录打成 `TheSixthChime_Windows_x64_WIP_20261218.zip`，1047275403 bytes，ZIP 完整性检查通过。SHA-256 `3811a4d1754b2ea29174e4501df59b3ca3cba0bdf45697f6f58aafcc98ad4323`。当前 Mac 无原生 Windows 运行环境，正式 R1–R6 待验。

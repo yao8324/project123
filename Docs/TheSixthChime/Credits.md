@@ -2,7 +2,7 @@
 
 现有工程来自 `yao8324/project123` 的 `main` 分支，提交 `8b346e9067d05b890683d272b984b220d107a379`。旧素材和工具沿用仓库原有归属，详见 `Docs/WorldMerge/Verification.md`。
 
-本轮使用 Unity 6000.3.25f1、Git、Git LFS；尚未新增游戏资产、音频、字体或代码。后续逐项登记来源与许可。
+本轮使用 Unity 6000.3.25f1、Git、Git LFS；新增游戏资产、音频、字体及来源按阶段登记如下。
 
 ## Phase 1 新增或复用
 

@@ -29,3 +29,5 @@
 安装 Unity Windows Build Support，运行静态编辑器入口 `ArcaneArchive.Visuals.Editor.WorldMergeBuild.Build`。每次使用新的 `Builds/TheSixthChime/win64-YYYYMMDD-HHMMSS/`，检查其中 `build_log.txt` 的 `result`、`totalErrors`、`totalWarnings`。保留整个输出目录，Windows 启动 `TheSixthChime.exe`。
 
 *正式验收仍需 Windows 环境实际启动。* 编辑器画面、合成输入测试、构建产物及 Windows 实机运行是不同证据。完整项目的阶段性验证见 [36 项验收表](Verification.md)。
+
+本轮已生成包 `TheSixthChime_Windows_x64_WIP_20261218.zip`，完整 Windows x64 目录可解压启动。构建日志及 SHA-256 见 [Windows 构建证据](Evidence/phase-5-windows-build.txt)。
