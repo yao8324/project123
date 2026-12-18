@@ -1,0 +1,16 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+POINTER click 设置 at (192.88, 75.89)
+POINTER click − at (686.16, 466.72)
+PASS Menu audio setting changes the actual listener volume.
+POINTER click English at (520.15, 466.72)
+PASS The language setting persists in the shared preference layer.
+POINTER click Controls at (624.50, 203.95)
+POINTER click Reset defaults at (496.44, 108.14)
+POINTER click Back at (752.56, 108.14)
+POINTER click Back at (624.50, 109.09)
+POINTER click Memory Archive at (300.08, 246.64)
+POINTER click Practice and Repair Report at (624.50, 365.22)
+PASS Practice archive contains no second story-start button.
+POINTER click Main menu at (658.17, 161.59)
+PASS Practice and settings did not create or complete a story slot.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

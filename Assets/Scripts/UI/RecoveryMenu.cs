@@ -14,6 +14,7 @@ namespace ArcaneArchive.UI
     [DefaultExecutionOrder(-100), DisallowMultipleComponent]
     public sealed partial class RecoveryMenu : MonoBehaviour
     {
+        private Page settingsReturnPage = Page.Menu;
         public enum Page { Explore, Menu, Help, Settings, Gallery, Book, Reading, Upload, Search, Exit, DeepExplore, BattleResult, CombatControls, Equipment, CampaignStory, CampaignFieldPause }
         public ArcaneArchive.Core.KnightDefinition bookKnight;
         public TMP_FontAsset bookKnightFont;
@@ -83,7 +84,7 @@ namespace ArcaneArchive.UI
         private void Update()
         {
             if(soulbinder || (Encounter && Encounter.DefeatPlaying))return;
-            if (ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu) return;
+            if (ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu) { if (promptObject) promptObject.SetActive(false); return; }
             UpdateForbiddenArchiveObjective();
             if(Campaign && Campaign.ShowingStory)
             {
@@ -112,7 +113,7 @@ namespace ArcaneArchive.UI
             // Runs after the player's legacy Esc cursor handler.
             if(IsOpen)player.SetCursorLocked(false);
             else if(syncCursor){syncCursor=false;player.SetCursorLocked(true);}
-            if(ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu)return;
+            if(ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu){UpdateWorldGuidance();return;}
             if(soulbinder){if(crosshair)crosshair.SetActive(!IsOpen && soulbinder.Started && !soulbinder.IsPaused);return;}
             UpdateWorldGuidance();
         }
@@ -129,6 +130,7 @@ namespace ArcaneArchive.UI
                     if(archiveReadingRecord && selectedBook==archiveReadingRecord)ShowPage(archiveReadingReturn);
                     else if(selectedBook)ShowBook(selectedBook);else Open();break;
                 case Page.Equipment:if(equipmentFromMenu)Open();else Resume();break;
+                case Page.Settings:ShowPage(settingsReturnPage);break;
                 case Page.Upload:Open();break;
                 case Page.Search:ShowPage(Page.Upload);break;
                 default:Open();break;
@@ -151,6 +153,7 @@ namespace ArcaneArchive.UI
             if(Campaign && Campaign.ShowingStory)return;
             if(Encounter && Encounter.IsFinished){ShowPage(Page.BattleResult);return;}
             if(!IsOpen)return;
+            StopStoryAudio();
             if(player.Bindings)player.Bindings.Cancel();
             selectedBook=null;
             var melee=GetComponent<PlayerMelee>();if(melee)melee.SuppressUntilReleased();
@@ -173,7 +176,9 @@ namespace ArcaneArchive.UI
         }
         public void ShowPage(Page page)
         {
+            StopStoryAudio();
             if(page==Page.Explore){Resume();return;}
+            if(page==Page.Settings && CurrentPage!=Page.Settings) settingsReturnPage=CurrentPage;
             if(page==Page.Menu && Campaign && Campaign.FieldActive)page=Page.CampaignFieldPause;
             if(page==Page.Menu && Campaign && Campaign.FilingArchive)page=Page.Upload;
             HideFieldObjective();
@@ -206,7 +211,7 @@ namespace ArcaneArchive.UI
             var inner=content.gameObject;
             if(Campaign)
             {
-                BookLabel(content,T("裂隙守望"),new Vector2(-205,241),new Vector2(320,35),24,paper);
+                BookLabel(content,ArcaneArchive.Core.LibraryLanguage.L("第六声钟响", "The Sixth Chime"),new Vector2(-205,241),new Vector2(320,35),24,paper);
                 BookDecoration(content,"Heading rule",new Vector2(12,213),new Vector2(764,1),new Color(.38f,.31f,.22f));
             }
             else
@@ -247,7 +252,7 @@ namespace ArcaneArchive.UI
                 Button(p,T("属性与装备  [I]"),new Vector2(0,36),new Vector2(330,44),()=>{equipmentFromMenu=true;ShowPage(Page.Equipment);});
                 Button(p,T("战斗按键"),new Vector2(0,-18),new Vector2(330,44),()=>ShowPage(Page.CombatControls));
                 Button(p,T("设置"),new Vector2(0,-72),new Vector2(330,44),()=>ShowPage(Page.Settings));
-                Button(p,T("返回书页"),new Vector2(0,-126),new Vector2(330,44),()=>{if(Campaign)Campaign.ReturnToBook();else Encounter.ReturnToLibrary();});
+                Button(p,Campaign && Campaign.MainLineRun ? ArcaneArchive.Core.LibraryLanguage.L("保存退出","Save and Exit") : T("返回书页"),new Vector2(0,-126),new Vector2(330,44),()=>{if(Campaign && Campaign.MainLineRun)ArcaneArchive.Core.MemoryLibraryFlow.ReturnToMenu();else if(Campaign)Campaign.ReturnToBook();else Encounter.ReturnToLibrary();});
                 footer.text=T("暂停期间冻结角色与战斗 · Esc 继续");
                 return;
             }
@@ -354,8 +359,18 @@ namespace ArcaneArchive.UI
             var slider=sliderObject.AddComponent<Slider>();
             slider.fillRect=fillRect;slider.handleRect=(RectTransform)handle.transform;slider.targetGraphic=handle.GetComponent<Image>();
             slider.minValue=.25f;slider.maxValue=3f;slider.wholeNumbers=false;slider.SetValueWithoutNotify(player.MouseSensitivityMultiplier);
-            slider.onValueChanged.AddListener(v=>{player.SetMouseSensitivityMultiplier(v);value.text=player.MouseSensitivityMultiplier.ToString("F2")+"x";});
-            InfoRow(p,"SettingsRow_2",T("音量"),T("待音频系统接入"),-13,56);
+            slider.onValueChanged.AddListener(v=>{player.SetMouseSensitivityMultiplier(v);ArcaneArchive.Core.WorldMergeSettings.SetSensitivity(v);value.text=player.MouseSensitivityMultiplier.ToString("F2")+"x";});
+            var audioRow=InfoRow(p,"SettingsRow_2",T("音量"),"",-13,56);
+            var volume=Label(audioRow.transform,ArcaneArchive.Core.WorldMergeSettings.Volume+"%",new Vector2(180,0),new Vector2(140,42),21,paper);
+            void AdjustVolume(int step)
+            {
+                ArcaneArchive.Core.WorldMergeSettings.SetVolume(ArcaneArchive.Core.WorldMergeSettings.Volume+step);
+                volume.text=ArcaneArchive.Core.WorldMergeSettings.Volume+"%";
+                var clip=Resources.Load<AudioClip>("WorldMerge/Audio/sfx_beep");
+                if(clip)AudioSource.PlayClipAtPoint(clip,player.transform.position);
+            }
+            Button(audioRow.transform,"−",new Vector2(72,0),new Vector2(92,42),()=>AdjustVolume(-10));
+            Button(audioRow.transform,"+",new Vector2(285,0),new Vector2(92,42),()=>AdjustVolume(10));
             var languages=InfoRow(p,"LanguageRow",T("语言"),"",-70,56);
             void SetLanguage(bool english)
             {
@@ -366,13 +381,15 @@ namespace ArcaneArchive.UI
             var en=Button(languages.transform,"English",new Vector2(280,0),new Vector2(190,42),()=>SetLanguage(true));
             SetQualityButtonState(zh,!ArcaneArchive.Core.LibraryLanguage.IsEnglish);
             SetQualityButtonState(en,ArcaneArchive.Core.LibraryLanguage.IsEnglish);
-            var hintsRow=InfoRow(p,"BossHintsRow",T("Boss 战提示"),"",-127,56);
-            var hintsButton=Button(hintsRow.transform,"",new Vector2(260,0),new Vector2(230,42),null);
+            var hintsRow=InfoRow(p,"BossHintsRow",ArcaneArchive.Core.LibraryLanguage.L("音画与提示","Presentation"),"",-127,56);
+            var hintsButton=Button(hintsRow.transform,"",new Vector2(273,0),new Vector2(151,42),null);
             hintsButton.name="BossHintsToggle";
             System.Action refreshHints=()=>{hintsButton.GetComponentInChildren<TMP_Text>().text=ArcaneArchive.Core.BossPresentationSettings.ShowHints?T("提示：开启"):T("提示：关闭");SetQualityButtonState(hintsButton,ArcaneArchive.Core.BossPresentationSettings.ShowHints);};
             hintsButton.onClick.AddListener(()=>{ArcaneArchive.Core.BossPresentationSettings.ShowHints=!ArcaneArchive.Core.BossPresentationSettings.ShowHints;refreshHints();});
             refreshHints();
-            Label(p,T("关闭战斗提示文字与按键说明，保留生命与攻击范围"),new Vector2(0,-177),new Vector2(800,28),17,paper);
+            Button(hintsRow.transform,ArcaneArchive.Core.LibraryLanguage.L("减少动效","Low motion")+": "+(ArcaneArchive.Core.WorldMergeSettings.ReducedMotion?"✓":"×"),new Vector2(-52,0),new Vector2(148,42),()=>{ArcaneArchive.Core.WorldMergeSettings.SetReducedMotion(!ArcaneArchive.Core.WorldMergeSettings.ReducedMotion);ShowPage(Page.Settings);});
+            Button(hintsRow.transform,ArcaneArchive.Core.LibraryLanguage.L("字幕","Subtitles")+": "+(ArcaneArchive.Core.WorldMergeSettings.Subtitles?"✓":"×"),new Vector2(110,0),new Vector2(148,42),()=>{ArcaneArchive.Core.WorldMergeSettings.SetSubtitles(!ArcaneArchive.Core.WorldMergeSettings.Subtitles);ShowPage(Page.Settings);});
+            Button(p,ArcaneArchive.Core.LibraryLanguage.L("按键设置","Controls"),new Vector2(0,-188),new Vector2(220,40),()=>ShowPage(Page.Help));
             footer.text=T("设置即时生效并保存 · Boss 战提示也可在暂停时设置");
         }
         private void SelectQuality(string name)

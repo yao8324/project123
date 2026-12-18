@@ -43,6 +43,8 @@ namespace ArcaneArchive.UI
         {
             var book = books[index];
             string content = BookBody(index);
+            start = Mathf.Clamp(start, 0, Mathf.Max(0, content.Length - 1));
+            if (start > 0 && char.IsLowSurrogate(content[start])) start--;
             bool saved = readingList.Contains(book);
             bool samePage = lastRead == index && bookmarks.TryGetValue(book, out int prior) && prior == start;
             float position = 1;
@@ -50,7 +52,9 @@ namespace ArcaneArchive.UI
                 position = ReadingPositionInPage(old.GetComponent<ScrollRect>());
             lastRead = index;
             bookmarks[book] = start;
+            SaveReadingProgress(book);
             int end = NextPage(content, start);
+            ReadStorySample(index, content.Substring(start, end - start));
             int page = 1, pages = 1;
             for (int offset = NextPage(content, 0); offset < content.Length; offset = NextPage(content, offset))
             {
@@ -260,6 +264,7 @@ namespace ArcaneArchive.UI
             if (!seated && (guided || highlightedBook==finished))
                 LeadTo(guided ? Stop.Lounge : Stop.None, false);
             CloseCard();
+            ClosedStorySample();
         }
 
         private void TurnTo(int index, int start, bool forward)

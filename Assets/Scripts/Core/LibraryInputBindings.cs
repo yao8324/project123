@@ -27,7 +27,7 @@ namespace ArcaneArchive.Core
         public bool SuppressInputThisFrame => IsRebinding || suppressedFrame == Time.frameCount;
         public string Status { get; private set; }
         public event Action Changed;
-        private string SavePath => Path.Combine(Application.persistentDataPath,"input-bindings.json");
+        private string SavePath => Path.Combine(ArcaneArchive.Core.LibraryDataPaths.Root,"input-bindings.json");
         public InputAction MenuAction { get; private set; }
         public InputAction RelockAction { get; private set; }
         public InputAction InteractAction { get; private set; }
@@ -159,7 +159,7 @@ namespace ArcaneArchive.Core
                 var saved=new List<SavedBinding>();
                 foreach(var e in entries)if(!IsReadOnly(e.id)&&e.action.bindings[e.index].hasOverrides)
                     saved.Add(new SavedBinding{id=e.id,path=e.action.bindings[e.index].effectivePath});
-                Directory.CreateDirectory(Application.persistentDataPath);
+                Directory.CreateDirectory(ArcaneArchive.Core.LibraryDataPaths.Root);
                 string temporary=SavePath+".tmp";
                 File.WriteAllText(temporary,JsonUtility.ToJson(new SavedBindings{bindings=saved.ToArray()},true));
                 if(File.Exists(SavePath))File.Replace(temporary,SavePath,null);else File.Move(temporary,SavePath);
@@ -170,8 +170,9 @@ namespace ArcaneArchive.Core
         {
             try
             {
-                if(!File.Exists(SavePath))return;
-                var data=JsonUtility.FromJson<SavedBindings>(File.ReadAllText(SavePath));
+                string readPath=LibraryDataPaths.ReadPath(SavePath);
+                if(!File.Exists(readPath))return;
+                var data=JsonUtility.FromJson<SavedBindings>(File.ReadAllText(readPath));
                 if(data?.bindings==null)return;
                 // Validate the final layout together: valid key swaps must survive a restart.
                 var finalPaths=new Dictionary<string,string>();

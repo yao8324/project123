@@ -27,10 +27,11 @@ namespace ArcaneArchive.UI
         private const int ArchiveResultsPerPage = 4;
 
         private ForbiddenBookArchive Archive => forbiddenArchive ??=
-            new ForbiddenBookArchive(Path.Combine(Application.persistentDataPath, "ForbiddenArchive"));
+            new ForbiddenBookArchive(Path.Combine(Campaign && Campaign.MainLineRun ? ArcaneArchive.Core.StorySlots.RunRoot : ArcaneArchive.Core.LibraryDataPaths.Root, "ForbiddenArchive"));
 
         internal void ResetForbiddenArchiveVisit()
         {
+            forbiddenArchive = null;
             if (archiveShelf) archiveShelf.ClearVisit();
             sealStand = null;
             archiveExploration = false;
@@ -41,6 +42,7 @@ namespace ArcaneArchive.UI
         }
 
         private static string MemoryCircleName => T("记忆上传阵");
+        private bool StoryArchive => Campaign && Campaign.MainLineRun && Campaign.FilingArchive;
         internal bool ArchiveGuidanceActive => archiveExploration;
         internal bool IsCarryingArchiveBook => sealStand && sealStand.IsPending;
         private bool SeekingMemoryCircle => archiveExploration && memoryCircle && !HasStoryTarget &&
@@ -90,7 +92,7 @@ namespace ArcaneArchive.UI
         internal bool TryUseMemoryCircle(bool pressed)
         {
             if (!AtMemoryCircle) return false;
-            ShowPrompt("[" + player.Bindings.Display("Interact") + T("] 在魔法阵上传记忆"));
+            ShowPrompt("[" + player.Bindings.Display("Interact") + (StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("] 确认现场记录", "] Confirm field record") : T("] 在魔法阵上传记忆")));
             if (pressed) ShowPage(Page.Upload);
             return true;
         }
@@ -118,7 +120,8 @@ namespace ArcaneArchive.UI
             archiveObjective.transform.parent.gameObject.SetActive(true);
             archiveObjective.text = filing && Campaign.ArchiveWardUnlocked ? T("护印已获得 · 打开菜单接通外环中继") :
                 HasStoryTarget ? T("当前目标 · ") + StoryTarget.action :
-                carrying ? T("当前目标 · 把手中的禁书带到发白光的书架") :
+                carrying ? (StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("当前目标 · 将现场记录带到发白光的书架", "Field record · Bring the book to the glowing shelf") : T("当前目标 · 把手中的禁书带到发白光的书架")) :
+                StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("当前目标 · 走进白光法阵，确认现场记录", "Objective · Enter the white circle and confirm the field record") :
                 AtMemoryCircle ? T("当前目标 · 按 ") + player.Bindings.Display("Interact") + T(" 上传记忆") :
                 T("当前目标 · 走进地上的魔法阵，上传记忆");
         }
@@ -128,6 +131,13 @@ namespace ArcaneArchive.UI
             bool storyVisit = Campaign && Campaign.FilingArchive;
             bool hasPower = storyVisit && Campaign.ArchiveWardUnlocked;
             bool canUpload = AtMemoryCircle;
+            if (StoryArchive && canUpload)
+            {
+                Label(parent, ArcaneArchive.Core.LibraryLanguage.L("第一次写入明天", "Writing Tomorrow"), new Vector2(0, 150), new Vector2(790, 55), 32, brass);
+                Label(parent, ArcaneArchive.Core.LibraryLanguage.L("IRIS：你刚才来这里的时候，门外亮着几盏灯？\n\n门外只有一盏灯。你那边呢？", "IRIS: How many lamps were lit outside the door when you arrived?\n\nOnly one lamp is lit outside. What about your side?"), new Vector2(0, 50), new Vector2(760, 150), 25, paper);
+                Button(parent, ArcaneArchive.Core.LibraryLanguage.L("确认现场记录", "Confirm Field Record"), new Vector2(0,-90), new Vector2(360, 52), ImportArchiveSample);
+                return;
+            }
             Label(parent, canUpload ? T("记忆上传阵") : T("守藏院 · 禁书馆藏"),
                 new Vector2(0, 165), new Vector2(830, 44), 29, brass);
             Label(parent, canUpload ? T("上传一段记忆。魔法阵会把它凝成一本禁书。") :
@@ -160,6 +170,16 @@ namespace ArcaneArchive.UI
         private void ImportArchiveSample()
         {
             if (!AtMemoryCircle) return;
+            if (StoryArchive)
+            {
+                try
+                {
+                    pendingForbiddenBook = Archive.ImportSample("现场记忆", "井底三处锚点已关闭，残留灵魂已处理。\n门外只有一盏灯。你那边呢？", out var existed);
+                    OnArchiveImported(existed);
+                }
+                catch (Exception exception) when (IsArchiveError(exception)) { SetArchiveStatus(exception.Message); }
+                return;
+            }
             var sample = Resources.Load<TextAsset>("ForbiddenArchive/封印术残卷");
             if (!sample)
             {
@@ -221,6 +241,13 @@ namespace ArcaneArchive.UI
                 ClearCarriedBookPresentation();
                 if (!(Campaign && Campaign.FilingArchive)) archiveShelf.EnableNavigation();
                 bool acquired = Campaign && Campaign.UnlockArchiveWard();
+                if (acquired && Campaign.MainLineRun)
+                {
+                    Campaign.AdvanceAfterArchive();
+                    var purifier = FindFirstObjectByType<ArcaneArchive.Visuals.WorldMergePurifier>();
+                    if (purifier) purifier.ShowStoryToast(ArcaneArchive.Core.LibraryLanguage.L("现场记录已封藏 · 护印将抵消下一场首次伤害", "Field record sealed · Ward blocks the first hit in the next battle"));
+                    return;
+                }
                 SetArchiveStatus(acquired
                     ? T("封藏完成。掌纹吸收了书中的术式。下一场战斗首次受击时，护印将抵消伤害。")
                     : T("封藏完成。可在馆藏中查找并阅读。"));

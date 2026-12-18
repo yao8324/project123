@@ -125,7 +125,7 @@ namespace ArcaneArchive.UI
             if(!overlay) return;
             bool show=!modal && !handlingBook && !seated && !seatMoving;
             overlay.gameObject.SetActive(show && !cleanShot);
-            if (show) UpdateMist();
+            if (show) { UpdateMist(); UpdateWingStory(); }
             bool guiding = show && !cleanShot && guided && destination != Stop.None;
             runway.gameObject.SetActive(expandedWing && guiding);
             if (!show || cleanShot)
@@ -159,7 +159,7 @@ namespace ArcaneArchive.UI
             if (guiding && (refresh || beginDeparture || !iris || !iris.gameObject.activeSelf ||
                 Time.unscaledTime - departure < 1f)) ChooseGuideSpot();
             AnimateDocent(guiding);
-            if (guiding && trail.Count > 1) DrawStardust();
+            if (guiding && trail.Count > 1 && !followingPlayer) DrawStardust();
             else HideStardust();
         }
 

@@ -65,6 +65,7 @@ namespace ArcaneArchive.Visuals
         {
             stage.SetDarkCameraActive(false);
             stage.SetBrightCameraActive(true);
+            stage.SetLanterns(false);
             stage.HideAllBrightGeometry();
             stage.SetEmblems(false, false);
             stage.SetReformActive(false);
@@ -126,7 +127,6 @@ namespace ArcaneArchive.Visuals
             // ---- IRIS dialogue ----
             string activeLine = "";
             float activeAlpha = 0f;
-            bool activeIsLast = false;
             for (int i = 0; i < config.lines.Length; i++)
             {
                 var line = config.lines[i];
@@ -150,7 +150,6 @@ namespace ArcaneArchive.Visuals
                 float fadeOut = last ? 1f : Mathf.Clamp01((line.end - t) / 0.28f);
                 activeAlpha = Mathf.Min(fadeIn, fadeOut);
                 activeLine = config.LineText(line, english);
-                activeIsLast = last;
             }
 
             // The final sentence is interrupted by the collapse.
@@ -162,16 +161,15 @@ namespace ArcaneArchive.Visuals
                 PlayFrom(glitchVoiceSource, path, Mathf.Max(0f, t - config.glitchStart));
             }
 
-            string shownLine = activeLine;
-            Color lineColor = Color.Lerp(new Color(0.9f, 0.97f, 1f, 1f), new Color(1f, 0.68f, 0.7f, 1f), activeIsLast ? glitch * 0.55f : 0f);
-            if (activeIsLast && t >= config.glitchStart && activeLine.Length > 0)
-                shownLine = GlitchText(activeLine, t, glitch, 0.3f + 0.55f * glitch);
-
-            overlay.SetHoloSignal(config.IrisRole(english) + (glitch > 0.05f ? (english ? "  //  UNSTABLE" : "  //  信号不稳定") : ""), 0.9f);
-            overlay.SetHoloHeartbeat(glitch > 0.05f
+            overlay.SetHoloSignal(t >= config.warningStart
+                ? (english ? "SIGNAL UNSTABLE" : "信号不稳定")
+                : config.IrisRole(english), 0.9f);
+            overlay.SetHoloHeartbeat(t >= config.warningStart
                 ? (english ? "LINK LOST  //  RECONNECTING..." : "链路中断  //  正在重连……")
                 : (english ? "SIGNAL 98%  ·  CHANNEL STABLE" : "信号强度 98%  ·  通道稳定"));
-            overlay.SetHoloLine(shownLine, lineColor, activeAlpha);
+            // The glass carries status and the eye. Dialogue is shown once in the bottom subtitle.
+            overlay.SetHoloLine("", Color.white, 0f);
+            overlay.SetIrisEye(reveal, glitch, t, reduced);
             if (!reduced && glitch > 0f)
                 overlay.SetHoloOffset((Hash01(t * 37.1f) - 0.5f) * 14f * glitch, (Hash01(t * 29.3f + 4f) - 0.5f) * 8f * glitch);
             else
@@ -185,18 +183,19 @@ namespace ArcaneArchive.Visuals
             {
                 string warning = config.Warning(english);
                 float appear = Mathf.Clamp01((t - config.warningStart) / 0.25f);
-                float flicker = 0.84f + 0.16f * Mathf.Sin(t * 21f);
                 if (t < config.glitchStart)
                 {
-                    overlay.SetWarning(warning, appear * flicker, 0.55f * appear);
+                    overlay.SetWarning("", 0f, 0f);
+                    overlay.SetWarningSubtitle(warning, appear);
                 }
                 else
                 {
                     string broken = GlitchText(warning, t, glitch, 0.25f + 0.45f * glitch);
                     float blink = 0.6f + 0.4f * Mathf.Clamp01(Mathf.Sin(t * 33f) * 1.6f + 0.4f);
-                    overlay.SetWarning(broken, appear * blink, 0.5f * appear);
+                    overlay.SetWarning("", 0f, 0f);
+                    overlay.SetWarningSubtitle(reduced ? warning : broken, appear * blink);
                 }
-                overlay.SetWarningSubtitle(warning, 0.82f + 0.18f * flicker);
+
             }
             else
             {
@@ -209,6 +208,7 @@ namespace ArcaneArchive.Visuals
         {
             float reformTime = t - config.reformStart;
             float rp = reformTime / Mathf.Max(0.1f, config.reformDuration);
+            stage.SetLanterns(rp > .68f);
             stage.SetScreenVisible(false);
             stage.SetDustActive(false);
             stage.RevealBrightGeometry(true, true, true);
@@ -239,6 +239,7 @@ namespace ArcaneArchive.Visuals
                 if (!padStarted && t >= config.reformStart)
                 {
                     padStarted = true;
+                    OneShot(beepSource, "coin_drop", .8f);
                     PlayFrom(padSource, "sfx_reform_pad", Mathf.Max(0f, t - config.reformStart));
                 }
                 return;

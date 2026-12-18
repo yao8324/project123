@@ -8,14 +8,14 @@ namespace ArcaneArchive.Core
         private const string Preference = "CloudMemoryLibrary.Language";
         private static bool? english;
         private static string Key => Application.isBatchMode ? Preference + ".Batch" : Preference;
-        public static bool IsEnglish => english ??= PlayerPrefs.GetInt(Key, 0) == 1;
+        public static bool IsEnglish => english ??= LibraryPreferences.GetInt(Key, 0) == 1;
         public static string L(string chinese, string translation) => IsEnglish ? translation : chinese;
 
         public static void SelectEnglish(bool selected)
         {
             english = selected;
-            PlayerPrefs.SetInt(Key, selected ? 1 : 0);
-            PlayerPrefs.Save();
+            LibraryPreferences.SetInt(Key, selected ? 1 : 0);
+            LibraryPreferences.Save();
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

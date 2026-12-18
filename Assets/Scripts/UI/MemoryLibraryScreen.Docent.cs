@@ -79,7 +79,7 @@ namespace ArcaneArchive.UI
             if (Fits(a) && Visible(a)) feet = a;
             else if (Fits(b) && Visible(b)) feet = b;
             else if (goalDistance < 2.65f) feet = Fits(a) ? a : Fits(b) ? b : feet;
-            guidePoint=feet+Vector3.up*1.19f;
+            guidePoint=followingPlayer ? player.transform.position - player.transform.forward*1.35f + player.transform.right*.65f + Vector3.up*1.12f : feet+Vector3.up*1.19f;
             guideAim=goalDistance<3 ? focal : feet+tangent*2+Vector3.up*1.2f;
         }
 

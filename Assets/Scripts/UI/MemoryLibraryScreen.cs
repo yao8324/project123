@@ -84,14 +84,18 @@ namespace ArcaneArchive.UI
             switch (mode)
             {
                 case Mode.Menu:
+                    StorySlots.EndRun();
                     view.backgroundColor = new Color32(220, 227, 230, 255);
                     MenuBackground();
                     ShowMainChoices();
                     break;
                 case Mode.Visitor:
                     InstallArchive();
-                    catalogue = new VisitorCatalogue(Path.Combine(Application.persistentDataPath, "MemoryLibrary"));
-                    if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) ShowRecoveredArrival();
+                    catalogue = new VisitorCatalogue(Path.Combine(ArcaneArchive.Core.LibraryDataPaths.Root, "MemoryLibrary"));
+                    readingProgress = new VisitorReadingProgress(Path.Combine(ArcaneArchive.Core.LibraryDataPaths.Root, "MemoryLibrary"));
+                    reducedMotion = WorldMergeSettings.ReducedMotion;
+                    if (arrival) SetBooks(Array.Empty<VisitorBook>());
+                    if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) { BuildRecoveredLamps(); ShowRecoveredArrival(); }
                     else ShowVisitMenu();
                     break;
                 case Mode.Bedroom:
@@ -108,24 +112,14 @@ namespace ArcaneArchive.UI
 
         private TMP_FontAsset ChooseFont()
         {
-            if (systemFont) return systemFont;
-            foreach (var candidate in new[] { "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC" })
-            {
-                systemFont = TMP_FontAsset.CreateFontAsset(candidate, "Regular", 50);
-                if (systemFont && systemFont.HasCharacter('馆', false, true))
-                {
-                    // TMP resolves the ellipsis before it dynamically populates the rest of the string.
-                    systemFont.TryAddCharacters("…_");
-                    return systemFont;
-                }
-                if (systemFont) Destroy(systemFont);
-                systemFont = null;
-            }
-            return bakedFont;
+            if (!systemFont) systemFont = LibraryFonts.Create();
+            return systemFont ? systemFont : bakedFont;
         }
 
         private void Update()
         {
+            if (settingsBindings && settingsBindings.IsRebinding) return;
+            if (controlsSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true) { ShowLanguageSettings(); return; }
             if (languageSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
                 ReturnFromLanguageSettings();
@@ -138,7 +132,7 @@ namespace ArcaneArchive.UI
                 if (readingIndex >= 0) StartCoroutine(PutBookBack());
                 else if (languageSettings) ReturnFromLanguageSettings();
                 else if (modal && (mode != Mode.Visitor || books.Length > 0)) CloseCard();
-                else if (modal && mode == Mode.Visitor) Load(MemoryLibraryFlow.Menu);
+                else if (modal && mode == Mode.Visitor) CloseCard();
                 else if (seated && mode == Mode.Visitor) LeaveLounge();
                 else if (seated) StandUp();
                 else if (mode == Mode.Visitor) ShowVisitMenu();
@@ -147,21 +141,24 @@ namespace ArcaneArchive.UI
             }
             if (modal)
             {
-                if (desktopOpen) UpdateDesktopKeys();
                 return;
             }
             if (recoveredPrompt)
             {
-                bool confirm = player.Bindings.InteractAction.WasPressedThisFrame() ||
-                               Mouse.current?.leftButton.wasPressedThisFrame == true ||
-                               Keyboard.current?.enterKey.wasPressedThisFrame == true;
-                if (confirm || Time.unscaledTime >= recoveredPromptUntil)
+                if (player.Bindings.InteractAction.WasPressedThisFrame() || Keyboard.current?.enterKey.wasPressedThisFrame == true)
                 {
                     recoveredPrompt = false;
-                    recoveredPromptUntil = 0;
                     SetPrompt("");
                     ShowVisitMenu();
+                    return;
                 }
+                if (Time.unscaledTime < recoveredPromptUntil) return;
+                recoveredPrompt = false;
+                SetPrompt("");
+            }
+            if (mode == Mode.Visitor && registrationAvailable && books.Length == 0 && player.Bindings.InteractAction.WasPressedThisFrame())
+            {
+                ShowVisitMenu();
                 return;
             }
 
@@ -217,7 +214,7 @@ namespace ArcaneArchive.UI
                 : L("已载入 " + added + " 本书", "Loaded " + added + " books");
             importNotice = summary + (string.IsNullOrEmpty(details) ? "" : "\n" + details);
             if (imported.Length > 0) SetBooks(imported, personal: true, append: append);
-            ShowVisitMenu();
+            ShowPersonalRegister();
         }
 
         private void LoadIslandTour()
@@ -297,6 +294,7 @@ namespace ArcaneArchive.UI
             bookTargets.Clear();
             highlightedBook = -1;
             books = newBooks;
+            RestoreReadingProgress();
             PlaceFiles(append);
             CloseCard();
             destination = guided ? Stop.Terminal : Stop.None;
@@ -308,6 +306,7 @@ namespace ArcaneArchive.UI
                 Announce((IsEnglish ? $"Added {books.Length-recentStart}  ·  {change}  ·  {addresses[^1]}" : $"新增 {books.Length-recentStart} 份  ·  {change}  ·  {addresses[^1]}"));
             }
             else noticeUntil = 0;
+            if (append && roomCount > oldRooms && !wingDialogueSpoken) { newWingAwaiting = true; wingThresholdZ = oldEdge; }
         }
 
         private void HighlightBook(int index)
@@ -386,6 +385,9 @@ namespace ArcaneArchive.UI
         private void OnDestroy()
         {
             DisposeDirections();
+            if (settingsBindings && settingsRefresh != null) settingsBindings.Changed -= settingsRefresh;
+            if (titleActions) Destroy(titleActions);
+            if (titleHallTexture) { titleHallTexture.Release(); Destroy(titleHallTexture); }
             ReleaseMask(corners);
             ReleaseMask(shadow);
             if (stationery) Destroy(stationery);
@@ -393,6 +395,8 @@ namespace ArcaneArchive.UI
             if (roomPaper) Destroy(roomPaper);
             ReleaseFinishes();
             if (wallpaper) Destroy(wallpaper);
+            if (recoveredLampMesh) Destroy(recoveredLampMesh);
+            if (recoveredLampMaterial) Destroy(recoveredLampMaterial);
         }
 
         private void RemoveCard()

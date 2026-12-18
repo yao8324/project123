@@ -24,6 +24,10 @@ namespace ArcaneArchive.Visuals
         private bool reduced, english;
         private float elapsed;
         private GameObject ownEventSystemGo;
+        private Action replayComplete;
+        private readonly List<Camera> suspendedCameras = new();
+        private readonly List<AudioListener> suspendedListeners = new();
+        private readonly List<GameObject> suspendedEventSystems = new();
 
         private AudioSource bootSource, openSource, beepSource, voiceSource, glitchVoiceSource;
         private AudioSource alarmSource, padSource, twistSource, crackSource, ambienceSource, sweepSource;
@@ -49,12 +53,19 @@ namespace ArcaneArchive.Visuals
             running = Create(Sequence.Rebirth);
         }
 
-        private static WorldMergeDirector Create(Sequence seq)
+        public static void ReplayOpening(Action completed)
+        {
+            if (running || completed == null) return;
+            running = Create(Sequence.Opening, completed);
+        }
+
+        private static WorldMergeDirector Create(Sequence seq, Action replay = null)
         {
             var go = new GameObject("World Merge Director");
             DontDestroyOnLoad(go);
             var director = go.AddComponent<WorldMergeDirector>();
             director.sequence = seq;
+            director.replayComplete = replay;
             director.Begin();
             return director;
         }
@@ -94,9 +105,22 @@ namespace ArcaneArchive.Visuals
 
         private void SuspendScenePresentation()
         {
-            foreach (var cam in FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) cam.enabled = false;
-            foreach (var listener in FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) listener.enabled = false;
-            foreach (var es in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)) es.gameObject.SetActive(false);
+            foreach (var cam in FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (cam.enabled) { suspendedCameras.Add(cam); cam.enabled = false; }
+            foreach (var listener in FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                if (listener.enabled) { suspendedListeners.Add(listener); listener.enabled = false; }
+            foreach (var es in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            {
+                suspendedEventSystems.Add(es.gameObject);
+                es.gameObject.SetActive(false);
+            }
+        }
+
+        private void RestoreScenePresentation()
+        {
+            foreach (var cam in suspendedCameras) if (cam) cam.enabled = true;
+            foreach (var listener in suspendedListeners) if (listener) listener.enabled = true;
+            foreach (var system in suspendedEventSystems) if (system) system.SetActive(true);
         }
 
         private void EnsureEventSystem()
@@ -195,10 +219,12 @@ namespace ArcaneArchive.Visuals
             StopAllAudio();
             if (overlay) { overlay.Dispose(); overlay = null; }
             if (stage) { stage.Dispose(); stage = null; }
-            if (ownEventSystemGo) { Destroy(ownEventSystemGo); ownEventSystemGo = null; }
+            if (ownEventSystemGo) { ownEventSystemGo.SetActive(false); Destroy(ownEventSystemGo); ownEventSystemGo = null; }
+            if (TryGetComponent<AudioListener>(out var ownListener)) ownListener.enabled = false;
             if (running == this) running = null;
             Destroy(gameObject);
-            arrive();
+            if (replayComplete != null) { RestoreScenePresentation(); replayComplete(); }
+            else arrive();
         }
 
         internal void DebugSeek(float t)

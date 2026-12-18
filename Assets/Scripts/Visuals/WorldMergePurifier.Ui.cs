@@ -30,7 +30,7 @@ namespace ArcaneArchive.Visuals
 
         private GameObject inspectPanel;
         private RawImage inspectImage;
-        private TMP_Text inspectName, inspectMemory, inspectSub, inspectHint;
+        private TMP_Text inspectName, inspectMemory, inspectSub, inspectHint, hudClock;
 
         private GameObject backpackPanel;
         private RectTransform backpackRows;
@@ -39,6 +39,8 @@ namespace ArcaneArchive.Visuals
 
         private GameObject inspectStage;
         private Transform inspectModel;
+        private MeshFilter inspectBodyFilter, inspectOutlineFilter, inspectDetailFilter;
+        private Mesh[] artifactBodies, artifactDetails;
         private Camera inspectCam;
         private RenderTexture inspectTexture;
         private Material inspectCoreMaterial, inspectOutlineMaterial, inspectHaloMaterial;
@@ -49,7 +51,7 @@ namespace ArcaneArchive.Visuals
         private void BuildUi()
         {
             uiFont = ChooseFont("Regular");
-            uiBold = ChooseFont("Bold") ?? uiFont;
+            uiBold = uiFont;
 
             var canvasGo = new GameObject("WM Purify UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGo.layer = 0;
@@ -81,8 +83,9 @@ namespace ArcaneArchive.Visuals
 
             var chip = MakeBookPanel(hudRoot.transform, "Pollution Chip", new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -20), new Vector2(312, 98), false);
             MakeText(chip.transform, "Pollution label", WorldMergePurifyConfig.Pick("污染值", "Pollution"), 19, new Color(0.84f, 0.76f, 0.64f), false, TextAlignmentOptions.MidlineLeft, new Vector2(-96, 24), new Vector2(100, 28));
+            hudClock = MakeText(chip.transform, "Story clock", "05:50", 18, Gold, true, TextAlignmentOptions.Center, new Vector2(0, -33), new Vector2(132,24));
             hudValue = MakeText(chip.transform, "Pollution value", "100", 34, new Color(1f, 0.5f, 0.45f), true, TextAlignmentOptions.MidlineRight, new Vector2(88, 22), new Vector2(110, 42));
-            var barBack = MakePanel(chip.transform, "Pollution bar back", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -12), new Vector2(264, 10), new Color(0.2f, 0.17f, 0.14f, 1f), false);
+            var barBack = MakePanel(chip.transform, "Pollution bar back", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, -4), new Vector2(264, 10), new Color(0.2f, 0.17f, 0.14f, 1f), false);
             hudValueBarFill = MakePanel(barBack.transform, "Pollution bar fill", new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0.5f), Vector2.zero, new Vector2(264, 0f), new Color(1f, 0.5f, 0.45f, 1f), false);
 
             var bagChip = MakeBookPanel(hudRoot.transform, "Backpack Chip", new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-22, -126), new Vector2(312, 54), true);
@@ -167,7 +170,7 @@ namespace ArcaneArchive.Visuals
             backpackPanel = root.gameObject;
             var frame = MakeBookPanel(root.transform, "Backpack Frame", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780, 560), false);
 
-            MakeText(frame.transform, "Backpack title", WorldMergePurifyConfig.Pick("记忆背包", "Memory Backpack"), 31, Gold, true, TextAlignmentOptions.MidlineLeft, new Vector2(-280, 234), new Vector2(340, 44));
+            MakeText(frame.transform, "Backpack title", WorldMergePurifyConfig.Pick("记忆背包", "Memory Backpack"), 31, Gold, true, TextAlignmentOptions.MidlineLeft, new Vector2(-192, 234), new Vector2(320, 44));
             backpackCount = MakeText(frame.transform, "Backpack count", "", 19, Muted, false, TextAlignmentOptions.MidlineRight, new Vector2(250, 232), new Vector2(260, 30));
             MakePanel(frame.transform, "Backpack rule", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 198), new Vector2(700, 1), new Color(0.6f, 0.48f, 0.3f, 0.5f), false);
 
@@ -228,23 +231,20 @@ namespace ArcaneArchive.Visuals
                 backpackCount.text = WorldMergePurifyConfig.Pick("已收集 " + available + " / " + total, "Collected " + available + " / " + total);
             }
             var indices = new List<int>();
-            for (int i = 0; i < config.shards.Length; i++) if (WorldMergeProgress.IsShardAvailable(i)) indices.Add(i);
-            if (indices.Count == 0)
-            {
-                MakeText(backpackRows, "Empty", WorldMergePurifyConfig.Pick("背包是空的——去大厅里寻找发光的记忆碎片吧。", "Your backpack is empty — look for glowing memory shards in the hall."),
-                    21, Muted, false, TextAlignmentOptions.Center, new Vector2(0, 30), new Vector2(660, 60));
-                return;
-            }
+            for (int i = 0; i < config.shards.Length; i++) indices.Add(i);
             float spacing = Mathf.Min(82f, 280f / Mathf.Max(1, indices.Count));
             for (int n = 0; n < indices.Count; n++)
             {
                 int index = indices[n];
                 bool selected = WorldMergeProgress.IsSelected(index);
+                bool available = WorldMergeProgress.IsShardAvailable(index);
+                bool used = WorldMergeProgress.IsUsed(index);
                 float y = 100f - n * spacing;
                 var row = MakePanel(backpackRows, "Row " + index, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, y), new Vector2(690, 68),
                     selected ? new Color(0.27f, 0.21f, 0.12f, 0.98f) : new Color(0.15f, 0.13f, 0.11f, 0.97f), true);
                 var button = row.gameObject.AddComponent<Button>();
                 button.targetGraphic = row;
+                button.interactable = available;
                 var colors = button.colors;
                 colors.normalColor = Color.white;
                 colors.highlightedColor = new Color(1.22f, 1.16f, 1.05f, 1f);
@@ -270,8 +270,8 @@ namespace ArcaneArchive.Visuals
                 iconImage.raycastTarget = false;
 
                 MakeText(row.transform, "Name", config.ShardName(index), 23, Paper, true, TextAlignmentOptions.MidlineLeft, new Vector2(-90, 11), new Vector2(360, 32));
-                MakeText(row.transform, "Sub", WorldMergePurifyConfig.Pick("记忆碎片 ×1 · 对应：", "Memory shard ×1 · For: ") + config.ShelfName(config.ShelfIndexForShard(index)), 15, Muted, false, TextAlignmentOptions.MidlineLeft, new Vector2(-90, -17), new Vector2(380, 24));
-                MakeText(row.transform, "State", selected ? WorldMergePurifyConfig.Pick("已选", "Selected") : WorldMergePurifyConfig.Pick("点击选中", "Click to select"), 20,
+                MakeText(row.transform, "Sub", WorldMergePurifyConfig.Pick("对应：", "For: ") + config.ShelfName(config.ShelfIndexForShard(index)), 15, Muted, false, TextAlignmentOptions.MidlineLeft, new Vector2(-90, -17), new Vector2(380, 24));
+                MakeText(row.transform, "State", selected ? WorldMergePurifyConfig.Pick("已选", "Selected") : used ? WorldMergePurifyConfig.Pick("已归位", "Restored") : available ? WorldMergePurifyConfig.Pick("选用并定位", "Select") : WorldMergePurifyConfig.Pick("未发现", "Undiscovered"), 20,
                     selected ? Gold : Muted, selected, TextAlignmentOptions.Center, new Vector2(272, 0), new Vector2(120, 36));
             }
         }
@@ -291,20 +291,7 @@ namespace ArcaneArchive.Visuals
             rect.offsetMin = rect.offsetMax = Vector2.zero;
         }
 
-        private static TMP_FontAsset ChooseFont(string style)
-        {
-            foreach (var candidate in new[] { "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC" })
-            {
-                var asset = TMP_FontAsset.CreateFontAsset(candidate, style, 64);
-                if (asset && asset.HasCharacter('馆', false, true))
-                {
-                    asset.TryAddCharacters("…_！，。：；、—·《》“”（）【】0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!?.,:'\"-()[]%×→/");
-                    return asset;
-                }
-                if (asset) Destroy(asset);
-            }
-            return TMP_Settings.defaultFontAsset;
-        }
+        private static TMP_FontAsset ChooseFont(string style) => ArcaneArchive.Core.LibraryFonts.Create();
 
         private Image MakePanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos, Vector2 size, Color color, bool raycast)
         {
@@ -388,7 +375,7 @@ namespace ArcaneArchive.Visuals
                     float v = (y + 0.5f) / (S * 0.5f) - 1f;
                     float d = Mathf.Abs(u) * 1.8f + Mathf.Abs(v);
                     Color c = new Color(0, 0, 0, 0);
-                    if (d < 0.94f)
+                    if (index == 0 ? Mathf.Max(Mathf.Abs(u)*1.15f, Mathf.Abs(v)) < .82f : index == 1 ? (new Vector2(u+.42f,v+.12f).sqrMagnitude < .10f || new Vector2(u,v-.20f).sqrMagnitude < .16f || new Vector2(u-.42f,v+.06f).sqrMagnitude < .10f) : (Mathf.Abs(v - (.32f - Mathf.Abs(u)*.52f)) < .13f && Mathf.Abs(u)<.86f) || (Mathf.Abs(v+.48f)<.12f && Mathf.Abs(u)<.78f))
                     {
                         float facet = Mathf.Clamp01(0.5f + (u * 0.9f - v * 0.5f) * 0.55f);
                         c = Color.Lerp(dark, light, facet);
@@ -437,13 +424,23 @@ namespace ArcaneArchive.Visuals
             inspectHaloMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ShardRune")));
             inspectHaloMaterial.SetFloat("_Alpha", 0.75f);
 
-            var builder = new WorldMergeMeshBuilder();
-            builder.Crystal(Vector3.zero, 0.30f, 0.9f, Color.white, new Color(0.5f, 0.56f, 0.76f), 6, 23);
-            Mesh crystal = Own(builder.Build("Inspect Crystal"));
-            var core = MakeRendererChild(inspectModel, "Inspect Crystal", crystal, inspectCoreMaterial, Vector3.one);
+            artifactBodies = new Mesh[config.shards.Length];
+            artifactDetails = new Mesh[config.shards.Length];
+            for (int index = 0; index < artifactBodies.Length; index++)
+            {
+                artifactBodies[index] = Own(MemoryArtifactGeometry.Body(index));
+                artifactDetails[index] = Own(MemoryArtifactGeometry.Reverse(index));
+            }
+            var core = MakeRendererChild(inspectModel, "Inspect artifact", artifactBodies[0], inspectCoreMaterial, Vector3.one);
             core.gameObject.layer = InspectLayer;
-            var outline = MakeRendererChild(inspectModel, "Inspect Contour", crystal, inspectOutlineMaterial, Vector3.one * 1.09f);
+            inspectBodyFilter = core.GetComponent<MeshFilter>();
+            var outline = MakeRendererChild(inspectModel, "Inspect Contour", artifactBodies[0], inspectOutlineMaterial, Vector3.one * 1.04f);
             outline.gameObject.layer = InspectLayer;
+            inspectOutlineFilter = outline.GetComponent<MeshFilter>();
+            var detailMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
+            var detail = MakeRendererChild(inspectModel, "Inspect reverse detail", artifactDetails[0], detailMaterial, Vector3.one);
+            detail.gameObject.layer = InspectLayer;
+            inspectDetailFilter = detail.GetComponent<MeshFilter>();
             var haloBuilder = new WorldMergeMeshBuilder();
             haloBuilder.Quad(Vector3.zero, 1.5f, 1.5f, Color.white);
             Mesh haloMesh = Own(haloBuilder.Build("Inspect Halo"));
@@ -487,11 +484,9 @@ namespace ArcaneArchive.Visuals
             }
             if (inspectOutlineMaterial) inspectOutlineMaterial.SetColor("_Color", Color.Lerp(color, Color.white, 0.45f));
             if (inspectHaloMaterial) inspectHaloMaterial.SetColor("_Color", Color.Lerp(color, Color.white, 0.35f));
-            if (inspectModel)
-            {
-                // Different seed shape per shard is not required; tint and rune halo already distinguish them.
-                inspectModel.localScale = Vector3.one * (0.94f + 0.06f * (inspectIndex % 3));
-            }
+            if (inspectBodyFilter) inspectBodyFilter.sharedMesh = artifactBodies[inspectIndex];
+            if (inspectOutlineFilter) inspectOutlineFilter.sharedMesh = artifactBodies[inspectIndex];
+            if (inspectDetailFilter) inspectDetailFilter.sharedMesh = artifactDetails[inspectIndex];
         }
 
         private void DisposeInspectStage()

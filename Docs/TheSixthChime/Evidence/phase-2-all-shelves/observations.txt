@@ -1,0 +1,17 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+POINTER click 继续故事 at (300.08, 352.88)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 先调查大厅 at (436.89, 175.06)
+PASS Cold-loaded first shelf retains pollution 97.
+Retained previously collected shard 1
+PASS Distinct shard reverse reveals its memory: 2
+PASS F collects shard 2
+POINTER click Row 1 at (624.50, 379.98)
+PASS Wrong shelf does not consume the selected shard or lower pollution.
+PASS Matching shelf consumes exactly one shard, pollution 94
+PASS Repeated E leaves restored pollution unchanged.
+POINTER click Row 2 at (624.50, 301.09)
+PASS Matching shelf consumes exactly one shard, pollution 90
+PASS Repeated E leaves restored pollution unchanged.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

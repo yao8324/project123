@@ -103,7 +103,7 @@ namespace ArcaneArchive.UI
         private TMP_FontAsset Medium()
         {
             if (mediumFont) return mediumFont;
-            mediumFont = TMP_FontAsset.CreateFontAsset("Microsoft YaHei", "Bold", 56);
+            mediumFont = font;
             if (!mediumFont) mediumFont = font;
             if (mediumFont != font) mediumFont.TryAddCharacters("…_");
             return mediumFont;
@@ -118,7 +118,7 @@ namespace ArcaneArchive.UI
             }
             if (!displayFont)
             {
-                displayFont = TMP_FontAsset.CreateFontAsset("SimSun", "Regular", 104);
+                displayFont = font;
                 if (!displayFont) displayFont = Medium();
             }
             return displayFont;

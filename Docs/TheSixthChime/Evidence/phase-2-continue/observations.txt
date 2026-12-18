@@ -1,0 +1,5 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+POINTER click 继续故事 at (300.08, 352.88)
+PASS Cold continue restores the actual first-shelf save.
+PASS Continue reconstructs an explicit safe story location.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

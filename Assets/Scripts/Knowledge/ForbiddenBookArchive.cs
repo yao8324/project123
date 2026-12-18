@@ -1,4 +1,5 @@
 using static ArcaneArchive.Core.LibraryLanguage;
+using ArcaneArchive.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -67,7 +68,8 @@ namespace ArcaneArchive.Knowledge
             var id = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
             var record = Path.Combine(directory, id + ".book");
             Directory.CreateDirectory(directory);
-            alreadyArchived = File.Exists(record);
+            string readableRecord = LibraryDataPaths.ReadPath(record);
+            alreadyArchived = File.Exists(readableRecord);
             if (!alreadyArchived)
             {
                 var temporary = record + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -88,7 +90,7 @@ namespace ArcaneArchive.Knowledge
                 }
             }
 
-            return ReadRecord(record);
+            return ReadRecord(alreadyArchived ? LibraryDataPaths.ReadPath(record) : record);
         }
 
         internal static string DecodeText(byte[] bytes)
@@ -115,15 +117,21 @@ namespace ArcaneArchive.Knowledge
         public List<ForbiddenBook> Search(string query)
         {
             var results = new List<ForbiddenBook>();
-            if (!Directory.Exists(directory)) return results;
             var term = query.Trim();
-            foreach (var record in Directory.EnumerateFiles(directory, "*.book"))
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var directories = new[] { directory, LibraryDataPaths.LegacyDirectoryFor(directory) };
+            foreach (var source in directories)
             {
-                var book = ReadRecord(record);
-                if (term.Length == 0 ||
-                    book.Title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    book.Text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                    results.Add(book);
+                if (source == null || !Directory.Exists(source)) continue;
+                foreach (var record in Directory.EnumerateFiles(source, "*.book"))
+                {
+                    if (!seen.Add(Path.GetFileName(record))) continue;
+                    var book = ReadRecord(record);
+                    if (term.Length == 0 ||
+                        book.Title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        book.Text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                        results.Add(book);
+                }
             }
             results.Sort((left, right) => StringComparer.CurrentCultureIgnoreCase.Compare(left.Title, right.Title));
             return results;
@@ -133,11 +141,12 @@ namespace ArcaneArchive.Knowledge
         {
             var id = Path.GetFileNameWithoutExtension(record);
             using var stored = new BinaryReader(File.OpenRead(record), Utf8);
-            return new ForbiddenBook(id, stored.ReadString(), stored.ReadString(), File.Exists(SealPath(id)));
+            return new ForbiddenBook(id, stored.ReadString(), stored.ReadString(), File.Exists(LibraryDataPaths.ReadPath(SealPath(id))));
         }
 
         public void Seal(ForbiddenBook book)
         {
+            Directory.CreateDirectory(directory);
             using (File.Open(SealPath(book.Id), FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read)) { }
             book.IsSealed = true;
         }

@@ -15,7 +15,7 @@ namespace ArcaneArchive.Visuals
                 Array.IndexOf(args, "-screen-height") < 0 && Array.IndexOf(args, "-screen-fullscreen") < 0)
                 Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
             int option = Array.IndexOf(args, "-milanQuality");
-            string requested = option >= 0 && option + 1 < args.Length ? args[option + 1] : "Ultra";
+            string requested = option >= 0 && option + 1 < args.Length ? args[option + 1] : ArcaneArchive.Core.WorldMergeSettings.Quality;
             Select(string.Equals(requested, "Ultra", StringComparison.OrdinalIgnoreCase) ? "Ultra" : "Balanced");
         }
         void Update()
@@ -27,7 +27,7 @@ namespace ArcaneArchive.Visuals
         {
             int index = Array.IndexOf(QualitySettings.names, name);
             if (index < 0) { Debug.LogError("Missing authored Milan quality profile: " + name); return; }
-            QualitySettings.SetQualityLevel(index, true);
+            ArcaneArchive.Core.WorldMergeSettings.SetQuality(name);
             Application.targetFrameRate = 60;
             if (TryGetComponent<ArcaneArchive.UI.RecoveryMenu>(out var menu)) menu.ShowQualityHint(name);
         }

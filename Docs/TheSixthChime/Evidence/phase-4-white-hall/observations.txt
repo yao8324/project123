@@ -1,0 +1,18 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+POINTER click 回到图书馆 at (300.08, 352.88)
+PASS Recovered visit remains freely explorable after invitation.
+POINTER click 接续《纸桥》 at (624.50, 461.03)
+PASS Three TXT books fit inside the main hall.
+FIXTURE positioned at interaction collider: Search terminal
+POINTER click 加入《纸桥》 at (624.50, 254.23)
+PASS Fourth TXT opens one actual gallery.
+LIMITATION: TMP did not receive synthetic text events; setting synthetic fixture keyword to exercise search logic.
+PASS Body keyword filters titles to Paper Bridge.
+POINTER click 04 纸桥 at (624.50, 437.31)
+PASS Search result selects fourth TXT.
+FIXTURE positioned at interaction collider: 馆藏 04
+PASS Authored Paper Bridge page triggered the four-note cue.
+POINTER click 合上书 at (731.69, 527.43)
+PASS Reading progress persisted to isolated profile.
+PASS Sample tour did not write private catalogue.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

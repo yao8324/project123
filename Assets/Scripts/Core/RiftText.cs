@@ -8,6 +8,7 @@ namespace ArcaneArchive.Core
         public static string T(string source)
         {
             if (!LibraryLanguage.IsEnglish || string.IsNullOrEmpty(source)) return source;
+            if (StoryTranslation.TryTranslate(source, out string authored)) return authored;
             return English.TryGetValue(source, out string result) ? result : source;
         }
 

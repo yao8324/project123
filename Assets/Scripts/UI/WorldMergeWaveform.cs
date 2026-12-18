@@ -13,6 +13,12 @@ namespace ArcaneArchive.UI
         public int samples = 110;
         public float thickness = 2.4f;
 
+        protected override void Awake()
+        {
+            base.Awake();
+            useLegacyMeshGeneration = false;
+        }
+
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();

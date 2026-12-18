@@ -25,7 +25,7 @@ namespace ArcaneArchive.Core
         private static WorldMergePurifyConfig config;
         private static PurifySave save;
         private static bool loaded;
-        private static string SavePath => Path.Combine(Application.persistentDataPath, "WorldMerge", "purify-progress.json");
+        private static string SavePath => Path.Combine(StorySlots.RunRoot, "WorldMerge", "purify-progress.json");
 
         public static event Action Changed;
 
@@ -52,7 +52,8 @@ namespace ArcaneArchive.Core
             PurifySave disk = null;
             try
             {
-                if (File.Exists(SavePath)) disk = JsonUtility.FromJson<PurifySave>(File.ReadAllText(SavePath));
+                string readPath = LibraryDataPaths.ReadPath(SavePath);
+                if (File.Exists(readPath)) disk = JsonUtility.FromJson<PurifySave>(File.ReadAllText(readPath));
             }
             catch (Exception error)
             {

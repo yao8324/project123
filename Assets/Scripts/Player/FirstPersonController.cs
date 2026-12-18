@@ -113,6 +113,7 @@ namespace ArcaneArchive.Player
             }
 
             ConfigureActions();
+            SetMouseSensitivityMultiplier(ArcaneArchive.Core.WorldMergeSettings.Sensitivity);
         }
 
         private void OnEnable()

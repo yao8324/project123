@@ -8,14 +8,14 @@ using UnityEngine;
 
 namespace ArcaneArchive.Visuals.Editor
 {
-    // Standalone Windows x64 build into a fresh, non-overwriting folder under Builds/WorldMerge/.
+    // Standalone Windows x64 build into a fresh, non-overwriting folder under Builds/TheSixthChime/.
     // Unlike ArchiveWindowsBuild.Run this never calls EditorApplication.Exit, so it can run both from
     // batchmode (-executeMethod) and from an editor that must stay open.
     public static class WorldMergeBuild
     {
         public static string Build()
         {
-            string root = "Builds/WorldMerge";
+            string root = "Builds/TheSixthChime";
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             string folder = root + "/win64-" + stamp;
             int suffix = 2;
@@ -26,11 +26,11 @@ namespace ArcaneArchive.Visuals.Editor
             {
                 scenes = scenes,
                 target = BuildTarget.StandaloneWindows64,
-                locationPathName = folder + "/CloudMemoryLibrary.exe",
+                locationPathName = folder + "/TheSixthChime.exe",
                 options = BuildOptions.CompressWithLz4
             };
             var report = new StringBuilder();
-            report.AppendLine("WorldMerge Windows x64 build");
+            report.AppendLine("The Sixth Chime Windows x64 build");
             report.AppendLine("time=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             report.AppendLine("folder=" + Path.GetFullPath(folder));
             report.AppendLine("scenes=" + string.Join("; ", scenes));
@@ -49,10 +49,8 @@ namespace ArcaneArchive.Visuals.Editor
                 report.AppendLine("result=Exception");
                 report.AppendLine(error.ToString());
             }
-            Directory.CreateDirectory("Logs/WorldMerge/build");
             string text = report.ToString();
-            File.WriteAllText("Logs/WorldMerge/build/build_log.txt", text);
-            File.AppendAllText("Logs/WorldMerge/build/build_history.txt", "---\n" + text);
+            File.WriteAllText(Path.Combine(folder, "build_log.txt"), text);
             return text;
         }
     }

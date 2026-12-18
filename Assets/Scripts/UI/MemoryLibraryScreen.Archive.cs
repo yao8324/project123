@@ -301,6 +301,7 @@ namespace ArcaneArchive.UI
 
         private string VisitHint()
         {
+            if (registrationAvailable && books.Length == 0) return L("按 E 入馆登记 · WASD 自由参观 · Esc 菜单", "E Register · WASD Explore · Esc Menu");
             if (highlightedBook < 0 && Time.unscaledTime < summaryUntil)
                 return (practice ? L("扩建演示    ·    ", "Demo  ·  ") : "") + CollectionSummary + L("     ·     WASD 移动    鼠标环视", "   ·   WASD move    Mouse look");
             if (!arrival && highlightedBook >= 0) return addresses[highlightedBook] + "    ·    " + BookTitle(highlightedBook);
