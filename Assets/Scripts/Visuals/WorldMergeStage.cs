@@ -4,8 +4,8 @@ using UnityEngine.Rendering.Universal;
 
 namespace ArcaneArchive.Visuals
 {
-    // Runtime-built opening/rebirth stage: a real white-library model rendered twice (glorious + corrupted) for the
-    // dual-world composite, plus the holographic screen and particle fields. The second hall uses render-only architecture exported from the campaign scene.
+    // Opening and rebirth render two time states of the authored campaign hall at the same camera pose.
+    // Layer-isolated architecture, hologram and particles keep the transition separate from gameplay.
     public sealed partial class WorldMergeStage : MonoBehaviour
     {
         // Layers 28/29 are unused by the project and included by the renderer's opaque and transparent layer masks.
@@ -32,9 +32,7 @@ namespace ArcaneArchive.Visuals
         private readonly List<GameObject> ownedObjects = new();
         private readonly List<Material> ownedMaterials = new();
         private readonly List<Mesh> ownedMeshes = new();
-        private readonly List<GameObject> lanterns = new();
-        private readonly List<MeshFilter> innerLanterns = new();
-        private Mesh restoredLantern;
+        private ChimeHallLandmarks brightLandmarks, darkLandmarks;
 
         public RenderTexture BrightTexture { get; private set; }
         public RenderTexture DarkTexture { get; private set; }
@@ -55,17 +53,12 @@ namespace ArcaneArchive.Visuals
         public bool Build(int width, int height)
         {
             if (IsBuilt) return true;
-            var prefab = Resources.Load<GameObject>("WhiteArchive/WhiteArchive");
             var campaignHall = Resources.Load<GameObject>("WorldMerge/CampaignHall");
-            var sunlit = Resources.Load<Shader>("WhiteArchive/Sunlit");
-            var daylight = Resources.Load<Texture2D>("WhiteArchive/Daylight");
-            var hallSun = Resources.Load<Texture2D>("WhiteArchive/WhiteArchiveSun");
-            var atlas = Resources.Load<Texture2D>("WhiteArchive/Illuminated");
             var holoShader = Resources.Load<Shader>("WorldMerge/HoloScreen");
             var compositeShader = Resources.Load<Shader>("WorldMerge/StageComposite");
             var corruptShader = Resources.Load<Shader>("WorldMerge/CorruptedSurface");
             var emblemShader = Resources.Load<Shader>("WorldMerge/Emblem");
-            if (!prefab || !campaignHall || !sunlit || !daylight || !hallSun || !holoShader || !compositeShader || !corruptShader || !emblemShader)
+            if (!campaignHall || !holoShader || !compositeShader || !corruptShader || !emblemShader)
             {
                 Debug.LogError("[WorldMerge] Stage assets missing.");
                 return false;
@@ -118,69 +111,38 @@ namespace ArcaneArchive.Visuals
             darkData.requiresColorOption = CameraOverrideOption.Off;
             darkData.requiresDepthOption = CameraOverrideOption.Off;
 
-            // ---- Glorious hall (real white archive model, sunlit procedural material) ----
-            var brightRoot = Own(new GameObject("Glorious Hall"));
-            brightRoot.transform.SetParent(transform, false);
-            BrightModel = Instantiate(prefab, brightRoot.transform).transform;
-            BrightModel.name = "White archive model";
-            BrightModel.localPosition = Vector3.zero;
-            BrightModel.localRotation = Quaternion.identity;
-            BrightModel.localScale = Vector3.one;
-            var daylightMaterial = Own(new Material(sunlit));
-            daylightMaterial.SetTexture("_Daylight", daylight);
-            daylightMaterial.SetTexture("_Sun", hallSun);
-            daylightMaterial.SetTexture("_Atlas", atlas);
-            foreach (var r in BrightModel.GetComponentsInChildren<MeshRenderer>(true))
+            // Both halves are the exact campaign architecture and pose. Material and light mark the two time states.
+            var brightRoot=Own(new GameObject("Glorious Hall"));
+            brightRoot.transform.SetParent(transform,false);
+            BrightModel=Instantiate(campaignHall,brightRoot.transform).transform;
+            BrightModel.name="Recovered campaign architecture";
+            BrightModel.localRotation=Quaternion.Euler(0,180,0);
+            BrightModel.localPosition=new Vector3(0,.49f,-.95f);
+            SetLayer(BrightModel.gameObject,BrightLayer);
+            ChimeHallLandmarks.RestoreAppearance(BrightModel,BrightLayer);
+            foreach(var renderer in BrightModel.GetComponentsInChildren<MeshRenderer>(true))
             {
-                int finish = r.name switch
-                {
-                    "Atrium" => 1, "Binders" => 2, "Stiles" => 3,
-                    "West" or "East" or "EndCap" => 4,
-                    "Balustrade" or "Staircase" => 5, "Display bays" => 6,
-                    "Reading lamp" => 7, "Reading chair" => 8, "Document fins" => 9,
-                    "Treads" => 10, "Page layers" => 11, "Directory" => 12,
-                    "Wayfinding" or "Print" => 13, "Cove lighting" => 15,
-                    "Floor joints" or "Skylight fins" => 0, _ => 14
-                };
-                SetLayer(r.gameObject, BrightLayer);
-                if (finish == 0) { r.enabled = false; continue; }
-                r.sharedMaterial = daylightMaterial;
-                var props = new MaterialPropertyBlock();
-                props.SetFloat("_Part", finish);
-                props.SetFloat("_Wing", 0f);
-                props.SetFloat("_Origin", 0f);
-                props.SetFloat("_Chosen", 0f);
-                props.SetTexture("_Sun", hallSun);
-                r.SetPropertyBlock(props);
-                RevealGroup group = r.name == "Atrium" ? RevealGroup.Shell
-                    : r.name is "Staircase" or "Treads" or "Reading chair" or "Reading lamp" or "Table" or "Balustrade" or "Skylight fins" or "Cove lighting" or "Floor joints"
-                        ? RevealGroup.Structure : RevealGroup.Shelves;
-                revealEntries.Add(new RevealEntry(r, group));
+                if(!renderer.enabled)continue;
+                string label=renderer.name;
+                RevealGroup group=label.Contains("Shelves")||label.Contains("Book")||label.Contains("Archive")?RevealGroup.Shelves:
+                    label.Contains("Structure")||label.Contains("Exterior")||label.Contains("Vault")||label.Contains("Portal")?RevealGroup.Shell:RevealGroup.Structure;
+                revealEntries.Add(new RevealEntry(renderer,group));
             }
-
-            // ---- Actual campaign hall ----
-            // The campaign entrance faces -Z. Map its camera height and axis to this stage's +Z view.
-            var darkRoot = Own(new GameObject("Campaign Hall"));
-            darkRoot.transform.SetParent(transform, false);
-            DarkModel = Instantiate(campaignHall, darkRoot.transform).transform;
-            DarkModel.name = "Campaign hall geometry";
-            DarkModel.localRotation = Quaternion.Euler(0, 180, 0);
-            DarkModel.localPosition = new Vector3(0, 0.49f, -0.95f);
-            SetLayer(DarkModel.gameObject, DarkLayer);
-            foreach (var light in DarkModel.GetComponentsInChildren<Light>())
+            var darkRoot=Own(new GameObject("Campaign Hall"));
+            darkRoot.transform.SetParent(transform,false);
+            DarkModel=Instantiate(campaignHall,darkRoot.transform).transform;
+            DarkModel.name="Corrupted campaign architecture";
+            DarkModel.localRotation=BrightModel.localRotation;
+            DarkModel.localPosition=BrightModel.localPosition;
+            SetLayer(DarkModel.gameObject,DarkLayer);
+            foreach(var light in DarkModel.GetComponentsInChildren<Light>())
             {
-                light.cullingMask = 1 << DarkLayer;
-                light.intensity *= 0.5f;
-                light.color = Color.Lerp(light.color, new Color(0.84f, 0.52f, 0.43f), 0.25f);
+                light.cullingMask=1<<DarkLayer;
+                light.intensity*=.46f;
+                light.color=Color.Lerp(light.color,new Color(.84f,.52f,.43f),.25f);
             }
-
-            // One physical lantern on each side, shared across both time states.
-            var lanternMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
-            foreach (int layer in new[] { BrightLayer, DarkLayer })
-            {
-                MakeLantern("Outer copper lantern", new Vector3(2.15f, .18f, -4.5f), true, layer, lanternMaterial);
-                MakeLantern("Inner copper lantern", new Vector3(2.65f, .18f, -4.5f), false, layer, lanternMaterial);
-            }
+            brightLandmarks=ChimeHallLandmarks.Create(BrightModel,BrightLayer,"05:50",false);
+            darkLandmarks=ChimeHallLandmarks.Create(DarkModel,DarkLayer,"05:50",false);
 
             // ---- Shared emblem anchor (hanging library emblem) ----
             EmblemBrightMaterial = Own(new Material(emblemShader));
@@ -226,25 +188,18 @@ namespace ArcaneArchive.Visuals
             return true;
         }
 
-        private void MakeLantern(string name, Vector3 position, bool lit, int layer, Material material)
-        {
-            var item = Own(new GameObject(name));
-            item.transform.SetParent(transform, false);
-            item.transform.localPosition = position;
-            item.layer = layer;
-            var filter = item.AddComponent<MeshFilter>();
-            filter.sharedMesh = OwnMesh(MemoryArtifactGeometry.CopperLantern(lit));
-            lanterns.Add(item);
-            if (!lit) innerLanterns.Add(filter);
-            item.AddComponent<MeshRenderer>().sharedMaterial = material;
-        }
-
         public void SetLanterns(bool visible, bool restored = false)
         {
-            foreach (var lantern in lanterns) if (lantern.activeSelf != visible) lantern.SetActive(visible);
-            if (!restored) return;
-            if (!restoredLantern) restoredLantern = OwnMesh(MemoryArtifactGeometry.CopperLantern(true));
-            foreach (var lamp in innerLanterns) lamp.sharedMesh = restoredLantern;
+            if(brightLandmarks)
+            {
+                brightLandmarks.gameObject.SetActive(visible);
+                brightLandmarks.SetState(restored?"06:01":"05:50",restored);
+            }
+            if(darkLandmarks)
+            {
+                darkLandmarks.gameObject.SetActive(visible);
+                darkLandmarks.SetState(restored?"06:01":"05:50",restored);
+            }
         }
 
         private Transform brightChain;

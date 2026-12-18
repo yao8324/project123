@@ -158,6 +158,7 @@ namespace ArcaneArchive.UI
 
         private void ShowVisitMenu()
         {
+            if(inRestoredHall){ShowFoyerRegister();return;}
             registrationAvailable = true;
             DeskPanel(false);
             DeskRow(L("接续《纸桥》", "Continue Paper Bridge"), Symbol.Gallery, 126, StartPractice,

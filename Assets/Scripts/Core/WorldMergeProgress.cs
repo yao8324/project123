@@ -25,6 +25,8 @@ namespace ArcaneArchive.Core
         private static WorldMergePurifyConfig config;
         private static PurifySave save;
         private static bool loaded;
+        private static bool pendingSave;
+        public static string SaveError { get; private set; }
         private static string SavePath => Path.Combine(StorySlots.RunRoot, "WorldMerge", "purify-progress.json");
 
         public static event Action Changed;
@@ -35,6 +37,8 @@ namespace ArcaneArchive.Core
             config = null;
             save = null;
             loaded = false;
+            pendingSave = false;
+            SaveError = null;
             Changed = null;
         }
 
@@ -59,6 +63,8 @@ namespace ArcaneArchive.Core
             {
                 Debug.LogWarning("[WorldMerge] Purify progress could not be read; starting clean: " + error.Message);
             }
+            pendingSave = false;
+            SaveError = null;
             save = Normalize(disk, config);
             loaded = true;
             Changed?.Invoke();
@@ -99,6 +105,7 @@ namespace ArcaneArchive.Core
 
         private static void Persist()
         {
+            pendingSave = true;
             try
             {
                 string directory = Path.GetDirectoryName(SavePath);
@@ -107,11 +114,20 @@ namespace ArcaneArchive.Core
                 File.WriteAllText(temporary, JsonUtility.ToJson(save, true));
                 if (File.Exists(SavePath)) File.Replace(temporary, SavePath, null);
                 else File.Move(temporary, SavePath);
+                pendingSave = false;
+                SaveError = null;
             }
             catch (Exception error)
             {
+                SaveError = error.Message;
                 Debug.LogWarning("[WorldMerge] Purify progress could not be saved: " + error.Message);
             }
+        }
+
+        public static bool Flush()
+        {
+            if (pendingSave && save != null) Persist();
+            return !pendingSave;
         }
 
         private static bool Ready => loaded && save != null && config != null;

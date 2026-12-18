@@ -28,8 +28,9 @@ namespace ArcaneArchive.Core
         private BossDefeatCinematic defeatShot;
         public bool DefeatPlaying => defeatShot && defeatShot.isActiveAndEnabled;
         public bool FightSkipped { get; private set; }
-        private bool CanSkipFight => IsActive && CurrentState != State.Won && !DefeatPlaying &&
-            campaign && campaign.Active && !campaign.ShowingStory;
+        public bool CanSkipCurrentFight => IsActive && !IsFinished && !DefeatPlaying && !focusLost &&
+            campaign && campaign.Active && !campaign.ShowingStory && menu &&
+            (menu.CurrentPage == RecoveryMenu.Page.Explore || menu.CurrentPage == RecoveryMenu.Page.Menu);
         private Vector3 returnPosition;
         private Quaternion returnRotation;
         private bool libraryWasActive, focusLost;
@@ -94,8 +95,7 @@ namespace ArcaneArchive.Core
             combat = GetComponent<PlayerCombat>(); View = GetComponentInChildren<Camera>();
             campaign = GetComponent<BookCampaign>();
             if (campaign)
-                gameObject.AddComponent<BossFightSkip>().Bind(() => CanSkipFight,
-                    () => player.CursorIsLocked, SkipFight);
+                gameObject.AddComponent<BossFightSkip>().Bind(() => CanSkipCurrentFight, () => RequestSkip());
             impact=gameObject.AddComponent<CombatImpactFeedback>();
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false; audioSource.spatialBlend = 0;
@@ -134,7 +134,7 @@ namespace ArcaneArchive.Core
             SetState(State.Intro);
             menu.Resume(); player.SetGameplayInputEnabled(true); player.SetCursorLocked(true);
             player.WaitForReleasedControls(); combat.SuppressUntilReleased();
-            if(!KnightMode)Feedback("归档编号零。你不该醒来。", 3);
+            if(!KnightMode)Feedback("封印完整。驱逐一切靠近者。", 3);
         }
         public void Retry()
         {
@@ -427,11 +427,12 @@ namespace ArcaneArchive.Core
             ConcludeBattle(won);
         }
 
-        private void SkipFight()
+        public bool RequestSkip()
         {
-            if (!CanSkipFight) return;
+            if (!CanSkipCurrentFight) return false;
             FightSkipped = true;
             ConcludeBattle(true);
+            return true;
         }
 
         private void ConcludeBattle(bool won)
@@ -456,7 +457,11 @@ namespace ArcaneArchive.Core
             var subject = KnightMode ? BossDefeatCinematic.Subject.Knight : BossDefeatCinematic.Subject.Warden;
             PlaySound(definition.impactSound, .55f);
             defeatShot = BossDefeatCinematic.Play(View, arena.boss, subject, sparks, PresentBoss,
-                () => menu.ShowPage(RecoveryMenu.Page.BattleResult));
+                () =>
+                {
+                    if (!campaign || !campaign.MainLineRun || !campaign.AdvanceAfterVictory())
+                        menu.ShowPage(RecoveryMenu.Page.BattleResult);
+                });
         }
 
         private void SetState(State value)

@@ -68,13 +68,26 @@ namespace ArcaneArchive.Visuals
             var mesh = new WorldMergeMeshBuilder();
             Color brass = new Color(.61f, .39f, .20f);
             Color glass = lit ? new Color(1f, .77f, .39f) : new Color(.18f, .2f, .21f);
-            mesh.Beam(new Vector3(0,.05f,0), new Vector3(.32f,.10f,.32f), brass);
+            Color darkBrass=new Color(.34f,.24f,.13f);
+            Color edge=new Color(.83f,.60f,.29f);
+            mesh.Beam(new Vector3(0,.035f,0), new Vector3(.35f,.07f,.35f), darkBrass);
+            mesh.Beam(new Vector3(0,.082f,0), new Vector3(.32f,.035f,.32f), edge);
+            mesh.Beam(new Vector3(0,.115f,0), new Vector3(.27f,.045f,.27f), brass);
             mesh.Beam(new Vector3(0,.27f,0), new Vector3(.23f,.32f,.23f), glass);
             foreach (float x in new[] { -.14f, .14f })
                 foreach (float z in new[] { -.14f, .14f })
                     mesh.Beam(new Vector3(x,.27f,z), new Vector3(.035f,.38f,.035f), brass);
-            mesh.Beam(new Vector3(0,.49f,0), new Vector3(.32f,.06f,.32f), brass);
-            mesh.Ring(new Vector3(0,.55f,0), .10f,.025f,0,360,brass,24);
+            foreach(float side in new[]{-1f,1f})
+            {
+                mesh.Beam(new Vector3(side*.13f,.31f,0),new Vector3(.012f,.26f,.018f),edge);
+                mesh.Beam(new Vector3(0,.31f,side*.13f),new Vector3(.018f,.26f,.012f),edge);
+                mesh.Beam(new Vector3(side*.13f,.20f,0),new Vector3(.019f,.020f,.23f),darkBrass);
+                mesh.Beam(new Vector3(0,.20f,side*.13f),new Vector3(.23f,.020f,.019f),darkBrass);
+            }
+            mesh.Beam(new Vector3(0,.48f,0), new Vector3(.32f,.04f,.32f), darkBrass);
+            mesh.Beam(new Vector3(0,.51f,0), new Vector3(.28f,.035f,.28f), edge);
+            mesh.Beam(new Vector3(0,.545f,0), new Vector3(.17f,.04f,.17f), brass);
+            mesh.Ring(new Vector3(0,.63f,0), .10f,.025f,0,360,brass,24);
             return mesh.Build(lit ? "Lit copper lantern" : "Unlit copper lantern");
         }
     }

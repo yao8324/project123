@@ -16,6 +16,43 @@ namespace ArcaneArchive.Visuals.Editor
         private const string Source = "Assets/Scenes/IMMonster_ThreeBoss_Book.unity";
         private const string Target = "Assets/CloudMemoryLibrary/Resources/WorldMerge/CampaignHall.prefab";
 
+        // Export the authored hall collision separately so cinematics remain render-only.
+        public static void RunCollision()
+        {
+            const string target="Assets/CloudMemoryLibrary/Resources/WorldMerge/CampaignHallCollision.prefab";
+            Scene scene=EditorSceneManager.OpenScene(Source,OpenSceneMode.Additive);
+            GameObject root=new GameObject("Campaign hall collision");
+            try
+            {
+                var source=scene.GetRootGameObjects().Single(item=>item.name.StartsWith("Milan Library",StringComparison.Ordinal));
+                int count=0;
+                foreach(var collider in source.GetComponentsInChildren<Collider>(false))
+                {
+                    if(!collider.enabled||collider.isTrigger)continue;
+                    if((collider.bounds.ClosestPoint(new Vector3(0,1.73f,7.8f))-new Vector3(0,1.73f,7.8f)).sqrMagnitude>45f*45f)continue;
+                    if(collider is not (BoxCollider or MeshCollider or SphereCollider or CapsuleCollider))continue;
+                    var item=new GameObject(collider.name);
+                    item.transform.SetParent(root.transform,false);
+                    item.transform.SetPositionAndRotation(collider.transform.position,collider.transform.rotation);
+                    item.transform.localScale=collider.transform.lossyScale;
+                    // Copy only the collider component and its authored shape, never gameplay objects.
+                    UnityEditorInternal.ComponentUtility.CopyComponent(collider);
+                    if(!UnityEditorInternal.ComponentUtility.PasteComponentAsNew(item))throw new InvalidDataException("Collider export failed: "+collider.name);
+                    item.layer=0;
+                    count++;
+                }
+                if(count<20)throw new InvalidDataException("Campaign collision export did not find the hall.");
+                PrefabUtility.SaveAsPrefabAsset(root,target);
+                AssetDatabase.SaveAssets();
+                Debug.Log($"SIXTH_CHIME_CAMPAIGN_COLLISION source={Source} count={count} target={target}");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                EditorSceneManager.CloseScene(scene,true);
+            }
+        }
+
         public static void Run()
         {
             Scene scene = EditorSceneManager.OpenScene(Source, OpenSceneMode.Additive);

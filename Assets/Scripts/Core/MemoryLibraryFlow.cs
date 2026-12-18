@@ -34,6 +34,7 @@ namespace ArcaneArchive.Core
         // Bedroom computer or its virtual desktop: returning leads back to the bedroom.
         public static void EnterRiftwatch()
         {
+            if (!LibraryDataPaths.IsTest) { ReturnToMenu(); return; }
             StorySlots.BeginPractice();
             enteredFromBedroom = true;
             enteredFromMenu = false;
@@ -44,6 +45,7 @@ namespace ArcaneArchive.Core
         // Free-experience entry from the main menu: the corrupted library's own book page, returning to the menu.
         public static void EnterRiftwatchFromMenu()
         {
+            if (!LibraryDataPaths.IsTest) { ReturnToMenu(); return; }
             StorySlots.BeginPractice();
             enteredFromBedroom = false;
             enteredFromMenu = true;
@@ -59,13 +61,18 @@ namespace ArcaneArchive.Core
             SceneManager.LoadScene(Bedroom);
         }
 
-        public static void ReturnToMenu()
+        public static void ReturnToMenu() => TryReturnToMenu();
+
+        public static bool TryReturnToMenu()
         {
+            if (StorySlots.Running != null && (!WorldMergeProgress.Flush() || !StorySlots.Flush())) return false;
             StorySlots.EndRun();
             enteredFromBedroom = false;
             enteredFromMenu = false;
             arrival = Arrival.None;
+            Time.timeScale = 1f;
             SceneManager.LoadScene(Menu);
+            return true;
         }
 
         // Shared handoff for a natural opening finish and every skip: both enter the same campaign start.

@@ -34,7 +34,7 @@ namespace ArcaneArchive.Visuals
 
         private GameObject backpackPanel;
         private RectTransform backpackRows;
-        private TMP_Text backpackCount;
+        private TMP_Text backpackCount, backpackStatus, selectedShelfCue;
         private Image backpackEmptyIcon;
 
         private GameObject inspectStage;
@@ -70,6 +70,8 @@ namespace ArcaneArchive.Visuals
             BuildPromptAndToast(cv);
             BuildInspectPanel(cv);
             BuildBackpackPanel(cv);
+            selectedShelfCue = MakeText(cv, "Selected shelf cue", "", 18, Gold, true, TextAlignmentOptions.Center, Vector2.zero, new Vector2(290, 38));
+            selectedShelfCue.gameObject.SetActive(false);
             builtUi = true;
         }
 
@@ -183,8 +185,9 @@ namespace ArcaneArchive.Visuals
             backpackRows.sizeDelta = new Vector2(700, 320);
 
             MakeText(frame.transform, "Backpack hint",
-                WorldMergePurifyConfig.Pick("点击碎片设为「已选」。关闭后靠近对应书架并瞄准，按 E 净化。", "Click a shard to select it. Close this panel, aim at the matching shelf and press E to purify."),
+                WorldMergePurifyConfig.Pick("选用后返回大厅，循菱形标记靠近书架。重复选用以取消。", "Choose a shard and follow its diamond to the shelf. Choose it again to cancel."),
                 17, Muted, false, TextAlignmentOptions.Top, new Vector2(0, -180), new Vector2(700, 60));
+            backpackStatus = MakeText(frame.transform, "Backpack status", "", 17, Gold, false, TextAlignmentOptions.Center, new Vector2(0, -205), new Vector2(700, 30));
             MakeButton(frame.transform, "Backpack close", WorldMergePurifyConfig.Pick("关闭  Tab", "Close  Tab"), new Vector2(0, -238), new Vector2(220, 42),
                 new Color(0.2f, 0.17f, 0.14f, 1f), new Color(0.3f, 0.25f, 0.19f, 1f), Paper, false, () => CloseBackpack());
 
@@ -230,6 +233,8 @@ namespace ArcaneArchive.Visuals
                 int total = config.shards.Length;
                 backpackCount.text = WorldMergePurifyConfig.Pick("已收集 " + available + " / " + total, "Collected " + available + " / " + total);
             }
+            if (backpackStatus) backpackStatus.text = WorldMergePurifyConfig.Pick("污染 ", "Pollution ") + WorldMergeProgress.Pollution + "  ·  " + StorySlots.Clock(StorySlots.Running) + "  ·  " + StorySlots.Describe(StorySlots.Running);
+            Button firstAvailable = null;
             var indices = new List<int>();
             for (int i = 0; i < config.shards.Length; i++) indices.Add(i);
             float spacing = Mathf.Min(82f, 280f / Mathf.Max(1, indices.Count));
@@ -245,6 +250,7 @@ namespace ArcaneArchive.Visuals
                 var button = row.gameObject.AddComponent<Button>();
                 button.targetGraphic = row;
                 button.interactable = available;
+                if (available && (firstAvailable == null || selected)) firstAvailable = button;
                 var colors = button.colors;
                 colors.normalColor = Color.white;
                 colors.highlightedColor = new Color(1.22f, 1.16f, 1.05f, 1f);
@@ -274,12 +280,41 @@ namespace ArcaneArchive.Visuals
                 MakeText(row.transform, "State", selected ? WorldMergePurifyConfig.Pick("已选", "Selected") : used ? WorldMergePurifyConfig.Pick("已归位", "Restored") : available ? WorldMergePurifyConfig.Pick("选用并定位", "Select") : WorldMergePurifyConfig.Pick("未发现", "Undiscovered"), 20,
                     selected ? Gold : Muted, selected, TextAlignmentOptions.Center, new Vector2(272, 0), new Vector2(120, 36));
             }
+            if (backpackOpen && firstAvailable && UnityEngine.EventSystems.EventSystem.current)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(firstAvailable.gameObject);
         }
 
         private void OnBackpackRowClicked(int index)
         {
-            if (WorldMergeProgress.IsSelected(index)) WorldMergeProgress.Select(-1);
-            else WorldMergeProgress.Select(index);
+            if (!WorldMergeProgress.IsShardAvailable(index)) return;
+            WorldMergeProgress.Select(WorldMergeProgress.IsSelected(index) ? -1 : index);
+            CloseBackpack();
+        }
+
+        private void UpdateSelectedShelfCue()
+        {
+            if (!selectedShelfCue) return;
+            int shard = WorldMergeProgress.Selected;
+            int shelf = shard >= 0 && WorldMergeProgress.IsShardAvailable(shard) ? config.ShelfIndexForShard(shard) : -1;
+            bool visible = CanInteract && shelf >= 0 && !WorldMergeProgress.IsShelfPurified(shelf) && !campaign.FieldStationReachable;
+            selectedShelfCue.gameObject.SetActive(visible);
+            if (!visible) return;
+            var definition = config.shelves[shelf];
+            Vector3 location = new Vector3(definition.x, 2.85f, definition.z);
+            Vector3 point = view.WorldToViewportPoint(location);
+            bool onScreen = point.z > 0 && point.x > .13f && point.x < .87f && point.y > .16f && point.y < .86f;
+            bool clear = onScreen && ClearSight(view.transform.position, location, Vector3.Distance(view.transform.position, location));
+            string cue = "◇";
+            if (!clear)
+            {
+                Vector3 direction = Vector3.ProjectOnPlane(location - view.transform.position, Vector3.up);
+                float turn = Vector3.SignedAngle(Vector3.ProjectOnPlane(view.transform.forward, Vector3.up), direction, Vector3.up);
+                cue = turn < -18f ? "← ◇" : turn > 18f ? "◇ →" : "↑ ◇";
+                point = new Vector3(turn < -18f ? .15f : turn > 18f ? .85f : .5f, .72f, 0);
+            }
+            selectedShelfCue.rectTransform.anchorMin = selectedShelfCue.rectTransform.anchorMax = new Vector2(point.x, point.y);
+            selectedShelfCue.rectTransform.anchoredPosition = Vector2.zero;
+            selectedShelfCue.text = cue + "  " + config.ShelfName(shelf);
         }
 
         // ---------------- helpers ----------------

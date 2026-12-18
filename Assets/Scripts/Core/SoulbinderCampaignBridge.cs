@@ -10,7 +10,10 @@ namespace ArcaneArchive.Core {
   static SoulbinderCampaignBridge current;
   public static bool Active=>current!=null;
   public static bool Transitioning=>current!=null&&current.transitioning;
-  public static bool SequentialStory=>false;
+  public static bool SequentialStory=>current && current.owner && current.owner.MainLineRun && current.owner.ChapterIndex == 0;
+  public static bool RecordVictoryCheckpoint() => !SequentialStory || StorySlots.Record(StoryCheckpoint.SoulConsole, 0, current.owner.ArchiveWardUnlocked);
+  public static bool RecordDeparture(bool allowUnsaved) => !SequentialStory || StorySlots.Record(StoryCheckpoint.Aftermath,0,current.owner.ArchiveWardUnlocked) || allowUnsaved;
+  public static bool SaveAndReturnToTitle(){var b=current;if(!b||b.transitioning)return false;if(!WorldMergeProgress.Flush()||!StorySlots.Flush())return false;b.transitioning=true;b.Dispose();Time.timeScale=1;return MemoryLibraryFlow.TryReturnToMenu();}
   BookCampaign owner;Scene original,arena;GameObject[] roots;bool[] wasActive;bool transitioning;
   SoulbinderLevel level;
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics(){current=null;}

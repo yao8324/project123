@@ -95,7 +95,7 @@ namespace ArcaneArchive.UI
                     readingProgress = new VisitorReadingProgress(Path.Combine(ArcaneArchive.Core.LibraryDataPaths.Root, "MemoryLibrary"));
                     reducedMotion = WorldMergeSettings.ReducedMotion;
                     if (arrival) SetBooks(Array.Empty<VisitorBook>());
-                    if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) { BuildRecoveredLamps(); ShowRecoveredArrival(); }
+                    if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) { if(!InstallRecoveredHall()) BuildRecoveredLamps(); ShowRecoveredArrival(); }
                     else ShowVisitMenu();
                     break;
                 case Mode.Bedroom:
@@ -135,6 +135,7 @@ namespace ArcaneArchive.UI
                 else if (modal && mode == Mode.Visitor) CloseCard();
                 else if (seated && mode == Mode.Visitor) LeaveLounge();
                 else if (seated) StandUp();
+                else if (inRestoredHall) ShowFoyerPause();
                 else if (mode == Mode.Visitor) ShowVisitMenu();
                 else ShowRoomMenu();
                 return;
@@ -143,6 +144,7 @@ namespace ArcaneArchive.UI
             {
                 return;
             }
+            if (inRestoredHall) { RestoredHallInput(); return; }
             if (recoveredPrompt)
             {
                 if (player.Bindings.InteractAction.WasPressedThisFrame() || Keyboard.current?.enterKey.wasPressedThisFrame == true)
@@ -294,6 +296,7 @@ namespace ArcaneArchive.UI
             bookTargets.Clear();
             highlightedBook = -1;
             books = newBooks;
+            if(books.Length>0)EnterExhibitionWing();
             RestoreReadingProgress();
             PlaceFiles(append);
             CloseCard();
@@ -397,6 +400,7 @@ namespace ArcaneArchive.UI
             if (wallpaper) Destroy(wallpaper);
             if (recoveredLampMesh) Destroy(recoveredLampMesh);
             if (recoveredLampMaterial) Destroy(recoveredLampMaterial);
+            if (registerSurface) Destroy(registerSurface);
         }
 
         private void RemoveCard()

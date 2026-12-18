@@ -138,10 +138,11 @@ namespace ArcaneArchive.Visuals
             bool active = Active;
             ApplyHallAtmosphere();
             if (worldRoot && worldRoot.gameObject.activeSelf != active) worldRoot.gameObject.SetActive(active);
-            bool showHud = Calm && !BlocksGameMenu && !menu.IsOpen;
+            bool showHud = Calm && !BlocksGameMenu && !menu.IsOpen && !campaign.MainLineRun;
             if (hudRoot && hudRoot.gameObject.activeSelf != showHud) hudRoot.gameObject.SetActive(showHud);
             if (!active)
             {
+                if (selectedShelfCue) selectedShelfCue.gameObject.SetActive(false);
                 ClaimsInteract = false;
                 if (inspectOpen) CloseInspect(false);
                 if (backpackOpen) CloseBackpack(false);
@@ -171,6 +172,7 @@ namespace ArcaneArchive.Visuals
             }
             UpdateToast();
             UpdatePrompt();
+            UpdateSelectedShelfCue();
             UpdateAtmosphere(dt);
         }
 
@@ -417,8 +419,8 @@ namespace ArcaneArchive.Visuals
                     player.SetGameplayInputEnabled(false);
                     player.SetCursorLocked(false);
                 }
-                RefreshBackpackRows();
                 if (backpackPanel) backpackPanel.SetActive(true);
+                RefreshBackpackRows();
                 HideWorldPromptNow();
                 hoverShard = -1;
                 hoverShelf = -1;
@@ -431,6 +433,7 @@ namespace ArcaneArchive.Visuals
             backpackOpen = false;
             if (backpackPanel) backpackPanel.SetActive(false);
             BlocksGameMenu = inspectOpen;
+            if (UnityEngine.EventSystems.EventSystem.current) UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
             if (restoreInput && !inspectOpen && player && Active)
             {
                 player.SetGameplayInputEnabled(true);
@@ -474,10 +477,15 @@ namespace ArcaneArchive.Visuals
                 return;
             }
             int before = WorldMergeProgress.Pollution;
-            if (!WorldMergeProgress.Purify(shelfIndex)) return;
+            var visual = shelfVisuals != null && shelfIndex < shelfVisuals.Length ? shelfVisuals[shelfIndex] : null;
+            // Progress raises Changed synchronously. Reserve the live visual before publishing the durable state.
+            if (visual != null) BeginPurifyAnimation(visual);
+            if (!WorldMergeProgress.Purify(shelfIndex))
+            {
+                if (visual != null) visual.animating = false;
+                return;
+            }
             int after = WorldMergeProgress.Pollution;
-            if (shelfVisuals != null && shelfIndex < shelfVisuals.Length && shelfVisuals[shelfIndex] != null)
-                BeginPurifyAnimation(shelfVisuals[shelfIndex]);
             int other = config.ShardIndexForShelf(shelfIndex);
             if (other >= 0 && shardVisuals != null && other < shardVisuals.Length && shardVisuals[other] != null)
                 shardVisuals[other].root.SetActive(false);
@@ -529,7 +537,7 @@ namespace ArcaneArchive.Visuals
         private void ShowToast(string message)
         {
             toastText = message ?? "";
-            toastUntil = Time.unscaledTime + 3.4f;
+            toastUntil = Time.unscaledTime + 2.25f;
             if (toastLabel) toastLabel.text = toastText;
         }
 

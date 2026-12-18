@@ -1,0 +1,13 @@
+PASS New WellEntrance can be stored without renumbering old checkpoints
+PASS Legacy enum values preserved
+PASS Invalid selection produces recovery text instead of throwing
+PASS Healthy slots survive a malformed or incompatible record
+PASS Healthy slots survive a malformed or incompatible record
+PASS Healthy slots survive a malformed or incompatible record
+PASS Healthy old record remains selectable
+PASS Synthetic atomic write failure is visible
+PASS Previous durable checkpoint remains byte-for-byte intact
+PASS Save and exit cannot claim success while failure persists
+PASS Retry persists the current checkpoint
+PASS New story still has its own independent state
+RESULT PASS

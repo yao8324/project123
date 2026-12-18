@@ -21,6 +21,10 @@ namespace ArcaneArchive.UI
         private LibraryCover titleCover;
         private RectTransform coverPaper;
         private Camera titleHallCamera;
+        private Transform titleHallModel;
+        private ChimeHallLandmarks titleHallLandmarks;
+        private (Light light, float intensity, Color color)[] titleHallLights;
+        private bool? titleRestored;
         private int storySlotPage;
         private LibraryInputBindings settingsBindings;
         private InputActionAsset titleActions;
@@ -45,12 +49,17 @@ namespace ArcaneArchive.UI
                 scene.name = "Title campaign hall";
                 scene.transform.SetParent(transform, true);
                 foreach (var node in scene.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = WorldMergeStage.DarkLayer;
+                titleHallModel=scene.transform;
+                var lights=scene.GetComponentsInChildren<Light>(true);
+                titleHallLights=System.Array.ConvertAll(lights,light=>(light,light.intensity,light.color));
+                titleHallLandmarks=ChimeHallLandmarks.Create(titleHallModel,WorldMergeStage.DarkLayer,"05:50",false);
                 var cameraObject = new GameObject("Title hall camera");
                 cameraObject.transform.SetParent(transform, true);
-                cameraObject.transform.SetPositionAndRotation(new Vector3(0, 2.4f, 7.8f), Quaternion.LookRotation(new Vector3(0, 2.6f, -6f) - new Vector3(0, 2.4f, 7.8f)));
+                cameraObject.transform.SetPositionAndRotation(new Vector3(1.0f, 2.1f, 8.2f), Quaternion.LookRotation(new Vector3(1.0f, 2.6f, -6f) - new Vector3(1.0f, 2.1f, 8.2f)));
                 titleHallCamera = cameraObject.AddComponent<Camera>();
                 titleHallCamera.cullingMask = 1 << WorldMergeStage.DarkLayer;
-                titleHallCamera.fieldOfView = 60;
+                titleHallCamera.fieldOfView = 66;
+                titleHallCamera.useOcclusionCulling=false;
                 titleHallCamera.clearFlags = CameraClearFlags.SolidColor;
                 titleHallCamera.backgroundColor = new Color(0.035f, 0.043f, 0.055f);
                 titleHallCamera.allowHDR = false;
@@ -76,7 +85,20 @@ namespace ArcaneArchive.UI
             var saved = StorySlots.Selected;
             bool completed = saved?.checkpoint == StoryCheckpoint.Complete;
             string clock = StorySlots.Clock(saved);
-            if (titleCover) titleCover.color = completed ? new Color(1f, 0.9f, 0.73f) : new Color(0.67f, 0.71f, 0.78f);
+            if (titleCover) titleCover.color = completed ? new Color(1f, .96f, .88f) : new Color(.69f, .73f, .80f);
+            if(titleHallLandmarks)titleHallLandmarks.SetState(clock,completed || clock=="05:59");
+            if(titleHallModel && titleRestored!=completed)
+            {
+                titleRestored=completed;
+                if(completed)ChimeHallLandmarks.RestoreAppearance(titleHallModel,WorldMergeStage.DarkLayer);
+                else
+                {
+                    foreach(var renderer in titleHallModel.GetComponentsInChildren<MeshRenderer>(true))
+                        for(int i=0;i<renderer.sharedMaterials.Length;i++)renderer.SetPropertyBlock(null,i);
+                    foreach(var entry in titleHallLights)
+                        if(entry.light){entry.light.intensity=entry.intensity;entry.light.color=entry.color;}
+                }
+            }
             OpenPanel(new Vector2(1280, 720), true);
             var gold = new Color32(213, 171, 108, 255);
             var white = new Color32(246, 237, 214, 255);
@@ -88,34 +110,30 @@ namespace ArcaneArchive.UI
                 L("图书馆早已消亡，黎明却从未到来。", "The library fell long ago. Yet dawn never came."),
                 -296, 76, 540, 50, 20, dim);
 
-            var dialObject = new GameObject("Tower clock", typeof(RectTransform), typeof(RawImage));
-            dialObject.transform.SetParent(card, false);
-            var dial = dialObject.GetComponent<RawImage>();
-            dial.rectTransform.anchorMin = dial.rectTransform.anchorMax = dial.rectTransform.pivot = Vector2.one * .5f;
-            dial.rectTransform.sizeDelta = new Vector2(435, 435);
-            dial.rectTransform.anchoredPosition = new Vector2(270, 62);
-            dial.texture = Resources.Load<Texture2D>("WorldMerge/ChimeDial" + clock.Replace(":", ""));
-            dial.raycastTarget = false;
-            Label(card, "Story clock", clock, 270, -160, 250, 55, 32, gold, align: TextAlignmentOptions.Center);
+            Label(card, "Story clock", clock, 325, -218, 180, 42, 24, gold, align: TextAlignmentOptions.Center);
 
-            string primary = completed ? L("回到图书馆", "Return to the Library") : saved != null ? L("继续故事", "Continue Story") : L("开始游戏", "Start Game");
-            ActionButton(card, primary, -342, 12, 440, 78, BeginStory, Tone.Main, Symbol.Right, 29);
-            if (saved != null)
-                Label(card, "Checkpoint", StorySlots.Describe(saved), -342, -48, 440, 24, 16, dim);
-            else if (!string.IsNullOrEmpty(StorySlots.ReadError))
-                Label(card, "Unreadable checkpoint", L("旧档无法读取，已保留原件。", "The previous slot could not be read and has been retained."), -342, -48, 440, 30, 16, dim);
-            ActionButton(card, L("回忆档案", "Memory Archive"), -342, -100, 440, 48, ShowFreeExploreChoices, Tone.Soft, Symbol.Library, 21);
-            ActionButton(card, L("故事存档", "Story Slots"), -342, -158, 440, 48, () => { storySlotPage = 0; ShowStorySlots(); }, Tone.Soft, Symbol.Library, 21);
-            if (saved != null)
-                ActionButton(card, L("重新开始", "New Story"), -342, -215, 440, 48, NewStory, Tone.Soft, Symbol.Right, 19);
-            ActionButton(card, L("设置", "Settings"), -455, -280, 210, 42, ShowLanguageSettings, Tone.Soft, Symbol.Settings, 18);
-            ActionButton(card, L("退出游戏", "Quit Game"), -228, -280, 210, 42, Application.Quit, Tone.Soft, Symbol.Close, 18);
+            var selectedError = StorySlots.ReadError;
+            var availableSlots = StorySlots.All();
+            bool recovery = saved == null && (!string.IsNullOrEmpty(selectedError) || StorySlots.UnreadableCount > 0 || availableSlots.Count > 0);
+            string primary = completed ? L("回到图书馆", "Return to the Library") : saved != null ? L("继续", "Continue") : L("开始游戏", "Start Game");
+            if (!recovery) ActionButton(card, primary, -342, 12, 440, 78, BeginStory, Tone.Main, Symbol.Right, 29);
+            else Label(card, "Unreadable checkpoint", L("上次存档无法读取。请选择可用记录。", "The previous checkpoint cannot be read. Choose an available record."), -342, 12, 440, 78, 21, dim);
+            if (saved != null) Label(card, "Checkpoint", StorySlots.Describe(saved), -342, -48, 440, 24, 16, dim);
+            if (saved != null || recovery)
+                ActionButton(card, L("存档", "Story Slots"), -342, -100, 440, 48, () => { storySlotPage = 0; ShowStorySlots(); }, Tone.Soft, Symbol.Library, 21);
+            ActionButton(card, L("设置", "Settings"), -342, -164, 440, 46, ShowLanguageSettings, Tone.Soft, Symbol.Settings, 20);
+            ActionButton(card, L("退出", "Quit"), -342, -218, 440, 46, Application.Quit, Tone.Soft, Symbol.Close, 20);
         }
 
         private void BeginStory()
         {
             if (startingStory) return;
-            if (!StorySlots.ContinueSelected()) { NewStory(); return; }
+            if (!StorySlots.ContinueSelected())
+            {
+                if (!string.IsNullOrEmpty(StorySlots.ReadError) || StorySlots.All().Count > 0 || StorySlots.UnreadableCount > 0) ShowStorySlots();
+                else NewStory();
+                return;
+            }
             startingStory = true;
             var slot = StorySlots.Running;
             if (slot.checkpoint == StoryCheckpoint.Complete) MemoryLibraryFlow.BeginRecoveredLibrary();
@@ -126,7 +144,7 @@ namespace ArcaneArchive.UI
         private void NewStory()
         {
             if (startingStory) return;
-            StorySlots.Create();
+            if (!StorySlots.TryCreate(out _)) { ShowStorySlots(); return; }
             startingStory = true;
             WorldMergeDirector.PlayOpening();
         }
@@ -134,26 +152,35 @@ namespace ArcaneArchive.UI
         private void ShowStorySlots()
         {
             OpenPanel(new Vector2(840, 590));
-            Label(card, "Story slots", L("故事存档", "Story Slots"), 0, 247, 720, 52, 32, Ink);
+            Label(card, "Story slots", L("存档", "Story Slots"), 0, 247, 720, 52, 32, Ink);
             var slots = StorySlots.All();
             int pages = Mathf.Max(1, (slots.Count + 3) / 4);
             storySlotPage = Mathf.Clamp(storySlotPage, 0, pages - 1);
+            if (!string.IsNullOrEmpty(StorySlots.WriteError))
+                Label(card,"Storage notice", L("保存失败。旧档保留，请重试。", "Save failed. Existing records are retained. Please retry."),0,199,730,32,17,WarmInk);
+            else if (StorySlots.UnreadableCount > 0)
+                Label(card,"Storage notice", L("部分存档无法读取，原件保留。", "Some records cannot be read. Originals are retained."),0,199,730,32,17,WarmInk);
             for (int row = 0; row < 4 && storySlotPage * 4 + row < slots.Count; row++)
             {
                 var slot = slots[storySlotPage * 4 + row];
-                float y = 150 - row * 86;
+                float y = 150 - row * 80;
                 Label(card, "Slot label", StorySlots.Clock(slot) + "  ·  " + StorySlots.Describe(slot), -100, y + 15, 520, 35, 20, Ink);
                 Label(card, "Slot created", slot.created, -100, y - 9, 520, 24, 14, Muted);
-                ActionButton(card, L("选中", "Select"), 275, y, 150, 46, () => { StorySlots.Select(slot.id); ShowMainChoices(); }, Tone.Main, Symbol.Check, 18);
+                ActionButton(card, L("选中", "Select"), 275, y, 150, 46, () => { if (StorySlots.TrySelect(slot.id)) ShowMainChoices(); else ShowStorySlots(); }, Tone.Main, Symbol.Check, 18);
             }
-            if (slots.Count == 0) Label(card, "Empty slots", L("还没有故事存档。", "There are no story slots yet."), 0, 65, 710, 52, 22, Muted);
-            ActionButton(card, L("上一页", "Previous"), -250, -225, 175, 42, () => { if (storySlotPage > 0) storySlotPage--; ShowStorySlots(); }, Tone.Soft, Symbol.Left, 16);
-            ActionButton(card, L("下一页", "Next"), 250, -225, 175, 42, () => { if (storySlotPage + 1 < pages) storySlotPage++; ShowStorySlots(); }, Tone.Soft, Symbol.Right, 16);
+            if (slots.Count == 0) Label(card, "Empty slots", L("没有可读取的故事存档。", "There are no readable story slots."), 0, 65, 710, 52, 22, Muted);
+            ActionButton(card, L("新故事", "New Story"), 0, -175, 260, 46, NewStory, Tone.Main, Symbol.Right, 20);
+            if (pages > 1)
+            {
+                ActionButton(card, L("上一页", "Previous"), -250, -225, 175, 42, () => { if (storySlotPage > 0) storySlotPage--; ShowStorySlots(); }, Tone.Soft, Symbol.Left, 16);
+                ActionButton(card, L("下一页", "Next"), 250, -225, 175, 42, () => { if (storySlotPage + 1 < pages) storySlotPage++; ShowStorySlots(); }, Tone.Soft, Symbol.Right, 16);
+            }
             ActionButton(card, L("返回", "Back"), 0, -225, 200, 42, ShowMainChoices, Tone.Soft, Symbol.Left, 17);
         }
 
         private void ShowFreeExploreChoices()
         {
+            if (!LibraryDataPaths.IsTest) { ShowMainChoices(); return; }
             freeExploreMenu = true;
             OpenPanel(new Vector2(900, 580));
             Label(card, "Heading", L("回忆档案", "Memory Archive"), -145, 230, 650, 52, 32, Ink, true);
@@ -263,7 +290,8 @@ namespace ArcaneArchive.UI
 
         private void ReturnFromLanguageSettings()
         {
-            if (mode == Mode.Visitor) ShowVisitMenu();
+            if (inRestoredHall && foyerSettings) { foyerSettings=false; ShowFoyerPause(); }
+            else if (mode == Mode.Visitor) ShowVisitMenu();
             else if (mode == Mode.Bedroom) ShowRoomMenu();
             else if (freeExploreMenu) ShowFreeExploreChoices();
             else ShowMainChoices();

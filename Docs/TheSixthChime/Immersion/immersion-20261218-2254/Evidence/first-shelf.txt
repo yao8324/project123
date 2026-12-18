@@ -1,0 +1,41 @@
+Synthetic Unity Input System keyboard and mouse; no direct game callbacks.
+EDITOR ERROR ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <4ac0ee785b7843ea944af6fc649f4ee5>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:453)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:428)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/SearchInit.cs:109)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at /Users/bokken/build/output/unity/unity/Editor/Mono/EditorApplication.cs:407)
+
+POINTER click 开始游戏 at (300.08, 352.88)
+PASS Start game creates an independent story slot.
+PASS Opening hands off to the main campaign.
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+PASS Visible story pages lead to the expected next location.
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+PASS Visible story pages lead to the expected next location.
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+PASS Visible story pages lead to the expected next location.
+PASS Cancelling inspection does not collect the shard.
+PASS Synthetic mouse drag reveals the physical reverse memory.
+PASS F collects the inspected shard.
+POINTER click Row 0 at (624.50, 458.88)
+PASS Pointer click selects the collected shard.
+PASS Selecting automatically closes the backpack and returns movement.
+PASS Only the chosen shelf receives a visible direction marker.
+PASS Selected shelf begins real interpolation below its final state: 0.04426173
+PASS Shelf visibly passes an intermediate restoration state: 0.444661
+PASS Completed restoration clears selected target and reaches final visual state.
+PASS First shelf visibly purifies and the matching shard is consumed; pollution is 97.
+RESULT PASS gameErrors=0 editorErrors=1 frames=393

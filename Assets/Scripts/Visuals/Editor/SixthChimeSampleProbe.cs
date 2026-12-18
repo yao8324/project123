@@ -45,6 +45,29 @@ namespace ArcaneArchive.Visuals.Editor
         public static void RunAllShelves() => Begin("all-shelves");
         public static void RunAllShelvesRetest() => Begin("all-shelves-retest");
         public static void RunVisitorData() => Begin("visitor-data");
+        public static void RunSoulPending() => SeedSoul("Pending", "soul-pending");
+        public static void RunSoulChosen() => SeedSoul("Contract", "soul-chosen");
+        public static void RunArchiveCarried() => SeedArchive();
+        public static void RunRecoveredHall() => Begin("recovered-hall-cold");
+        private static void SeedSoul(string decision,string mode)
+        {
+            if (StorySlots.All().Count!=0) throw new InvalidOperationException("Use a new test profile.");
+            StorySlots.Create();
+            var record=new ArcaneArchive.Soulbinder.SoulbinderRecord{bossDefeated=true,decision=decision,assistTokens=decision=="Contract"?1:0};
+            if(!ArcaneArchive.Soulbinder.SoulbinderCheckpoint.Write(Path.Combine(StorySlots.RunRoot,"soulbinder-v2.json"),record,out var error))throw new IOException(error);
+            if(!StorySlots.Record(StoryCheckpoint.SoulConsole,0,false))throw new IOException(StorySlots.WriteError);
+            StorySlots.EndRun(); Begin(mode);
+        }
+        private static void SeedArchive()
+        {
+            if (StorySlots.All().Count!=0) throw new InvalidOperationException("Use a new test profile.");
+            StorySlots.Create();
+            var archiveType=typeof(StorySlots).Assembly.GetType("ArcaneArchive.Knowledge.ForbiddenBookArchive",true);
+            var archive=Activator.CreateInstance(archiveType,Path.Combine(StorySlots.RunRoot,"ForbiddenArchive"));
+            archiveType.GetMethod("ImportSample").Invoke(archive,new object[]{"现场记忆","井底三处锚点已关闭，残留灵魂已处理。\n门外只有一盏灯。你那边呢？",false});
+            if(!StorySlots.Record(StoryCheckpoint.ArchiveCarried,0,false))throw new IOException(StorySlots.WriteError);
+            StorySlots.EndRun(); Begin("archive-carried");
+        }
         public static void RunCoreTraceRetest() => Begin("core-trace-retest");
 
         private static void Begin(string requestedMode)
@@ -70,7 +93,7 @@ namespace ArcaneArchive.Visuals.Editor
             nextFrame = began;
             frameIndex = gameErrors = editorErrors = 0;
             Steps.Clear();
-            Steps.Push(mode == "menu-verification" ? ReviewMenu() : mode == "cold-continue" ? ReviewContinue() : mode.StartsWith("core-trace") ? ReviewCoreTrace() : mode.StartsWith("white-hall") ? ReviewVisitor() : mode.StartsWith("all-shelves") ? ReviewAllShelves() : mode == "visitor-data" ? ReviewVisitorData() : Review());
+            Steps.Push(mode == "menu-verification" ? ReviewMenu() : mode == "cold-continue" ? ReviewContinue() : mode.StartsWith("core-trace") ? ReviewCoreTrace() : mode.StartsWith("white-hall") ? ReviewVisitor() : mode.StartsWith("all-shelves") ? ReviewAllShelves() : mode == "visitor-data" ? ReviewVisitorData() : mode == "recovered-hall-cold" ? ReviewRecoveredHall() : mode.StartsWith("soul-") ? ReviewSoulResume() : mode == "archive-carried" ? ReviewArchiveCarried() : Review());
             Application.runInBackground = true;
             var gameView = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
             if (gameView != null) EditorWindow.GetWindow(gameView).Focus();
@@ -138,10 +161,10 @@ namespace ArcaneArchive.Visuals.Editor
             pointer = location;
             InputSystem.QueueStateEvent(mouse, new MouseState { position = location, delta = delta, scroll = scroll }.WithButton(MouseButton.Left, pressed));
         }
-        private static IEnumerator Click(string label)
+        private static IEnumerator Click(string label, bool uppermost = false)
         {
             yield return Until(() => Button(label), "UI element missing: " + label);
-            var button = Button(label);
+            var button = uppermost ? Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Where(item => item.isActiveAndEnabled && item.interactable && item.GetComponentInChildren<TMP_Text>()?.text == label).OrderByDescending(item => item.transform.position.y).First() : Button(label);
             Vector2 location = RectTransformUtility.WorldToScreenPoint(null, button.GetComponent<RectTransform>().position);
             Write("POINTER click " + label + " at " + location);
             SendMouse(location);
@@ -217,6 +240,39 @@ namespace ArcaneArchive.Visuals.Editor
             }
             throw new InvalidOperationException("Could not position at interaction collider " + target.name);
         }
+        private static IEnumerator ReviewRecoveredHall()
+        {
+            yield return Until(()=>Button("回到图书馆"),"Completed title unavailable",25);
+            Screenshot("01-completed-title");yield return Click("回到图书馆");
+            yield return Until(()=>SceneManager.GetActiveScene().name==MemoryLibraryFlow.Visitor,"Completed title did not enter visitor hall",25);
+            var screen=Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
+            var player=Object.FindFirstObjectByType<FirstPersonController>();
+            var camera=(Camera)VisitorField(screen,"view");
+            yield return Until(()=>GameObject.Find("Recovered registration desk"),"Shared restored registration desk unavailable",10);
+            Check((bool)VisitorField(screen,"inRestoredHall")&&!camera.useOcclusionCulling,"Recovered hall uses real architecture and collision outside baked occlusion.");
+            yield return Wait(1.2);Screenshot("02-restored-arrival");yield return Wait(.3);
+            yield return Press(Key.E);
+            Check(!Button("接续《纸桥》"),"E from the entrance does not open registration globally.");
+            yield return Press(Key.Escape);
+            yield return Until(()=>Button("继续"),"Foyer pause unavailable");
+            yield return Click("设置");yield return Press(Key.Escape);
+            yield return Until(()=>Button("继续"),"Settings returns to foyer pause");
+            yield return Click("继续");
+            var desk=GameObject.Find("Recovered registration desk").transform;
+            yield return WalkNear(player,camera,desk.position,1.8f);
+            yield return Aim(player,camera,desk.position+Vector3.up*1.15f);
+            yield return Press(Key.E);
+            yield return Until(()=>Button("接续《纸桥》"),"Physical registration E did not open");
+            Screenshot("03-register");yield return Wait(.3);
+            yield return Click("其他馆藏");
+            Check(Button("我的馆藏")&&Button("浏览示例"),"Other collection subpage includes both visitor data routes.");
+            yield return Click("返回登记");
+            yield return Click("接续《纸桥》");
+            yield return Until(()=>!(bool)VisitorField(screen,"inRestoredHall"),"Existing exhibition wing did not open");
+            Check(((Array)VisitorField(screen,"books")).Length==3,"Registration begins existing Paper Bridge story with three sample books.");
+            Screenshot("04-exhibition-wing");yield return Wait(.3);
+        }
+
         private static IEnumerator ReviewVisitor()
         {
             yield return Until(() => Button("回到图书馆"), "Completed slot title unavailable",25);
@@ -281,16 +337,15 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator ReviewAllShelves()
         {
-            yield return Until(() => Button("继续故事"), "First-shelf checkpoint unavailable", 25);
-            yield return Click("继续故事");
+            yield return Until(() => Button("继续"), "First-shelf checkpoint unavailable", 25);
+            yield return Click("继续");
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Could not cold-load first-shelf campaign",25);
             var campaign=Object.FindFirstObjectByType<BookCampaign>();
             var player=Object.FindFirstObjectByType<FirstPersonController>();
             var encounter=Object.FindFirstObjectByType<BossEncounter>();
             var purifier=Object.FindFirstObjectByType<WorldMergePurifier>();
-            yield return Until(() => campaign && campaign.MainLineRun && campaign.CanInvestigateHall, "Saved manual checkpoint unavailable",10);
-            while (!Button("先调查大厅")) yield return Click("下一格");
-            yield return Click("先调查大厅");
+            yield return Until(() => campaign && campaign.MainLineRun, "Saved checkpoint unavailable",10);
+            if (campaign.ShowingStory) yield return PageThrough(campaign,()=>campaign.FieldActive && !campaign.ShowingStory);
             yield return Until(() => campaign.FieldActive && !campaign.ShowingStory, "Hall exploration unavailable");
             Check(WorldMergeProgress.Pollution == 97, "Cold-loaded first shelf retains pollution 97.");
             for (int index=1; index<3; index++)
@@ -315,7 +370,14 @@ namespace ArcaneArchive.Visuals.Editor
             }
             yield return Press(Key.Tab);
             yield return Until(() => Flag(purifier,"backpackOpen"), "Backpack did not open");
-            yield return Click("Row 1"); yield return Press(Key.Tab);
+            yield return Click("Row 1");
+            Check(!Flag(purifier,"backpackOpen"),"Selecting automatically closes the backpack.");
+            yield return Press(Key.Tab); yield return Click("Row 1");
+            Check(WorldMergeProgress.Selected==-1 && !Flag(purifier,"backpackOpen"),"Click selected row again cancels and closes; marker clears.");
+            yield return Press(Key.Tab); yield return Click("Row 2");
+            Check(WorldMergeProgress.IsSelected(2),"Selecting another shard changes the target.");
+            yield return Press(Key.Tab); yield return Click("Row 1");
+            Check(WorldMergeProgress.IsSelected(1),"Switching back keeps only one active target.");
             var incorrectShelf=WorldMergeProgress.Config.shelves[2];
             Vector3 incorrectTarget=new Vector3(incorrectShelf.x,1.1f,incorrectShelf.z);
             yield return WalkNear(player,encounter.View,incorrectTarget,2f);
@@ -329,7 +391,8 @@ namespace ArcaneArchive.Visuals.Editor
                 if(index!=1)
                 {
                     yield return Press(Key.Tab); yield return Until(() => Flag(purifier,"backpackOpen"), "Backpack did not reopen");
-                    yield return Click("Row " + index); yield return Press(Key.Tab);
+                    yield return Click("Row " + index);
+                    Check(!Flag(purifier,"backpackOpen"),"Selecting automatically closes the backpack.");
                 }
                 var shelf=WorldMergeProgress.Config.shelves[index];
                 Vector3 target=new Vector3(shelf.x,1.1f,shelf.z);
@@ -423,12 +486,56 @@ namespace ArcaneArchive.Visuals.Editor
             Check(completions == 2, "Keyboard guide and skip reach the identical single callback.");
         }
 
+        private static IEnumerator ReviewSoulResume()
+        {
+            yield return Until(()=>Button("继续"),"Current saved checkpoint title unavailable",25);
+            Screenshot("01-saved-title"); yield return Wait(.2);
+            yield return Click("继续");
+            yield return Until(()=>ArcaneArchive.Core.SoulbinderCampaignBridge.Active && !ArcaneArchive.Core.SoulbinderCampaignBridge.Transitioning,"Cold load did not reach well",25);
+            var level=Object.FindFirstObjectByType<ArcaneArchive.Soulbinder.SoulbinderLevel>();
+            yield return Until(()=>level && level.Started,"Cold-loaded level unavailable",15);
+            Check(level.Model.Phase==ArcaneArchive.Soulbinder.EncounterPhase.Won && !level.boss.gameObject.activeSelf,"Won enemy remains defeated after cold load.");
+            Check(level.Record.decision==(mode=="soul-pending"?"Pending":"Contract"),"Pending or selected choice remains unchanged.");
+            Check(!level.ConsoleOpen && WorldMergeProgress.Pollution==100,"Restored battlefield requires active console interaction.");
+            var target=level.console.position;
+            var feet=target-Vector3.forward*2.35f;feet.y=.12f;
+            Check(level.player.TryReturnToSpawn(feet,Quaternion.identity),"Fixture places player near the existing north console.");
+            yield return Wait(.4); yield return Press(Key.E);
+            yield return Until(()=>level.ConsoleOpen,"E did not open console",5);
+            Screenshot("02-console"); yield return Wait(.3);
+            Check(level.Record.assistTokens==(mode=="soul-pending"?0:1),"Existing assistance record cannot duplicate on resume.");
+        }
+
+        private static IEnumerator ReviewArchiveCarried()
+        {
+            yield return Until(()=>Button("继续"),"Carried checkpoint title unavailable",25);
+            yield return Click("继续");
+            yield return Until(()=>SceneManager.GetActiveScene().name==MemoryLibraryFlow.Riftwatch,"Carried checkpoint scene unavailable",25);
+            var campaign=Object.FindFirstObjectByType<BookCampaign>();
+            var menu=Object.FindFirstObjectByType<ArcaneArchive.UI.RecoveryMenu>();
+            var player=Object.FindFirstObjectByType<FirstPersonController>();
+            yield return Until(()=>campaign && campaign.FilingArchive,"Carried checkpoint did not restore archive exploration",10);
+            var shelf=(Component)menu.GetType().GetField("archiveShelf",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(menu);
+            var shelfType=shelf.GetType();
+            Check((bool)shelfType.GetProperty("IsPending").GetValue(shelf)&&!campaign.ArchiveWardUnlocked,"Cold load restores carried book without granting ward.");
+            Screenshot("01-carried-record"); yield return Wait(.3);
+            var feet=(Vector3)shelfType.GetProperty("ApproachPoint").GetValue(shelf);
+            var target=(Vector3)shelfType.GetProperty("FocusPoint").GetValue(shelf);
+            var look=target-feet;look.y=0;
+            Check(player.TryReturnToSpawn(feet,Quaternion.LookRotation(look)),"Fixture places player at physical seal stand.");yield return Wait(.4);yield return Press(Key.E);
+            yield return Until(()=>campaign.ArchiveWardUnlocked && campaign.FieldActive,"Actual seal E did not award ward and enable relay");
+            Check(WorldMergeProgress.Pollution==100 && StorySlots.Running.checkpoint==StoryCheckpoint.Relay,"Seal advances checkpoint but does not replace relay repair.");
+            Check(Directory.GetFiles(Path.Combine(StorySlots.RunRoot,"ForbiddenArchive"),"*.book").Length==1,"Restoring a carried record does not duplicate it.");
+            Screenshot("02-sealed-relay");yield return Wait(.3);
+        }
+
         private static IEnumerator ReviewMenu()
         {
             yield return Until(() => Button("设置"), "Settings button unavailable", 25);
+            Check(Button("开始游戏") && Button("退出") && !Button("回忆档案") && !Button("存档"),"Fresh Chinese title has only start, settings and quit.");
             yield return Click("设置");
             Screenshot("01-chinese-settings"); yield return Wait(.3);
-            yield return Click("−");
+            yield return Click("−", uppermost:true);
             Check(WorldMergeSettings.Volume == 90 && Mathf.Abs(AudioListener.volume - .9f) < .01f, "Menu audio setting changes the actual listener volume.");
             yield return Click("English");
             yield return Until(() => Button("Controls"), "English settings did not display");
@@ -442,24 +549,15 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Click("Back");
             yield return Until(() => Button("Start Game"), "English title not displayed");
             Screenshot("04-english-title"); yield return Wait(.3);
-            yield return Click("Memory Archive");
-            yield return Until(() => Button("Practice and Repair Report"), "Archive panel unavailable");
-            Screenshot("05-memory-archive"); yield return Wait(.3);
-            yield return Click("Practice and Repair Report");
-            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Practice did not open campaign scene",25);
-            yield return Wait(1);
-            Check(!Button("Start Game") && !Button("Start Story") && !Button("开始故事"), "Practice archive contains no second story-start button.");
-            Screenshot("06-practice-archive"); yield return Wait(.3);
-            yield return Click("Main menu");
-            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Menu, "Practice archive did not return to title",20);
-            Check(StorySlots.Selected == null, "Practice and settings did not create or complete a story slot.");
+            Check(Button("Quit") && !Button("Memory Archive") && !Button("Story Slots") && !Button("New Story"), "Empty title has exactly the three intended actions and no practice entrance.");
+            Check(StorySlots.Selected == null, "Settings did not create a story slot.");
         }
 
         private static IEnumerator ReviewContinue()
         {
-            yield return Until(() => Button("继续故事"), "Cold title did not show Continue", 25);
+            yield return Until(() => Button("继续"), "Cold title did not show Continue", 25);
             Screenshot("01-continue-title"); yield return Wait(.3);
-            yield return Click("继续故事");
+            yield return Click("继续");
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Continue did not reach campaign",25);
             var campaign=Object.FindFirstObjectByType<BookCampaign>();
             yield return Until(() => campaign && campaign.MainLineRun, "The checkpoint did not resume the main story");
@@ -492,9 +590,8 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Aim(player, encounter.View, campaign.FieldTarget + Vector3.up * .8f);
             yield return Press(Key.E);
             yield return Until(() => campaign.ShowingStory, "Physical archive station did not open on E");
-            yield return PageThrough(campaign, () => campaign.CanInvestigateHall);
-            while (!Button("先调查大厅")) { yield return Click("下一格"); }
-            yield return Click("先调查大厅");
+            yield return PageThrough(campaign, () => campaign.StoryTitle.Contains("维护手册"));
+            yield return PageThrough(campaign, () => campaign.FieldActive && !campaign.ShowingStory);
             yield return Until(() => campaign.FieldActive && !campaign.ShowingStory, "Optional hall exploration did not return control");
             var shard = WorldMergeProgress.Config.shards[0];
             Vector3 shardTarget = new Vector3(shard.x, shard.y, shard.z);
@@ -527,8 +624,10 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Wait(.28);
             yield return Click("Row 0");
             Check(WorldMergeProgress.IsSelected(0), "Pointer click selects the collected shard.");
-            yield return Press(Key.Tab);
-            yield return Wait(.2);
+            Check(!Flag(purifier,"backpackOpen"), "Selecting automatically closes the backpack and returns movement.");
+            yield return Wait(.35);
+            Check(GameObject.Find("Selected shelf cue"), "Only the chosen shelf receives a visible direction marker.");
+            Screenshot("06b-selected-target");
             var shelf = WorldMergeProgress.Config.shelves[0];
             Vector3 shelfTarget = new Vector3(shelf.x, 1.1f, shelf.z);
             yield return WalkNear(player, encounter.View, shelfTarget, 2.2f);
@@ -537,7 +636,17 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Wait(.28);
             yield return Press(Key.E);
             yield return Until(() => WorldMergeProgress.IsShelfPurified(0), "E did not purify the matching shelf");
-            yield return Wait(2.4);
+            var visuals=(Array)typeof(WorldMergePurifier).GetField("shelfVisuals",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(purifier);
+            var selectedVisual=visuals.GetValue(0);
+            var field=selectedVisual.GetType().GetField("progress");
+            float first=(float)field.GetValue(selectedVisual);
+            Check(first>=0 && first<.75f,"Selected shelf begins real interpolation below its final state: " + first);
+            yield return Wait(.6);
+            float middle=(float)field.GetValue(selectedVisual);
+            Check(middle>first && middle<1,"Shelf visibly passes an intermediate restoration state: " + middle);
+            Screenshot("07b-shelf-mid-animation");
+            yield return Wait(2.1);
+            Check((float)field.GetValue(selectedVisual)==1 && !GameObject.Find("Selected shelf cue"),"Completed restoration clears selected target and reaches final visual state.");
             Screenshot("08-shelf-after");
             yield return Wait(.28);
             Check(WorldMergeProgress.Pollution == 97 && WorldMergeProgress.IsUsed(0), "First shelf visibly purifies and the matching shard is consumed; pollution is 97.");

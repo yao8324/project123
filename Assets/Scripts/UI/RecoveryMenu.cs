@@ -15,7 +15,7 @@ namespace ArcaneArchive.UI
     public sealed partial class RecoveryMenu : MonoBehaviour
     {
         private Page settingsReturnPage = Page.Menu;
-        public enum Page { Explore, Menu, Help, Settings, Gallery, Book, Reading, Upload, Search, Exit, DeepExplore, BattleResult, CombatControls, Equipment, CampaignStory, CampaignFieldPause }
+        public enum Page { Explore, Menu, Help, Settings, Gallery, Book, Reading, Upload, Search, Exit, DeepExplore, BattleResult, CombatControls, Equipment, CampaignStory, CampaignFieldPause, CampaignStoryPause }
         public ArcaneArchive.Core.KnightDefinition bookKnight;
         public TMP_FontAsset bookKnightFont;
         private ArcaneArchive.Core.BossEncounter Encounter => GetComponent<ArcaneArchive.Core.BossEncounter>();
@@ -88,6 +88,10 @@ namespace ArcaneArchive.UI
             UpdateForbiddenArchiveObjective();
             if(Campaign && Campaign.ShowingStory)
             {
+                if (CoreSealSequence.IsActive) return;
+                var keys = Keyboard.current;
+                if (keys?.escapeKey.wasPressedThisFrame == true) { HandleEscape(); return; }
+                if (CurrentPage == Page.CampaignStory && Campaign.CinematicPlaying && keys?.spaceKey.wasPressedThisFrame == true) { Campaign.SkipCurrentCinematic(); return; }
                 if(cinematicTitleGroup && Campaign.CinematicPlaying)
                 {
                     float progress=Campaign.CinematicProgress;
@@ -119,7 +123,15 @@ namespace ArcaneArchive.UI
         }
         public void HandleEscape()
         {
-            if(Campaign && Campaign.ShowingStory)return;
+            if(Campaign && Campaign.ShowingStory)
+            {
+                if (CoreSealSequence.IsActive) return;
+                if (CurrentPage == Page.Help) ShowPage(Page.Settings);
+                else if (CurrentPage == Page.Settings) ShowPage(Page.CampaignStoryPause);
+                else if (CurrentPage == Page.CampaignStoryPause) ShowPage(Page.CampaignStory);
+                else ShowPage(Page.CampaignStoryPause);
+                return;
+            }
             if(soulbinder){if(IsOpen)Resume();return;}
             if(Encounter && Encounter.IsFinished){ShowPage(Page.BattleResult);return;}
             switch(CurrentPage)
@@ -179,8 +191,8 @@ namespace ArcaneArchive.UI
             StopStoryAudio();
             if(page==Page.Explore){Resume();return;}
             if(page==Page.Settings && CurrentPage!=Page.Settings) settingsReturnPage=CurrentPage;
-            if(page==Page.Menu && Campaign && Campaign.FieldActive)page=Page.CampaignFieldPause;
-            if(page==Page.Menu && Campaign && Campaign.FilingArchive)page=Page.Upload;
+            if(page==Page.Menu && Campaign && Campaign.MainLineRun && !Encounter.IsActive)page=Page.CampaignFieldPause;
+            else if(page==Page.Menu && Campaign && Campaign.FieldActive)page=Page.CampaignFieldPause;
             HideFieldObjective();
             if(player.Bindings)player.Bindings.Cancel();
             if(page==Page.DeepExplore && (!selectedBook || !selectedBook.opensTrial))page=Page.Menu;
@@ -200,7 +212,7 @@ namespace ArcaneArchive.UI
                 if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
                 return;
             }
-            if(Campaign && Campaign.definition && (page==Page.DeepExplore || (page==Page.Menu && !Encounter.IsActive)))
+            if(Campaign && Campaign.definition && !Campaign.MainLineRun && (page==Page.DeepExplore || (page==Page.Menu && !Encounter.IsActive)))
             {
                 footer=null;
                 BuildCampaignBook();
@@ -221,13 +233,14 @@ namespace ArcaneArchive.UI
                 Panel(content,"Rule",new Vector2(0,211),new Vector2(880,1),brass);
             }
             footer=Label(inner.transform,Campaign?"":T("界面演示 · 资料功能待接入"),new Vector2(0,-256),new Vector2(800,28),15,new Color(.7f,.66f,.57f));
-            if(page!=Page.Menu && page!=Page.BattleResult && page!=Page.Equipment && page!=Page.CampaignStory && page!=Page.CampaignFieldPause)Button(inner.transform,T("返回"),new Vector2(-378,-205),new Vector2(130,40),HandleEscape);
-            if(page!=Page.BattleResult && page!=Page.CampaignStory)Button(inner.transform,"×",new Vector2(Campaign?417:450,241),new Vector2(40,36),Resume);
+            if(page!=Page.Menu && page!=Page.BattleResult && page!=Page.Equipment && page!=Page.CampaignStory && page!=Page.CampaignFieldPause && page!=Page.CampaignStoryPause)Button(inner.transform,T("返回"),new Vector2(-378,-205),new Vector2(130,40),HandleEscape);
+            if(page!=Page.BattleResult && page!=Page.CampaignStory && page!=Page.CampaignStoryPause)Button(inner.transform,"×",new Vector2(Campaign?417:450,241),new Vector2(40,36),Resume);
             switch(page)
             {
                 case Page.Menu:BuildMenu(inner.transform);break;
                 case Page.CampaignStory:BuildCampaignStory(inner.transform);break;
                 case Page.CampaignFieldPause:BuildCampaignFieldPause(content);break;
+                case Page.CampaignStoryPause:BuildStoryPause(content);break;
                 case Page.Help:BuildHelp(inner.transform);break;
                 case Page.Settings:BuildSettings(inner.transform);break;
                 case Page.Gallery:BuildGallery(inner.transform);break;
@@ -245,6 +258,7 @@ namespace ArcaneArchive.UI
         }
         private void BuildMenu(Transform p)
         {
+            if(Campaign && Campaign.MainLineRun){BuildMainPause(p,Encounter && Encounter.IsActive);return;}
             if(Encounter && Encounter.IsActive)
             {
                 Label(p,T("封印厅 · 战斗暂停"),new Vector2(0,153),new Vector2(760,50),32,brass);

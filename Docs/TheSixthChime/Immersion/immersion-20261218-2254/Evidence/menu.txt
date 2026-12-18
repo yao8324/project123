@@ -1,0 +1,24 @@
+Synthetic Unity Input System keyboard and mouse; no direct game callbacks.
+EDITOR ERROR ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <4ac0ee785b7843ea944af6fc649f4ee5>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:453)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:428)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/SearchInit.cs:109)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at /Users/bokken/build/output/unity/unity/Editor/Mono/EditorApplication.cs:407)
+
+PASS Fresh Chinese title has only start, settings and quit.
+POINTER click 设置 at (300.08, 185.93)
+POINTER click − at (686.16, 466.72)
+PASS Menu audio setting changes the actual listener volume.
+POINTER click English at (520.15, 466.72)
+PASS The language setting persists in the shared preference layer.
+POINTER click Controls at (624.50, 203.95)
+POINTER click Reset defaults at (496.44, 108.14)
+POINTER click Back at (752.56, 108.14)
+POINTER click Back at (624.50, 109.09)
+PASS Empty title has exactly the three intended actions and no practice entrance.
+PASS Settings did not create a story slot.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

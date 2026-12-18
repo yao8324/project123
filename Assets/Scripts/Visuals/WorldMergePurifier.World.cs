@@ -71,9 +71,7 @@ namespace ArcaneArchive.Visuals
         private AudioClip purifyClip;
         private float worldTime;
         private readonly List<(Light light, float intensity, Color color)> hallLights = new();
-        private Transform gateOuterLamp, gateInnerLamp;
-        private Mesh gateLitMesh;
-        private TMP_Text worldClock;
+        private ChimeHallLandmarks hallLandmarks;
         private bool hallLightsModified;
 
 
@@ -112,28 +110,7 @@ namespace ArcaneArchive.Visuals
             foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 if (light.transform.root.name.StartsWith("Milan Library", System.StringComparison.Ordinal))
                     hallLights.Add((light, light.intensity, light.color));
-            var lanternMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
-            gateLitMesh = Own(MemoryArtifactGeometry.CopperLantern(true));
-            gateOuterLamp = MakeRendererChild(worldRoot.transform, "Outer copper lantern", gateLitMesh, lanternMaterial, Vector3.one);
-            gateOuterLamp.position = new Vector3(-2.15f,.18f,3.55f);
-            gateInnerLamp = MakeRendererChild(worldRoot.transform, "Inner copper lantern", Own(MemoryArtifactGeometry.CopperLantern(false)), lanternMaterial, Vector3.one);
-            gateInnerLamp.position = new Vector3(-2.65f,.18f,3.55f);
-            var clockMesh = new WorldMergeMeshBuilder();
-            clockMesh.Ring(Vector3.zero,.56f,.06f,0,360,new Color(.88f,.67f,.35f),48);
-            var clockFrame = MakeRendererChild(worldRoot.transform,"Tower clock frame",Own(clockMesh.Build("Tower clock frame")),lanternMaterial,Vector3.one);
-            clockFrame.position=new Vector3(0,3.4f,3.48f);
-            var clockText = new GameObject("Tower clock reading",typeof(TextMeshPro));
-            clockText.transform.SetParent(clockFrame,false);
-            clockText.transform.localRotation=Quaternion.Euler(0,180,0);
-            clockText.transform.localPosition=new Vector3(0,0,.035f);
-            clockText.transform.localScale=Vector3.one*.17f;
-            worldClock=clockText.GetComponent<TMP_Text>();
-            worldClock.font=Own(LibraryFonts.Create());
-            worldClock.fontSize=4;
-            worldClock.rectTransform.sizeDelta=new Vector2(5,2);
-            worldClock.alignment=TextAlignmentOptions.Center;
-            worldClock.color=new Color(.98f,.85f,.57f);
-            worldClock.text="05:50";
+            hallLandmarks = ChimeHallLandmarks.Create(worldRoot.transform, 0, StorySlots.Clock(StorySlots.Running), false);
             BuildParticles();
             BuildAudio();
             builtWorld = true;
@@ -151,9 +128,9 @@ namespace ArcaneArchive.Visuals
             }
             hallLightsModified = true;
             string clock = StorySlots.Clock(StorySlots.Running);
-            if (worldClock && worldClock.text != clock) worldClock.text = clock;
+            if (hallLandmarks) hallLandmarks.SetState(clock, repair >= .85f);
             if (hudClock && hudClock.text != clock) hudClock.text = clock;
-            if (gateInnerLamp && repair >= .85f) gateInnerLamp.GetComponent<MeshFilter>().sharedMesh = gateLitMesh;
+
         }
 
         private void RestoreHallLights()
@@ -359,6 +336,20 @@ namespace ArcaneArchive.Visuals
             b.Beam(new Vector3(0f, 2.08f, 0.005f), new Vector3(1.62f, 0.08f, 0.49f), woodLight);
             b.Beam(new Vector3(0f, 2.15f, 0.005f), new Vector3(1.5f, 0.06f, 0.41f), woodLight);
             b.Beam(new Vector3(0f, 0.012f, 0.225f), new Vector3(1.46f, 0.024f, 0.02f), brass);
+            // Rounded-looking stepped moulding, a narrow brass inlay and carved ribs connect to the real hall cabinet style.
+            foreach(float x in new[]{-.72f,.72f})
+            {
+                b.Beam(new Vector3(x,1.07f,.22f),new Vector3(.055f,1.88f,.045f),woodLight);
+                b.Beam(new Vector3(x,1.07f,.25f),new Vector3(.019f,1.70f,.016f),brass);
+                b.Beam(new Vector3(x,.16f,.23f),new Vector3(.11f,.15f,.07f),woodDark);
+                b.Beam(new Vector3(x,1.99f,.23f),new Vector3(.11f,.15f,.07f),woodDark);
+            }
+            foreach(float y in new[]{.21f,.82f,1.44f,2.06f})
+            {
+                b.Beam(new Vector3(0,y,.218f),new Vector3(1.47f,.039f,.052f),woodLight);
+                b.Beam(new Vector3(0,y+.014f,.248f),new Vector3(1.39f,.009f,.012f),brass);
+            }
+            b.Beam(new Vector3(0,2.15f,.21f),new Vector3(1.43f,.047f,.065f),woodDark);
             // Lamp stem.
             b.Beam(new Vector3(0.5f, 2.24f, 0.02f), new Vector3(0.09f, 0.1f, 0.09f), brass);
             b.Beam(new Vector3(0.5f, 2.4f, 0.02f), new Vector3(0.035f, 0.26f, 0.035f), brass);
@@ -439,6 +430,11 @@ namespace ArcaneArchive.Visuals
             }
             if (!restored)
             {
+                // Failed joinery and fallen pages, kept near the shelf rather than blocking navigation.
+                var splinter=new Color(.29f,.17f,.10f);
+                b.Beam(new Vector3(-.58f,.37f,.20f),new Vector3(.16f,.47f,.04f),splinter,-24);
+                b.Beam(new Vector3(.64f,1.16f,.22f),new Vector3(.10f,.44f,.035f),splinter,31);
+                b.Beam(new Vector3(-.46f,.055f,.49f),new Vector3(.36f,.06f,.09f),splinter,9);
                 // A fallen book and loose pages on the floor in front of the shelf.
                 b.Beam(new Vector3(0.2f, 0.035f, 0.62f), new Vector3(0.34f, 0.055f, 0.24f), new Color(0.55f, 0.34f, 0.22f), 0.32f);
                 b.Beam(new Vector3(0.34f, 0.032f, 0.7f), new Vector3(0.18f, 0.01f, 0.12f), page, -0.6f);
@@ -586,7 +582,8 @@ namespace ArcaneArchive.Visuals
                 {
                     var shelf = shelfVisuals[s];
                     if (shelf == null) continue;
-                    float target = hoverShelf == s && !BlocksGameMenu && CanInteract ? (hoverReady ? 1f : 0.4f) : 0f;
+                    bool selected = WorldMergeProgress.IsSelected(config.ShardIndexForShelf(s));
+                    float target = !BlocksGameMenu && CanInteract ? (hoverShelf == s ? (hoverReady ? 1f : .4f) : selected ? .7f : 0f) : 0f;
                     shelf.highlight = Mathf.MoveTowards(shelf.highlight, target, dt * 5f);
                     if (shelf.animating)
                     {

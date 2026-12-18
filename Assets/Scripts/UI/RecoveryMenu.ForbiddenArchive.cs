@@ -42,6 +42,8 @@ namespace ArcaneArchive.UI
         }
 
         private static string MemoryCircleName => T("记忆上传阵");
+        private const string StoryRecordTitle = "现场记忆";
+        private const string StoryRecordText = "井底三处锚点已关闭，残留灵魂已处理。\n门外只有一盏灯。你那边呢？";
         private bool StoryArchive => Campaign && Campaign.MainLineRun && Campaign.FilingArchive;
         internal bool ArchiveGuidanceActive => archiveExploration;
         internal bool IsCarryingArchiveBook => sealStand && sealStand.IsPending;
@@ -167,6 +169,28 @@ namespace ArcaneArchive.UI
             footer.text = T("支持 UTF-8 TXT / Markdown · 每个文件最多 256 KB");
         }
 
+        internal void RestoreCarriedStoryRecord(bool expected)
+        {
+            if (!StoryArchive || !archiveShelf) return;
+            try
+            {
+                var record = Archive.Search(StoryRecordTitle).Find(book => book.Title == StoryRecordTitle && book.Text == StoryRecordText);
+                if (record == null)
+                {
+                    if (expected) SetArchiveStatus(ArcaneArchive.Core.LibraryLanguage.L("现场记录未找到，可重新确认。", "Field record could not be read. You may confirm it again."));
+                    return;
+                }
+                pendingForbiddenBook = record;
+                if (record.IsSealed)
+                {
+                    if (Campaign.UnlockArchiveWard()) Campaign.AdvanceAfterArchive();
+                    return;
+                }
+                OnArchiveImported(true);
+            }
+            catch (Exception error) when (IsArchiveError(error)) { SetArchiveStatus(error.Message); }
+        }
+
         private void ImportArchiveSample()
         {
             if (!AtMemoryCircle) return;
@@ -174,7 +198,7 @@ namespace ArcaneArchive.UI
             {
                 try
                 {
-                    pendingForbiddenBook = Archive.ImportSample("现场记忆", "井底三处锚点已关闭，残留灵魂已处理。\n门外只有一盏灯。你那边呢？", out var existed);
+                    pendingForbiddenBook = Archive.ImportSample(StoryRecordTitle, StoryRecordText, out var existed);
                     OnArchiveImported(existed);
                 }
                 catch (Exception exception) when (IsArchiveError(exception)) { SetArchiveStatus(exception.Message); }
@@ -223,6 +247,7 @@ namespace ArcaneArchive.UI
             archiveStatus = existed ? T("馆藏已有这段记忆，已找到原书。") : T("记忆已凝成禁书。");
             sealStand = archiveShelf;
             sealStand.StartVisit(SealCarriedBook);
+            if (StoryArchive) ArcaneArchive.Core.StorySlots.Record(ArcaneArchive.Core.StoryCheckpoint.ArchiveCarried, Campaign.ChapterIndex, false);
             refreshRouteAt = 0;
             bookManifestedAt = Time.unscaledTime;
             Resume();

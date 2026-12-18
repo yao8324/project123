@@ -123,6 +123,14 @@ namespace ArcaneArchive.UI
                 card.localScale=Vector3.one*Mathf.Lerp(.968f,1,p);
             }
             if(!overlay) return;
+            if(inRestoredHall)
+            {
+                overlay.gameObject.SetActive(false);
+                runway.gameObject.SetActive(false);
+                HideStardust();
+                AnimateDocent(false);
+                return;
+            }
             bool show=!modal && !handlingBook && !seated && !seatMoving;
             overlay.gameObject.SetActive(show && !cleanShot);
             if (show) { UpdateMist(); UpdateWingStory(); }

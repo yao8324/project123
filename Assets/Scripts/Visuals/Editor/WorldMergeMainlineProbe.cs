@@ -307,7 +307,9 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => campaign.FieldActive, "archive station appears", 10f);
             yield return PressRelayAndCheck(campaign, player, "m3_archive", 100);
             yield return AdvanceStory(campaign, "m4_archive_panel"); // Archive -> Manual
-            yield return AdvanceStory(campaign, "m5_manual");         // Manual -> chapter 1 briefing (cinematic)
+            yield return AdvanceStory(campaign, "m5_manual");
+            yield return Until(() => campaign.FieldActive && !campaign.ShowingStory, "Manual closes into exploration with well entrance",10f);
+            yield return PressRelayAndCheck(campaign,player,"m5_well",100);
             yield return AdvanceStory(campaign, "m5b_briefing");      // Briefing -> Soulbinder external scene
             Log("chapter 1 started: pollution=" + WorldMergeProgress.Pollution);
 
@@ -333,7 +335,7 @@ namespace ArcaneArchive.Visuals.Editor
             }
             if (level == null) throw new TimeoutException("Soulbinder chapter did not load");
             Log("soulbinder loaded: started=" + level.Started + " automated=" + level.Automated);
-            level.Automated = true;
+            level.Automated = false;
             // Preserve the active story slot checkpoint path.
             yield return WaitReal(1.2f);
             yield return Shot("m6_ch1_soulbinder");
@@ -341,7 +343,11 @@ namespace ArcaneArchive.Visuals.Editor
             double skipEnd = Time.realtimeSinceStartupAsDouble + 6;
             while (level && !level.DefeatPlaying && !level.ConsoleOpen && Time.realtimeSinceStartupAsDouble < skipEnd) yield return null;
             Log("soulbinder skip: defeatPlaying=" + level.DefeatPlaying + " console=" + level.ConsoleOpen + " defeat=" + level.Model.Phase);
-            yield return Until(() => level != null && level.ConsoleOpen, "Soulbinder skip reaches the soul console", 25f);
+            yield return Until(() => level != null && !level.DefeatPlaying && level.Model.Phase == EncounterPhase.Won, "Soulbinder skip leaves a won battlefield",25f);
+            Check(!level.ConsoleOpen && level.Record.decision=="Pending" && WorldMergeProgress.Pollution==100,"Skip does not open the console or decide souls automatically");
+            var consoleFeet=level.console.position-Vector3.forward*2.3f;consoleFeet.y=.12f;
+            Check(level.player.TryReturnToSpawn(consoleFeet,Quaternion.identity),"Fixture positions at north console");yield return WaitReal(.4f);yield return Press(Key.E);
+            yield return Until(() => level.ConsoleOpen, "E opens the north console",10f);
             yield return Shot("m7_ch1_console");
             level.Choose("Contract");
             Check(level.Record.decision == "Contract" && level.Record.assistTokens == 1, "Contract choice records exactly one future assistance entitlement");
@@ -388,25 +394,17 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => encounter.IsActive, "chapter 2 encounter begins", 20f);
             yield return WaitReal(1.4f);
             yield return Shot("m12_ch2_combat");
-            yield return Press(Key.F6, 4);
-            double winEnd = Time.realtimeSinceStartupAsDouble + 3;
-            while (Time.realtimeSinceStartupAsDouble < winEnd && !encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won) yield return null;
-            if (!encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won)
-            {
-                Log("first F6 in chapter 2 had no effect; opening pause menu and retrying like the skip regression");
-                Object.FindFirstObjectByType<RecoveryMenu>().Open();
-                yield return null;
-                yield return Press(Key.F6, 4);
-            }
-            yield return Until(() => encounter.FightSkipped && encounter.CurrentState == BossEncounter.State.Won,
-                "chapter 2 fight skips to victory", 20f);
-            yield return Until(() => !encounter.DefeatPlaying, "chapter 2 defeat animation ends", 20f);
-            yield return WaitReal(0.5f);
+            yield return Press(Key.Escape);
+            yield return Until(() => FindButton("跳过本场战斗"), "Battle pause exposes current fight skip", 10f);
+            yield return Shot("m12b_pause_skip");
+            FindButton("设置").onClick.Invoke(); yield return WaitReal(.35f);
+            yield return Press(Key.F6);
+            Check(!encounter.FightSkipped,"F6 cannot skip while settings is open");
+            yield return Press(Key.Escape); yield return Until(()=>FindButton("跳过本场战斗"),"Back to battle pause");
+            FindButton("跳过本场战斗").onClick.Invoke();
+            yield return Until(() => campaign.ShowingStory && campaign.Victories == 2, "Pause skip reaches chapter 2 aftermath", 25f);
+            Check(encounter.FightSkipped,"Pause button uses the encounter skip action");
             yield return Shot("m13_ch2_result");
-            var resultButton = FindButton("查看战后记录") ?? FindButton("查看战后剧情") ?? FindButtonContaining("查看战后");
-            Check(resultButton, "Chapter 2 skip reaches the battle result page");
-            resultButton.onClick.Invoke();
-            yield return Until(() => campaign.ShowingStory && campaign.Victories == 2, "chapter 2 aftermath", 15f);
             Log("chapter 2 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
                 " story=[" + campaign.StoryTitle + "]");
             yield return AdvanceStory(campaign, "m14_ch2_aftermath"); // Aftermath -> repair field
@@ -420,23 +418,9 @@ namespace ArcaneArchive.Visuals.Editor
             yield return WaitReal(1.2f);
             yield return Shot("m17_ch3_knight");
             yield return Press(Key.F6, 4);
-            double kEnd = Time.realtimeSinceStartupAsDouble + 3;
-            while (Time.realtimeSinceStartupAsDouble < kEnd && !encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won) yield return null;
-            if (!encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won)
-            {
-                Log("first F6 in chapter 3 had no effect; calling Finish(false) and retrying");
-                encounter.Finish(false);
-                yield return null;
-                yield return Press(Key.F6, 4);
-            }
-            yield return Until(() => encounter.FightSkipped && encounter.CurrentState == BossEncounter.State.Won,
-                "chapter 3 fight skips to victory", 20f);
-            yield return Until(() => !encounter.DefeatPlaying, "chapter 3 defeat animation ends", 20f);
-            yield return WaitReal(0.5f);
-            resultButton = FindButton("查看战后记录") ?? FindButton("查看战后剧情") ?? FindButtonContaining("查看战后");
-            Check(resultButton, "Chapter 3 skip reaches the battle result page");
-            resultButton.onClick.Invoke();
-            yield return Until(() => campaign.ShowingStory && campaign.Victories == 3, "chapter 3 aftermath", 15f);
+            yield return Until(() => campaign.ShowingStory && campaign.Victories == 3, "F6 reaches chapter 3 aftermath", 30f);
+            Check(encounter.FightSkipped,"F6 uses the active avatar fight skip action");
+            yield return Shot("m17b_ch3_aftermath");
             Log("chapter 3 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
                 " story=[" + campaign.StoryTitle + "]");
             yield return AdvanceStory(campaign, "m18_ch3_aftermath"); // Aftermath -> repair field
@@ -484,13 +468,24 @@ namespace ArcaneArchive.Visuals.Editor
             yield return WaitReal(6f);
             Check(!FindButton("接续《纸桥》"), "Recovered library waits for player invitation");
             yield return Press(Key.E);
+            Check(!FindButton("接续《纸桥》"),"E away from the register does not open a global panel");
+            var restoredDesk=GameObject.Find("Recovered registration desk");
+            Check(restoredDesk,"Recovered hall has the physical register and shared architecture");
+            var visitor=Object.FindFirstObjectByType<FirstPersonController>();
+            var registerApproach=restoredDesk.transform.position+new Vector3(0,.06f,1.65f);
+            Check(visitor.TryReturnToSpawn(registerApproach,Quaternion.Euler(0,180,0)),"Fixture places visitor near the register");
+            yield return WaitReal(.35f);
+            yield return Press(Key.E);
             yield return Until(() => FindButton("接续《纸桥》") != null, "recovered library entrance panel", 12f);
             yield return WaitReal(0.4f);
             yield return Shot("m25_recovered_menu");
             Log("recovered library: buttons=" + string.Join(",", Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Select(b => b.GetComponentInChildren<TMP_Text>()?.text ?? b.name).Where(t => !string.IsNullOrEmpty(t)).Distinct().Take(14)));
-            Check(FindButton("我的馆藏") && FindButton("浏览示例") && FindButton("返回主菜单"),
-                "Recovered library shows the original entrance choices without clearing the collection");
+            Check(FindButton("其他馆藏") && FindButton("返回大厅") && !FindButton("返回主菜单"),"Recovered register has the two intended collection actions and return");
+            FindButton("接续《纸桥》").onClick.Invoke();
+            yield return Until(()=>!restoredDesk.activeInHierarchy,"Register opens the existing searchable exhibition wing",12f);
+            yield return WaitReal(.5f);
+            yield return Shot("m26_exhibition_wing");
             Check(WorldMergeProgress.Pollution == 0 && File.Exists(WorldMergeProgress.SaveFilePath),
                 "Final pollution 0 is persisted on disk");
             Log("final: pollution=" + WorldMergeProgress.Pollution + " save=" + File.ReadAllText(WorldMergeProgress.SaveFilePath).Replace("\n", " ").Replace("\r", ""));

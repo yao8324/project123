@@ -8,7 +8,8 @@ namespace ArcaneArchive.Core
 {
     public enum StoryCheckpoint
     {
-        Opening, Prologue, Hall, Archive, Manual, Briefing, Aftermath, FilingMemory, Relay, RelayStory, Ending, Complete
+        Opening, Prologue, Hall, Archive, Manual, Briefing, Aftermath, FilingMemory, Relay, RelayStory, Ending, Complete,
+        WellEntrance, SoulConsole, ArchiveCarried, CoreTrace
     }
 
     [Serializable]
@@ -26,6 +27,9 @@ namespace ArcaneArchive.Core
     public static class StorySlots
     {
         private static StorySlot running;
+        private static bool pendingSave;
+        public static string WriteError { get; private set; }
+        public static int UnreadableCount { get; private set; }
         private static string practiceRoot;
         private static string Folder => Path.Combine(LibraryDataPaths.Root, "Stories");
         private static string SelectedPath => Path.Combine(Folder, "selected-slot.txt");
@@ -41,7 +45,7 @@ namespace ArcaneArchive.Core
                 ReadError = null;
                 if (!File.Exists(SelectedPath)) return null;
                 try { return Read(File.ReadAllText(SelectedPath).Trim()); }
-                catch (Exception error) when (error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
+                catch (Exception error) when (IsStorageError(error))
                 {
                     ReadError = error.Message;
                     return null;
@@ -55,8 +59,16 @@ namespace ArcaneArchive.Core
             Save(slot);
             Select(slot.id);
             running = slot;
+            pendingSave = false;
+            WriteError = null;
             practiceRoot = null;
             return slot;
+        }
+
+        public static bool TryCreate(out StorySlot slot)
+        {
+            try { slot = Create(); return true; }
+            catch (Exception error) when (IsStorageError(error)) { WriteError = error.Message; slot = null; return false; }
         }
 
         public static bool ContinueSelected()
@@ -64,6 +76,8 @@ namespace ArcaneArchive.Core
             var slot = Selected;
             if (slot == null) return false;
             running = slot;
+            pendingSave = false;
+            WriteError = null;
             practiceRoot = null;
             return true;
         }
@@ -75,15 +89,26 @@ namespace ArcaneArchive.Core
             WriteAtomic(SelectedPath, id);
         }
 
+        public static bool TrySelect(string id)
+        {
+            try { Select(id); WriteError = null; return true; }
+            catch (Exception error) when (IsStorageError(error)) { WriteError = error.Message; return false; }
+        }
+
         public static IReadOnlyList<StorySlot> All()
         {
+            UnreadableCount = 0;
             if (!Directory.Exists(Folder)) return Array.Empty<StorySlot>();
             var slots = new List<StorySlot>();
-            foreach (string directory in Directory.GetDirectories(Folder))
+            string[] directories;
+            try { directories = Directory.GetDirectories(Folder); }
+            catch (Exception error) when (IsStorageError(error)) { ReadError = error.Message; UnreadableCount = 1; return slots; }
+            foreach (string directory in directories)
             {
                 try { slots.Add(Read(Path.GetFileName(directory))); }
-                catch (Exception error) when (error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
+                catch (Exception error) when (IsStorageError(error))
                 {
+                    UnreadableCount++;
                     // Keep corrupt directories available for recovery. Never guess their chapter from pollution.
                     Debug.LogWarning("[The Sixth Chime] Story slot cannot be read: " + Path.GetFileName(directory));
                 }
@@ -91,23 +116,50 @@ namespace ArcaneArchive.Core
             return slots.OrderByDescending(slot => slot.created, StringComparer.Ordinal).ToArray();
         }
 
-        public static void Record(StoryCheckpoint checkpoint, int chapter, bool ward)
+        public static bool Record(StoryCheckpoint checkpoint, int chapter, bool ward)
         {
-            if (running == null || running.checkpoint == StoryCheckpoint.Complete) return;
-            var next = new StorySlot { id = running.id, created = running.created, checkpoint = checkpoint, chapter = chapter, ward = ward };
-            Save(next);
-            running = next;
+            if (running == null) return false;
+            if (running.checkpoint == StoryCheckpoint.Complete) return Flush();
+            running = new StorySlot { id = running.id, created = running.created, checkpoint = checkpoint, chapter = chapter, ward = ward };
+            pendingSave = true;
+            return Flush();
         }
+
+        /// <summary>Retry the current checkpoint atomically. The previous durable checkpoint survives a failure.</summary>
+        public static bool Flush()
+        {
+            if (!pendingSave || running == null) return true;
+            try
+            {
+                Save(running);
+                pendingSave = false;
+                WriteError = null;
+                return true;
+            }
+            catch (Exception error) when (IsStorageError(error))
+            {
+                WriteError = error.Message;
+                Debug.LogWarning("[The Sixth Chime] Story checkpoint remains unsaved: " + error.GetType().Name);
+                return false;
+            }
+        }
+
+        private static bool IsStorageError(Exception error) => error is IOException || error is InvalidDataException ||
+            error is ArgumentException || error is UnauthorizedAccessException || error is NotSupportedException;
 
         public static void BeginPractice()
         {
             running = null;
+            pendingSave = false;
+            WriteError = null;
             practiceRoot = Path.Combine(LibraryDataPaths.Root, "Practice", Guid.NewGuid().ToString("N"));
         }
 
         public static void EndRun()
         {
             running = null;
+            pendingSave = false;
+            WriteError = null;
             practiceRoot = null;
         }
 
@@ -122,15 +174,19 @@ namespace ArcaneArchive.Core
         public static string Describe(StorySlot slot)
         {
             if (slot == null) return "";
-            string chapter = LibraryLanguage.L("第 " + (slot.chapter + 1) + " 章", "Chapter " + (slot.chapter + 1));
+            string battle = slot.chapter switch { 0 => LibraryLanguage.L("井底", "The Well"), 1 => LibraryLanguage.L("封锁环", "Lock Ring"), _ => LibraryLanguage.L("圣堂", "Sanctuary") };
             string node = slot.checkpoint switch
             {
                 StoryCheckpoint.Opening => LibraryLanguage.L("IRIS 求救", "IRIS's call"),
                 StoryCheckpoint.Prologue => LibraryLanguage.L("灾变档案", "Disaster record"),
                 StoryCheckpoint.Hall => LibraryLanguage.L("寻找维护手册", "Find the maintenance manual"),
                 StoryCheckpoint.Archive or StoryCheckpoint.Manual => LibraryLanguage.L("维护手册", "Maintenance manual"),
-                StoryCheckpoint.Briefing => LibraryLanguage.L("战斗前", "Before battle"),
-                StoryCheckpoint.Aftermath => LibraryLanguage.L("战后记录", "After the battle"),
+                StoryCheckpoint.WellEntrance => LibraryLanguage.L("井口 · 准备下井", "Well entrance"),
+                StoryCheckpoint.SoulConsole => LibraryLanguage.L("井底 · 北侧控制台", "Well · North console"),
+                StoryCheckpoint.ArchiveCarried => LibraryLanguage.L("大厅 · 手持现场记录", "Hall · Carrying field record"),
+                StoryCheckpoint.CoreTrace => LibraryLanguage.L("核心 · 最后一笔", "Core · The last stroke"),
+                StoryCheckpoint.Briefing => battle,
+                StoryCheckpoint.Aftermath => battle + LibraryLanguage.L(" · 战后", " · After the battle"),
                 StoryCheckpoint.FilingMemory => LibraryLanguage.L("封藏现场记忆", "Archive the field memory"),
                 StoryCheckpoint.Relay => LibraryLanguage.L("中继站前", "Before the relay"),
                 StoryCheckpoint.RelayStory => LibraryLanguage.L("中继站已接通", "Relay restored"),
@@ -138,7 +194,7 @@ namespace ArcaneArchive.Core
                 StoryCheckpoint.Complete => LibraryLanguage.L("辉煌的图书馆", "The Glorious Library"),
                 _ => ""
             };
-            return slot.checkpoint == StoryCheckpoint.Complete ? node : chapter + " · " + node;
+            return node;
         }
 
         private static StorySlot Read(string id)
@@ -165,11 +221,27 @@ namespace ArcaneArchive.Core
             try
             {
                 File.WriteAllText(temp, contents);
+#if UNITY_EDITOR
+                if (failWriteForTest) { LibraryDataPaths.RequireIsolatedTestRoot(); throw new IOException("Synthetic write failure"); }
+#endif
                 if (File.Exists(path)) File.Replace(temp, path, null);
                 else File.Move(temp, path);
             }
-            finally { if (File.Exists(temp)) File.Delete(temp); }
+            finally
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); }
+                catch (Exception error) when (IsStorageError(error)) { Debug.LogWarning("Could not remove a temporary story checkpoint."); }
+            }
         }
+
+#if UNITY_EDITOR
+        private static bool failWriteForTest;
+        public static void SetWriteFailureForTest(bool value)
+        {
+            LibraryDataPaths.RequireIsolatedTestRoot();
+            failWriteForTest = value;
+        }
+#endif
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset() => EndRun();
