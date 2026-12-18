@@ -57,3 +57,7 @@
 ## 冻结与续作
 
 本轮五小时额度剩余约 15–16% 时冻结功能，进入 Windows 构建和 GitHub 交接。Phase 0/1 主要实际编辑器回归，Phase 2 同源双馆及三书架的阶段性实现已经完成；主线快速集成与恢复后的实际登记冷启已通过。完整 Phase 2 高品质视觉和连续展廊过渡、性能统计仍需继续；Phase 3 的精细美术和音频、Phase 4 正常三战与现场记忆简化、Phase 5 三维高潮与签字原子化、Phase 6 全部馆藏和报告、Phase 7 Windows R1–R6 全路线均有未完成或未验事项。不得将 WIP 当最终验收版。
+
+## 本轮打包交接
+
+- Windows x64 构建 `win64-20261218-233858` 成功，0 Errors。完整 ZIP `TheSixthChime_Immersion_Windows_x64_WIP_20261218.zip`，1047656397 bytes，完整性与中文 TXT 文件名检查通过。SHA-256 `c02032b8867a333ee3f8fb85d6fb40337d8be246fe01d5b47661c1db0914e4d6`。macOS 无原生 Windows 运行环境，正式 R1–R6 仍未通过验收。
