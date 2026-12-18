@@ -34,6 +34,7 @@ namespace ArcaneArchive.Core
         // Bedroom computer or its virtual desktop: returning leads back to the bedroom.
         public static void EnterRiftwatch()
         {
+            StorySlots.BeginPractice();
             enteredFromBedroom = true;
             enteredFromMenu = false;
             arrival = Arrival.None;
@@ -43,6 +44,7 @@ namespace ArcaneArchive.Core
         // Free-experience entry from the main menu: the corrupted library's own book page, returning to the menu.
         public static void EnterRiftwatchFromMenu()
         {
+            StorySlots.BeginPractice();
             enteredFromBedroom = false;
             enteredFromMenu = true;
             arrival = Arrival.None;
@@ -59,6 +61,7 @@ namespace ArcaneArchive.Core
 
         public static void ReturnToMenu()
         {
+            StorySlots.EndRun();
             enteredFromBedroom = false;
             enteredFromMenu = false;
             arrival = Arrival.None;

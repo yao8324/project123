@@ -33,6 +33,7 @@ namespace ArcaneArchive.Core
         {
             if(!FilingArchive || ArchiveWardUnlocked)return false;
             ArchiveWardUnlocked=true;
+            if(mainLine) StorySlots.Record(StoryCheckpoint.FilingMemory, ChapterIndex, true);
             return true;
         }
         internal bool AdvanceAfterArchive()
@@ -40,7 +41,7 @@ namespace ArcaneArchive.Core
             if(!FilingArchive || !ArchiveWardUnlocked)return false;
             FilingArchive=false;
             menu.ResetForbiddenArchiveVisit();
-            return BeginField(false);
+            return BeginField(false, true);
         }
 
         public bool Sequential { get; private set; }
@@ -51,24 +52,27 @@ namespace ArcaneArchive.Core
         public bool CinematicPlaying { get; private set; }
         public float CinematicProgress => CinematicPlaying
             ? Mathf.Clamp01(cinematicElapsed / CinematicDuration) : 1;
-        public bool HasReport => File.Exists(reportPath);
+        private string ReadableReportPath => LibraryDataPaths.ReadPath(mainLine ? reportPath : StorySlots.SelectedReportPath);
+        public bool HasReport => !string.IsNullOrEmpty(reportPath) && File.Exists(ReadableReportPath);
         public string ContinueLabel => step switch
         {
             StoryStep.Prologue => T("进入守望塔大厅"),
             StoryStep.Archive => T("查阅维护手册"),
-            StoryStep.Manual => T("前往修复现场"),
+            StoryStep.Manual => LibraryLanguage.L("前往井底", "Enter the Well"),
             StoryStep.RelayComic => ChapterIndex == definition.chapters.Length - 1 ? T("完成核心封印") : T("前往下一处裂隙"),
-            StoryStep.Ending or StoryStep.Report => T("回到书页"),
+            StoryStep.Ending => mainLine ? LibraryLanguage.L("迎接天亮", "Welcome the Dawn") : T("回到书页"),
+            StoryStep.Report => T("回到书页"),
             StoryStep.Aftermath when Sequential && !string.IsNullOrEmpty(Chapter.repairTask) => T("返回大厅修复"),
             _ => T("继续")
         };
         public bool ReturnsToBook => step == StoryStep.Ending || step == StoryStep.Report;
-        internal bool UsesPagedComic => step == StoryStep.Archive || step == StoryStep.RelayComic || step == StoryStep.Ending;
+        internal bool UsesPagedComic => true;
+        public bool CanInvestigateHall => mainLine && ShowingStory && step == StoryStep.Manual;
 
         public bool FieldActive => fieldStation;
         public Vector3 FieldTarget => fieldStation ? fieldStation.transform.position : transform.position;
         public bool FieldStationReachable => CanReachFieldStation();
-        public string FieldObjective => findingManual ? T("寻找维护手册") : T(Chapter?.repairTask);
+        public string FieldObjective => findingManual ? (investigatingHall ? LibraryLanguage.L("调查大厅，准备好后返回档案台", "Explore the hall, then return to the archive desk") : T("寻找维护手册")) : T(Chapter?.repairTask);
         public string FieldDetail => findingManual ? T("沿大厅进入，找到发光档案台旁的修复领队。") : T(Chapter?.repairDetail);
 
         BossEncounter encounter;
@@ -76,6 +80,7 @@ namespace ArcaneArchive.Core
         CampaignFieldStation fieldStation;
         InputAction fieldInteract;
         bool findingManual;
+        bool investigatingHall;
         RecoveryMenu menu;
         StoryStep step;
         int lastActionFrame = -1;
@@ -93,7 +98,7 @@ namespace ArcaneArchive.Core
             encounter = GetComponent<BossEncounter>();
             player = GetComponent<FirstPersonController>();
             menu = GetComponent<RecoveryMenu>();
-            reportPath = Path.Combine(Application.persistentDataPath, "Riftwatch", "seal-repair-report.txt");
+            reportPath = Path.Combine(StorySlots.RunRoot, "Riftwatch", "seal-repair-report.txt");
         }
 
         void Start()
@@ -101,14 +106,52 @@ namespace ArcaneArchive.Core
             if (!definition || !definition.book) return;
             bool entranceReady = menu.TryReturnToCampaignEntrance();
             // Main-line handoff: consume the one-shot arrival before the cover can show, and fall back to the cover if it fails.
-            if (MemoryLibraryFlow.ConsumeMainStoryArrival() && entranceReady && StartChapter(0, true, true))
+            if (MemoryLibraryFlow.ConsumeMainStoryArrival() && entranceReady && ResumeMainStory())
                 return;
             menu.ShowBook(definition.book);
+        }
+
+        private bool ResumeMainStory()
+        {
+            var saved = StorySlots.Running;
+            if (saved == null) return StartChapter(0, true, true);
+            if (saved.checkpoint == StoryCheckpoint.Opening || saved.checkpoint == StoryCheckpoint.Prologue)
+                return StartChapter(0, true, true);
+            if (saved.checkpoint == StoryCheckpoint.Complete) return false;
+            mainLine = Sequential = true;
+            ChapterIndex = saved.chapter;
+            ArchiveWardUnlocked = saved.ward;
+            Victories = ChapterIndex;
+            if (saved.checkpoint == StoryCheckpoint.Aftermath || saved.checkpoint == StoryCheckpoint.FilingMemory ||
+                saved.checkpoint == StoryCheckpoint.Relay || saved.checkpoint == StoryCheckpoint.RelayStory || saved.checkpoint == StoryCheckpoint.Ending)
+                Victories++;
+            switch (saved.checkpoint)
+            {
+                case StoryCheckpoint.Hall: return BeginField(true);
+                case StoryCheckpoint.Archive: Show(definition.archiveTitle, definition.archiveIntro, StoryStep.Archive); break;
+                case StoryCheckpoint.Manual: Show(definition.manualTitle, definition.manual, StoryStep.Manual); break;
+                case StoryCheckpoint.Briefing: ShowBriefing(); break;
+                case StoryCheckpoint.Aftermath: Show(T(Chapter.title) + T(" · 战后"), Chapter.aftermath, StoryStep.Aftermath); break;
+                case StoryCheckpoint.FilingMemory:
+                    if (saved.ward) return BeginField(false);
+                    FilingArchive = true;
+                    menu.BeginArchiveExploration();
+                    break;
+                case StoryCheckpoint.Relay: return BeginField(false);
+                case StoryCheckpoint.RelayStory: Show(Chapter.relayComicTitle, Chapter.repairDetail, StoryStep.RelayComic); break;
+                case StoryCheckpoint.Ending:
+                    Complete = true;
+                    Show(definition.endingTitle, definition.ending, StoryStep.Ending);
+                    break;
+                default: return false;
+            }
+            return true;
         }
 
         void Update()
         {
             if (!fieldStation || menu.IsOpen || !player.Bindings) return;
+            if (WorldMergePurifier.BlocksGameMenu) { menu.HideFieldObjective(); return; }
             bool reachable = CanReachFieldStation();
             string key=player.Bindings.Display("Interact");
             string action=findingManual?T("查阅维护手册"):T(Chapter.repairTask);
@@ -121,7 +164,7 @@ namespace ArcaneArchive.Core
 
         void OnFieldInteract(InputAction.CallbackContext context)
         {
-            if(!player.Bindings.SuppressInputThisFrame && !ArcaneArchive.Visuals.WorldMergePurifier.ClaimsInteract)
+            if(!player.Bindings.SuppressInputThisFrame && CanReachFieldStation())
                 TryUseFieldStation();
         }
 
@@ -130,15 +173,17 @@ namespace ArcaneArchive.Core
             if(!fieldStation || !player.Bindings || !player.GameplayInputEnabled || menu.IsOpen)
                 return false;
             Vector3 displacement=transform.position-FieldTarget;
+            if (findingManual && encounter.View && Vector3.Angle(encounter.View.transform.forward,
+                    FieldTarget + Vector3.up*.8f - encounter.View.transform.position)>45f) return false;
             return Mathf.Abs(displacement.y)<.9f &&
                 displacement.x*displacement.x+displacement.z*displacement.z<=2.1f*2.1f &&
                 ArcaneArchive.Interaction.InteractionSight.IsClear(player.transform,encounter.View.transform.position,
                     FieldTarget+Vector3.up*.8f,fieldStation.transform);
         }
 
-        bool BeginField(bool archive)
+        bool BeginField(bool archive, bool keepPosition = false)
         {
-            if (!menu.TryReturnToCampaignEntrance())
+            if (!keepPosition && !menu.TryReturnToCampaignEntrance())
             {
                 Error = T("大厅入口暂不可用，请从书页重试。");
                 Show(StoryTitle, Error, step);
@@ -146,6 +191,7 @@ namespace ArcaneArchive.Core
             }
             ClearField();
             findingManual=archive;
+            if (mainLine) StorySlots.Record(archive ? StoryCheckpoint.Hall : StoryCheckpoint.Relay, ChapterIndex, ArchiveWardUnlocked);
             Vector2 offset=archive ? new Vector2(0,-4.05f) : Chapter.relayOffset;
             var target=menu.CampaignEntrance+new Vector3(offset.x,0,offset.y);
             if (Physics.Raycast(target+Vector3.up*.7f,Vector3.down,out var floor,1.4f,~0,QueryTriggerInteraction.Ignore))
@@ -174,7 +220,10 @@ namespace ArcaneArchive.Core
             bool archive=findingManual;
             ClearField();
             if (archive)
-                Show(definition.archiveTitle,definition.archiveIntro,StoryStep.Archive);
+            {
+                if (investigatingHall) { investigatingHall = false; Show(definition.manualTitle, definition.manual, StoryStep.Manual); }
+                else Show(definition.archiveTitle,definition.archiveIntro,StoryStep.Archive);
+            }
             else
             {
                 // Post-battle repairs lower the pollution only along the continuous main line.
@@ -208,7 +257,6 @@ namespace ArcaneArchive.Core
             if (ChapterIndex == definition.chapters.Length - 1)
             {
                 Complete=true;
-                SaveReport();
                 Show(definition.endingTitle,definition.ending,StoryStep.Ending,true);
             }
             else
@@ -303,7 +351,24 @@ namespace ArcaneArchive.Core
                 StoryStep.Ending => definition.endingComic,
                 _ => null
             };
+            if (mainLine && nextStep == StoryStep.RelayComic && ChapterIndex == definition.chapters.Length - 1 && WorldMergeProgress.PurifiedShelfCount < 3 && StoryPanels != null)
+                StoryPanels = System.Array.FindAll(StoryPanels, panel => !panel.caption.Contains("小时候我拿它压纸桥"));
             step = nextStep;
+            if (mainLine)
+            {
+                StoryCheckpoint? checkpoint = nextStep switch
+                {
+                    StoryStep.Prologue => StoryCheckpoint.Prologue,
+                    StoryStep.Archive => StoryCheckpoint.Archive,
+                    StoryStep.Manual => StoryCheckpoint.Manual,
+                    StoryStep.Briefing => StoryCheckpoint.Briefing,
+                    StoryStep.Aftermath => StoryCheckpoint.Aftermath,
+                    StoryStep.RelayComic => StoryCheckpoint.RelayStory,
+                    StoryStep.Ending => StoryCheckpoint.Ending,
+                    _ => null
+                };
+                if (checkpoint.HasValue) StorySlots.Record(checkpoint.Value, ChapterIndex, ArchiveWardUnlocked);
+            }
             ShowingStory = true;
             if (cinematic && encounter.View)
             {
@@ -359,6 +424,13 @@ namespace ArcaneArchive.Core
         void ShowBriefing(bool cinematic = false) =>
             Show(Chapter.title, Chapter.introduction, StoryStep.Briefing, cinematic);
 
+        public void InvestigateHall()
+        {
+            if (!CanInvestigateHall) return;
+            investigatingHall = true;
+            if (BeginField(true, true)) StorySlots.Record(StoryCheckpoint.Manual, ChapterIndex, ArchiveWardUnlocked);
+        }
+
         public bool ContinueStory()
         {
             if (!ShowingStory || CinematicPlaying || lastActionFrame == Time.frameCount) return false;
@@ -374,6 +446,12 @@ namespace ArcaneArchive.Core
                     ShowBriefing(true);
                     return true;
                 case StoryStep.RelayComic:
+                    if (mainLine && ChapterIndex == definition.chapters.Length - 1)
+                    {
+                        menu.StopStoryAudio();
+                        CoreSealSequence.Open(AdvanceChapter);
+                        return true;
+                    }
                     AdvanceChapter();
                     return true;
                 case StoryStep.Ending:
@@ -385,6 +463,7 @@ namespace ArcaneArchive.Core
                     {
                         ShowingStory=false;
                         FilingArchive=true;
+                        if (mainLine) StorySlots.Record(StoryCheckpoint.FilingMemory, ChapterIndex, ArchiveWardUnlocked);
                         menu.BeginArchiveExploration();
                         return true;
                     }
@@ -483,7 +562,7 @@ namespace ArcaneArchive.Core
             if (ShowingStory || FieldActive || encounter.IsActive || !HasReport) return;
             try
             {
-                Show(definition.reportTitle, File.ReadAllText(reportPath), StoryStep.Report);
+                Show(definition.reportTitle, File.ReadAllText(ReadableReportPath), StoryStep.Report);
             }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
             {
@@ -500,8 +579,10 @@ namespace ArcaneArchive.Core
             {
                 if (rebirthRequested) return;
                 rebirthRequested = true;
+                SaveReport();
                 mainLine = false;
                 WorldMergeProgress.MarkFinalSeal();
+                StorySlots.Record(StoryCheckpoint.Complete, ChapterIndex, ArchiveWardUnlocked);
                 WorldMergeDirector.PlayRebirth();
                 return;
             }

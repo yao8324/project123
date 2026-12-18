@@ -24,7 +24,7 @@ namespace ArcaneArchive.Visuals.Editor
     public static class MemoryLibraryAcceptance
     {
         private const string KeyName = "MemoryLibraryAcceptance";
-        private const string Output = "Logs/MemoryLibraryAcceptance";
+        private static string Output => Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), "memory-library-acceptance");
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         private static readonly List<string> Results = new();
         private static readonly List<string> Errors = new();
@@ -40,6 +40,7 @@ namespace ArcaneArchive.Visuals.Editor
 
         public static void Run()
         {
+            if (Directory.Exists(Output)) throw new InvalidOperationException("Acceptance evidence already exists; prepare a fresh isolated profile.");
             Directory.CreateDirectory(Output);
             SessionState.SetBool(KeyName, true);
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(

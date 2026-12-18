@@ -61,7 +61,7 @@ namespace ArcaneArchive.Soulbinder {
   float elapsed,shakeUntil;
   SoulbinderMotion bossMotion;
   Vector3 cameraBase;
-  string savePath=>SaveOverride??Path.Combine(Application.persistentDataPath,"soulbinder-v2.json");
+  string savePath=>string.IsNullOrWhiteSpace(SaveOverride)?Path.Combine(ArcaneArchive.Core.StorySlots.RunRoot,"soulbinder-v2.json"):ArcaneArchive.Core.LibraryDataPaths.SaveOverride("soulbinder-v2.json",SaveOverride);
   class SoulArrow {
    public GameObject visual;
    public Vector3 pos,velocity;
@@ -72,7 +72,7 @@ namespace ArcaneArchive.Soulbinder {
   class Transient {public GameObject obj;public float until;}
   void Start(){audioSource=gameObject.AddComponent<AudioSource>();audioSource.spatialBlend=0;cameraBase=view.transform.localPosition;PrepareSwordShield();
    if(CampaignMode)gameObject.AddComponent<BossFightSkip>().Bind(() => CanSkipFight, () => player.CursorIsLocked, SkipFight, font);
-   Model.Reset();player.SetGameplayInputEnabled(false);player.SetCursorLocked(false);player.enabled=false;SoulbinderCheckpoint.Read(savePath,out var r,out var err);Record=r;SaveError=err;if(CampaignMode)Begin();}
+   Model.Reset();player.SetGameplayInputEnabled(false);player.SetCursorLocked(false);player.enabled=false;SoulbinderCheckpoint.Read(ArcaneArchive.Core.LibraryDataPaths.ReadPath(savePath),out var r,out var err);Record=r;SaveError=err;if(CampaignMode)Begin();}
   public bool Begin(bool skip=false){
    if(!Preflight(out string error)){Message=error;return false;}
    ClearBattle();fightSkipped=false;Model.Reset(skip);Model.Begin();lastBatch=0;elapsed=shakeUntil=0;
@@ -350,7 +350,7 @@ namespace ArcaneArchive.Soulbinder {
    else SetInput(true);
   }
   public bool Save(){bool ok=SoulbinderCheckpoint.Write(savePath,Record,out string e);SaveError=e;return ok;}
-  public void Choose(string decision){if(Model.Phase!=EncounterPhase.Won||!(decision=="Contain"||decision=="Contract"))return;Record=new SoulbinderRecord{bossDefeated=true,decision=decision,assistTokens=decision=="Contract"?1:0};Save();Message=decision=="Contract"?"契约已建立 · 保留一次未来援助资格":"灵魂已安全收容";}
+  public void Choose(string decision){if(Model.Phase!=EncounterPhase.Won||!(decision=="Contain"||decision=="Contract"))return;Record=new SoulbinderRecord{bossDefeated=true,decision=decision,assistTokens=decision=="Contract"?1:0};Save();Message=decision=="Contract"?"契约已建立 · 保留一次未来援助资格":"灵魂已安全收容"; Play(breakSound,.25f); Ring(player.transform.position + Vector3.forward*.6f, decision=="Contract"?.65f:1.8f,gold,1.2f);}
   public void ExitDemo(){if(Record==null||Record.decision=="Pending")return;if(SaveError!=null&&!continueUnsaved)return;ConsoleOpen=false;Completed=true;SetInput(false);if(CampaignMode)ArcaneArchive.Core.SoulbinderCampaignBridge.Return(true);}
   public void AllowUnsaved(){continueUnsaved=true;}
   public void OpenConsole(){if(Model.Phase==EncounterPhase.Won && !DefeatPlaying){ConsoleOpen=true;HideConsoleGuide();SetInput(false);}}
@@ -374,6 +374,7 @@ namespace ArcaneArchive.Soulbinder {
   {
    if(label!=null)return;
    var paperColor=new Color(.94f,.89f,.79f);
+   var universal = Resources.Load<Font>("WorldMerge/NotoSansCJKsc-Regular"); if (universal) font = universal;
    label=new GUIStyle(GUI.skin.label){font=font,fontSize=20,wordWrap=true};
    label.normal.textColor=paperColor;
    heading=new GUIStyle(label){fontSize=32};
@@ -406,17 +407,11 @@ namespace ArcaneArchive.Soulbinder {
    if(Completed){Panel(new Rect(380,220,680,440));GUI.Label(new Rect(430,260,580,60),T("关卡完成"),heading);GUI.Label(new Rect(430,340,580,110),(Record.decision=="Contract"?T("你与灵魂建立契约。未来援助资格 ×1。"):T("你解除了敌对束缚，灵魂得到安全收容。"))+"\n"+(SaveError==null?T("进度已保存。"):T("本次选择未保存。")),label);if(Button(430,500,280,T("重新挑战")))Begin(true);if(Button(730,500,280,CampaignMode?T("返回章节书页"):T("返回主菜单")))BackToMenu();return;}
    if(ConsoleOpen){Panel(new Rect(330,150,780,610));GUI.Label(new Rect(375,185,690,55),CampaignMode?T("外环锚点 · 北侧控制台"):T("灵魂控制台"),heading);
     bool story=ArcaneArchive.Core.SoulbinderCampaignBridge.SequentialStory;
-    if(story){
-     bool collected=Record!=null&&Record.decision!="Pending";
-     GUI.Label(new Rect(375,255,690,115),collected?T("缚魂装置已收好。回守藏院查明它的来历。"):T("缚魂官最后还在伸手够那件装置。亡灵已经安静下来。"),label);
-     if(!collected&&Button(375,390,325,T("带上缚魂装置")))Choose("Contain");
-    }else{
-     GUI.Label(new Rect(375,255,690,115),T("缚魂者已被镇压。处理残留灵魂，\n给修复小组发送安全信号。\n当前：")+(Record?.decision??"Pending"),label);
-     if(Button(375,390,325,T("安全收容 / 解除契约")))Choose("Contain");
-     if(Button(730,390,325,T("建立契约 · 援助资格 ×1")))Choose("Contract");
-    }
+    GUI.Label(new Rect(375,255,690,115),T("缚魂者已被镇压。处理残留灵魂，\n给修复小组发送安全信号。\n当前：")+(Record?.decision == "Contain" ? T("安全收容") : Record?.decision == "Contract" ? T("建立契约") : T("尚未决定")),label);
+    if(Button(375,390,325,T("安全收容 / 解除契约")))Choose("Contain");
+    if(Button(730,390,325,T("建立契约 · 援助资格 ×1")))Choose("Contract");
     if(SaveError!=null){GUI.Label(new Rect(375,455,690,55),T("未保存：")+SaveError,small);if(Button(375,520,325,T("重试保存")))Save();if(Button(730,520,325,T("确认不保存，继续离场")))AllowUnsaved();}
-    if(Button(375,635,325,T("返回大厅探索")))ReturnToHall();GUI.enabled=Record!=null&&Record.decision!="Pending"&&(SaveError==null||continueUnsaved);if(Button(730,635,325,story?T("带着装置回守藏院"):CampaignMode?T("完成第一章 · 继续故事"):T("完成关卡并离场")))ExitDemo();GUI.enabled=true;return;}
+    if(Button(375,635,325,T("返回大厅探索")))ReturnToHall();GUI.enabled=Record!=null&&Record.decision!="Pending"&&(SaveError==null||continueUnsaved);if(Button(730,635,325,story?ArcaneArchive.Core.LibraryLanguage.L("发送安全信号 · 返回大厅", "Send safety signal · Return to hall"):CampaignMode?T("完成第一章 · 继续故事"):T("完成关卡并离场")))ExitDemo();GUI.enabled=true;return;}
    if(Paused||Model.Phase==EncounterPhase.Lost){Panel(new Rect(470,250,500,390),BookPanelSize.Medium);GUI.Label(new Rect(510,285,420,65),Paused?T("战斗暂停"):T("挑战失败"),heading);if(Paused&&Button(510,380,420,T("继续")))TogglePause();if(Button(510,440,420,T("重新挑战 · 跳过演出")))Begin(true);if(Button(510,500,420,CampaignMode?T("返回章节书页"):T("返回主菜单")))BackToMenu();return;}
    if(Model.Phase==EncounterPhase.Won)GUI.Label(new Rect(450,810,920,60),T(Message),label);
    if(Model.Cast==Invocation.Casting){GUI.Label(new Rect(450,167,650,32),Model.Channel?T("引导中 · 伤害 ×1.25 · 180伤害打断"):T("群体召唤"),small);Bar(new Rect(450,201,540,6),Model.CastTime/EncounterModel.SummonCastDuration,new Color(.86f,.58f,1));}

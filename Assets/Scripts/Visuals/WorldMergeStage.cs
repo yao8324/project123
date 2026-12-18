@@ -5,7 +5,7 @@ using UnityEngine.Rendering.Universal;
 namespace ArcaneArchive.Visuals
 {
     // Runtime-built opening/rebirth stage: a real white-library model rendered twice (glorious + corrupted) for the
-    // dual-world composite, plus the holographic screen and particle fields. Built at runtime so no scene assets change.
+    // dual-world composite, plus the holographic screen and particle fields. The second hall uses render-only architecture exported from the campaign scene.
     public sealed partial class WorldMergeStage : MonoBehaviour
     {
         // Layers 28/29 are unused by the project and included by the renderer's opaque and transparent layer masks.
@@ -32,6 +32,9 @@ namespace ArcaneArchive.Visuals
         private readonly List<GameObject> ownedObjects = new();
         private readonly List<Material> ownedMaterials = new();
         private readonly List<Mesh> ownedMeshes = new();
+        private readonly List<GameObject> lanterns = new();
+        private readonly List<MeshFilter> innerLanterns = new();
+        private Mesh restoredLantern;
 
         public RenderTexture BrightTexture { get; private set; }
         public RenderTexture DarkTexture { get; private set; }
@@ -43,7 +46,6 @@ namespace ArcaneArchive.Visuals
         public Material CompositeMaterial { get; private set; }
         public Transform BrightModel { get; private set; }
         public Transform DarkModel { get; private set; }
-        public Material CorruptMaterial { get; private set; }
         public Material EmblemBrightMaterial { get; private set; }
         public Material EmblemDarkMaterial { get; private set; }
         public Transform BrightEmblem { get; private set; }
@@ -54,6 +56,7 @@ namespace ArcaneArchive.Visuals
         {
             if (IsBuilt) return true;
             var prefab = Resources.Load<GameObject>("WhiteArchive/WhiteArchive");
+            var campaignHall = Resources.Load<GameObject>("WorldMerge/CampaignHall");
             var sunlit = Resources.Load<Shader>("WhiteArchive/Sunlit");
             var daylight = Resources.Load<Texture2D>("WhiteArchive/Daylight");
             var hallSun = Resources.Load<Texture2D>("WhiteArchive/WhiteArchiveSun");
@@ -62,7 +65,7 @@ namespace ArcaneArchive.Visuals
             var compositeShader = Resources.Load<Shader>("WorldMerge/StageComposite");
             var corruptShader = Resources.Load<Shader>("WorldMerge/CorruptedSurface");
             var emblemShader = Resources.Load<Shader>("WorldMerge/Emblem");
-            if (!prefab || !sunlit || !daylight || !hallSun || !holoShader || !compositeShader || !corruptShader || !emblemShader)
+            if (!prefab || !campaignHall || !sunlit || !daylight || !hallSun || !holoShader || !compositeShader || !corruptShader || !emblemShader)
             {
                 Debug.LogError("[WorldMerge] Stage assets missing.");
                 return false;
@@ -155,27 +158,28 @@ namespace ArcaneArchive.Visuals
                 revealEntries.Add(new RevealEntry(r, group));
             }
 
-            // ---- Corrupted hall (same model, corrupted material) ----
-            var darkRoot = Own(new GameObject("Corrupted Hall"));
+            // ---- Actual campaign hall ----
+            // The campaign entrance faces -Z. Map its camera height and axis to this stage's +Z view.
+            var darkRoot = Own(new GameObject("Campaign Hall"));
             darkRoot.transform.SetParent(transform, false);
-            DarkModel = Instantiate(prefab, darkRoot.transform).transform;
-            DarkModel.name = "Corrupted archive model";
-            DarkModel.localPosition = Vector3.zero;
-            DarkModel.localRotation = Quaternion.identity;
-            DarkModel.localScale = Vector3.one;
-            CorruptMaterial = Own(new Material(corruptShader));
-            CorruptMaterial.SetColor("_BaseColor", new Color(0.20f, 0.145f, 0.27f, 1f));
-            CorruptMaterial.SetColor("_BaseColor2", new Color(0.065f, 0.05f, 0.095f, 1f));
-            CorruptMaterial.SetColor("_VeinColor", new Color(0.86f, 0.12f, 0.32f, 1f));
-            CorruptMaterial.SetFloat("_Corruption", 0.9f);
-            CorruptMaterial.SetFloat("_Emission", 0.95f);
-            CorruptMaterial.SetFloat("_GoldVein", 0f);
-            foreach (var r in DarkModel.GetComponentsInChildren<MeshRenderer>(true))
+            DarkModel = Instantiate(campaignHall, darkRoot.transform).transform;
+            DarkModel.name = "Campaign hall geometry";
+            DarkModel.localRotation = Quaternion.Euler(0, 180, 0);
+            DarkModel.localPosition = new Vector3(0, 0.49f, -0.95f);
+            SetLayer(DarkModel.gameObject, DarkLayer);
+            foreach (var light in DarkModel.GetComponentsInChildren<Light>())
             {
-                SetLayer(r.gameObject, DarkLayer);
-                r.sharedMaterial = CorruptMaterial;
-                r.SetPropertyBlock(null);
-                r.enabled = true;
+                light.cullingMask = 1 << DarkLayer;
+                light.intensity *= 0.5f;
+                light.color = Color.Lerp(light.color, new Color(0.84f, 0.52f, 0.43f), 0.25f);
+            }
+
+            // One physical lantern on each side, shared across both time states.
+            var lanternMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
+            foreach (int layer in new[] { BrightLayer, DarkLayer })
+            {
+                MakeLantern("Outer copper lantern", new Vector3(2.15f, .18f, -4.5f), true, layer, lanternMaterial);
+                MakeLantern("Inner copper lantern", new Vector3(2.65f, .18f, -4.5f), false, layer, lanternMaterial);
             }
 
             // ---- Shared emblem anchor (hanging library emblem) ----
@@ -220,6 +224,27 @@ namespace ArcaneArchive.Visuals
             BuildParticles();
             IsBuilt = true;
             return true;
+        }
+
+        private void MakeLantern(string name, Vector3 position, bool lit, int layer, Material material)
+        {
+            var item = Own(new GameObject(name));
+            item.transform.SetParent(transform, false);
+            item.transform.localPosition = position;
+            item.layer = layer;
+            var filter = item.AddComponent<MeshFilter>();
+            filter.sharedMesh = OwnMesh(MemoryArtifactGeometry.CopperLantern(lit));
+            lanterns.Add(item);
+            if (!lit) innerLanterns.Add(filter);
+            item.AddComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
+        public void SetLanterns(bool visible, bool restored = false)
+        {
+            foreach (var lantern in lanterns) if (lantern.activeSelf != visible) lantern.SetActive(visible);
+            if (!restored) return;
+            if (!restoredLantern) restoredLantern = OwnMesh(MemoryArtifactGeometry.CopperLantern(true));
+            foreach (var lamp in innerLanterns) lamp.sharedMesh = restoredLantern;
         }
 
         private Transform brightChain;

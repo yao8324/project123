@@ -29,7 +29,7 @@ namespace ArcaneArchive.Soulbinder
         public bool CanFight => IsActive && !IsPaused && Model.Phase == EncounterPhase.Combat;
         public float BossHealth => Model.BossHealth;
         public float MaxBossHealth => EncounterModel.BossMaxHealth;
-        public string DisplayName => "缚魂官";
+        public string DisplayName => "缚魂者";
         public string CombatNarrative => "";
         public Transform EffectRoot => transform;
         internal float LightDamage => meleeCombat.loadout.lightDamage;

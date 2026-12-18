@@ -1,0 +1,8 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+PASS Reverse input remains on the trace; no completion.
+PASS Partial stroke released without completing seal.
+PASS Forward ordered drag begins the clock before signature callback.
+PASS Full sequence completes exactly once.
+POINTER click 跳过演出 at (1071.88, 49.98)
+PASS Keyboard guide and skip reach the identical single callback.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

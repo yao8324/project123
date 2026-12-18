@@ -23,7 +23,10 @@ namespace ArcaneArchive.UI
         private Button skipButton;
         private Canvas holoCanvas;
         private TMP_Text holoLine, holoWarning, holoSignal, holoHeader;
-        private WorldMergeWaveform holoWave, holoMiniWave;
+        private RawImage holoWave, holoMiniWave;
+        private Texture2D waveTexture, miniWaveTexture;
+        private float nextWaveUpdate;
+        private RawImage irisEye;
         private CanvasGroup holoGroup;
 
         public Material CompositeMaterial { get; private set; }
@@ -32,7 +35,7 @@ namespace ArcaneArchive.UI
         public void Build(WorldMergeStage stage)
         {
             font = ChooseFont("Regular");
-            boldFont = ChooseFont("Bold") ?? font;
+            boldFont = font;
             CompositeMaterial = stage.CompositeMaterial;
 
             // ---------- Screen-space overlay ----------
@@ -64,9 +67,9 @@ namespace ArcaneArchive.UI
             subtitleBacking = subBack.GetComponent<CanvasGroup>();
 
             warningSubtitle = NewText(cv, "Warning subtitle", "", 26, Crimson, true, 1120, 40);
-            warningSubtitle.rectTransform.anchorMin = warningSubtitle.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            warningSubtitle.rectTransform.pivot = new Vector2(0.5f, 0f);
-            warningSubtitle.rectTransform.anchoredPosition = new Vector2(0, 80);
+            warningSubtitle.rectTransform.anchorMin = warningSubtitle.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            warningSubtitle.rectTransform.pivot = new Vector2(0.5f, 1f);
+            warningSubtitle.rectTransform.anchoredPosition = new Vector2(0, -25);
 
             subtitle = NewText(cv, "Subtitle", "", 28, Color.white, false, 1120, 60);
             subtitle.rectTransform.anchorMin = subtitle.rectTransform.anchorMax = new Vector2(0.5f, 0f);
@@ -131,7 +134,7 @@ namespace ArcaneArchive.UI
             holoSignal.alignment = TextAlignmentOptions.MidlineLeft;
 
             // Small live signal bars at the top right (decorative waveform).
-            var miniGo = new GameObject("Signal meter", typeof(RectTransform), typeof(WorldMergeWaveform));
+            var miniGo = new GameObject("Signal meter", typeof(RectTransform), typeof(RawImage));
             miniGo.transform.SetParent(hrt, false);
             miniGo.layer = hrt.gameObject.layer;
             var miniRect = (RectTransform)miniGo.transform;
@@ -139,12 +142,21 @@ namespace ArcaneArchive.UI
             miniRect.pivot = new Vector2(1, 1);
             miniRect.anchoredPosition = new Vector2(-64, -108);
             miniRect.sizeDelta = new Vector2(150, 40);
-            holoMiniWave = miniGo.GetComponent<WorldMergeWaveform>();
-            holoMiniWave.color = new Color(0.7f, 0.93f, 1f, 0.85f);
-            holoMiniWave.samples = 46;
-            holoMiniWave.thickness = 2.2f;
-            holoMiniWave.speed = 5.2f;
-            holoMiniWave.seed = 4.7f;
+            holoMiniWave = miniGo.GetComponent<RawImage>();
+            holoMiniWave.raycastTarget = false;
+            miniWaveTexture = new Texture2D(160, 40, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            holoMiniWave.texture = miniWaveTexture;
+
+            // A mechanical eye occupies the glass instead of a duplicate dialogue block.
+            var eyeObject = new GameObject("IRIS signal eye", typeof(RectTransform), typeof(RawImage));
+            eyeObject.transform.SetParent(hrt, false);
+            eyeObject.layer = hrt.gameObject.layer;
+            irisEye = eyeObject.GetComponent<RawImage>();
+            irisEye.texture = Resources.Load<Texture2D>("WorldMerge/IrisSignalEye");
+            irisEye.rectTransform.anchorMin = irisEye.rectTransform.anchorMax = irisEye.rectTransform.pivot = Vector2.one * .5f;
+            irisEye.raycastTarget = false;
+            irisEye.rectTransform.sizeDelta = new Vector2(230, 150);
+            irisEye.rectTransform.anchoredPosition = new Vector2(90, 0);
 
             // Main dialogue text on the glass.
             holoLine = NewText(hrt, "Holo line", "", 34, new Color(0.9f, 0.97f, 1f, 1f), true, 700, 190);
@@ -153,7 +165,7 @@ namespace ArcaneArchive.UI
             holoLine.lineSpacing = 14;
 
             // Main waveform band under the line.
-            var waveGo = new GameObject("Holo waveform", typeof(RectTransform), typeof(WorldMergeWaveform));
+            var waveGo = new GameObject("Holo waveform", typeof(RectTransform), typeof(RawImage));
             waveGo.transform.SetParent(hrt, false);
             waveGo.layer = hrt.gameObject.layer;
             var waveRect = (RectTransform)waveGo.transform;
@@ -161,12 +173,10 @@ namespace ArcaneArchive.UI
             waveRect.pivot = new Vector2(0.5f, 0);
             waveRect.anchoredPosition = new Vector2(0, 88);
             waveRect.sizeDelta = new Vector2(560, 42);
-            holoWave = waveGo.GetComponent<WorldMergeWaveform>();
-            holoWave.color = new Color(0.62f, 0.92f, 1f, 0.92f);
-            holoWave.samples = 110;
-            holoWave.thickness = 2.4f;
-            holoWave.speed = 2.4f;
-            holoWave.seed = 1.3f;
+            holoWave = waveGo.GetComponent<RawImage>();
+            holoWave.raycastTarget = false;
+            waveTexture = new Texture2D(480, 42, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            holoWave.texture = waveTexture;
 
             holoHeartbeat = NewText(hrt, "Holo footer", "", 15, new Color(0.55f, 0.8f, 0.9f, 0.85f), false, 500, 24);
             Anchor(holoHeartbeat.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 50));
@@ -198,20 +208,7 @@ namespace ArcaneArchive.UI
         private Image warningBacking;
         private TMP_Text holoHeartbeat;
 
-        private TMP_FontAsset ChooseFont(string style)
-        {
-            foreach (var candidate in new[] { "Microsoft YaHei", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC" })
-            {
-                var asset = TMP_FontAsset.CreateFontAsset(candidate, style, 64);
-                if (asset && asset.HasCharacter('馆', false, true))
-                {
-                    asset.TryAddCharacters("…_！，。：；、—·《》“”0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!?.,:'\"-()[]%");
-                    return asset;
-                }
-                if (asset) Destroy(asset);
-            }
-            return TMP_Settings.defaultFontAsset;
-        }
+        private static TMP_FontAsset ChooseFont(string style) => ArcaneArchive.Core.LibraryFonts.Create();
 
         private static readonly Vector2 StretchMin = Vector2.zero;
 
@@ -291,6 +288,7 @@ namespace ArcaneArchive.UI
 
         public void SetSubtitle(string text, Color color, float alpha, float y = 118f)
         {
+            if (!ArcaneArchive.Core.WorldMergeSettings.Subtitles) alpha = 0;
             if (!subtitle) return;
             subtitle.text = text ?? "";
             var c = color; c.a = alpha;
@@ -319,6 +317,15 @@ namespace ArcaneArchive.UI
             holoLine.text = text ?? "";
             var c = color; c.a = alpha;
             holoLine.color = c;
+        }
+
+        public void SetIrisEye(float reveal, float glitch, float time, bool reduced)
+        {
+            if (!irisEye) return;
+            float focus = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4.0f, 5.4f, time));
+            irisEye.rectTransform.anchoredPosition = new Vector2(90 + Mathf.Lerp(-45, 0, focus), 0);
+            irisEye.rectTransform.localScale = Vector3.one * Mathf.Lerp(.72f, 1f, focus);
+            irisEye.color = Color.Lerp(new Color(1, 1, 1, reveal), new Color(1, .32f, .4f, reveal), glitch * .75f);
         }
 
         public void SetHoloSignal(string role, float alpha)
@@ -354,8 +361,31 @@ namespace ArcaneArchive.UI
 
         public void SetWave(float energy, float glitch)
         {
-            if (holoWave) { holoWave.energy = energy; holoWave.glitch = glitch; holoWave.SetVerticesDirty(); }
-            if (holoMiniWave) { holoMiniWave.energy = 0.8f; holoMiniWave.glitch = glitch * 0.7f; holoMiniWave.SetVerticesDirty(); }
+            if (Time.unscaledTime < nextWaveUpdate) return;
+            nextWaveUpdate = Time.unscaledTime + .05f;
+            PaintWave(waveTexture, energy, glitch, .6f);
+            PaintWave(miniWaveTexture, energy * .7f + .18f, glitch, 1.7f);
+        }
+
+        private static void PaintWave(Texture2D target, float energy, float glitch, float seed)
+        {
+            if (!target) return;
+            int width = target.width, height = target.height;
+            var pixels = new Color32[width * height];
+            var tint = new Color32(135, 230, 255, 220);
+            int last = height / 2;
+            for (int x = 0; x < width; x++)
+            {
+                float u = x / (float)(width - 1);
+                float wave = Mathf.Sin(u * 32 + Time.unscaledTime * 10 + seed) * .54f + Mathf.Sin(u * 77 - Time.unscaledTime * 5) * .25f;
+                wave += (Mathf.PerlinNoise(u * 12, Time.unscaledTime * 3) - .5f) * glitch;
+                int y = Mathf.Clamp(height / 2 + Mathf.RoundToInt(wave * energy * height * .34f * Mathf.Sin(u * Mathf.PI)), 1, height - 2);
+                for (int py = Mathf.Min(last,y)-1; py <= Mathf.Max(last,y)+1; py++)
+                    if (py >= 0 && py < height) pixels[py * width + x] = tint;
+                last = y;
+            }
+            target.SetPixels32(pixels);
+            target.Apply(false);
         }
 
         public void SetHoloOffset(float x, float y)
@@ -384,6 +414,8 @@ namespace ArcaneArchive.UI
 
         public void Dispose()
         {
+            if (waveTexture) Destroy(waveTexture);
+            if (miniWaveTexture) Destroy(miniWaveTexture);
             if (overlayCanvas) Destroy(overlayCanvas.gameObject);
             if (holoCanvas) Destroy(holoCanvas.gameObject);
             if (font && font != TMP_Settings.defaultFontAsset) Destroy(font);

@@ -1,0 +1,39 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+PASS  Main menu scene opens
+PASS  Fresh save starts at pollution 100
+PASS  Main menu exposes the single primary button 开始游戏
+PASS  Opening director owns the screen
+PASS  Opening handoff starts the sequential main line at chapter 1
+PASS  Main line starts with pollution 100
+PASS  m2_prologue has a visible, usable story button
+PASS  m3_archive lowers pollution to 100
+PASS  m4_archive_panel has a visible, usable story button
+PASS  m5_manual has a visible, usable story button
+PASS  m5b_briefing has a visible, usable story button
+PASS  m8b_ch1_aftermath_continue has a visible, usable story button
+PASS  Chapter 1 aftermath opens archive exploration
+PASS  Fixture positions player at field-record circle
+PASS  Confirmation manifests a carried field record
+PASS  Fixture positions player at archive stand
+PASS  Field record sealed and ward awarded
+m10_repair1: pollution=70 expected=70 story=外环接通 repairs=True/False/False
+PASS  m10_repair1 lowers pollution to 70
+PASS  m10b_outer_relay has a visible, usable story button
+PASS  m11_ch2_briefing has a visible, usable story button
+PASS  Chapter 2 skip reaches the battle result page
+PASS  m14_ch2_aftermath has a visible, usable story button
+m15_repair2: pollution=40 expected=40 story=手柄 repairs=True/True/False
+PASS  m15_repair2 lowers pollution to 40
+PASS  m15b_ch2_relay has a visible, usable story button
+PASS  m16_ch3_briefing has a visible, usable story button
+PASS  Chapter 3 skip reaches the battle result page
+PASS  m18_ch3_aftermath has a visible, usable story button
+repair 3: pollution=10 repairs=True
+PASS  Third repair lowers pollution to 10
+PASS  m19b_repair3_relay has a visible, usable story button
+PASS  Ending has a visible, usable confirmation button
+rebirth started: pollution=0 finalSeal=True complete=True
+PASS  Final seal lowers pollution to 0
+PASS  Recovered library shows the original entrance choices without clearing the collection
+PASS  Final pollution 0 is persisted on disk
+RESULT PASS

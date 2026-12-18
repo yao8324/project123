@@ -1,0 +1,25 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+POINTER click 开始游戏 at (300.08, 352.88)
+PASS Start game creates an independent story slot.
+PASS Opening hands off to the main campaign.
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+PASS Visible story pages lead to the expected next location.
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+PASS Visible story pages lead to the expected next location.
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 下一格 at (856.37, 175.06)
+POINTER click 先调查大厅 at (436.89, 175.06)
+PASS Cancelling inspection does not collect the shard.
+PASS Synthetic mouse drag reveals the physical reverse memory.
+PASS F collects the inspected shard.
+POINTER click Row 0 at (624.50, 458.88)
+PASS Pointer click selects the collected shard.
+PASS First shelf visibly purifies and the matching shard is consumed; pollution is 97.
+RESULT PASS gameErrors=0 editorErrors=1 frames=387

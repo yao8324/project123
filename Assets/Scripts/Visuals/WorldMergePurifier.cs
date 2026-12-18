@@ -36,6 +36,7 @@ namespace ArcaneArchive.Visuals
         private int hoverShelf = -1;
         private bool hoverReady;
         private bool inspectOpen;
+        private bool memoryRevealed;
         private int inspectIndex = -1;
         private bool backpackOpen;
         private float inspectYaw, inspectPitch, inspectZoom = 1f;
@@ -89,6 +90,7 @@ namespace ArcaneArchive.Visuals
         private void OnDisable()
         {
             WorldMergeProgress.Changed -= OnProgressChanged;
+            RestoreHallLights();
             ClaimsInteract = false;
             if (inspectOpen || backpackOpen)
             {
@@ -104,6 +106,7 @@ namespace ArcaneArchive.Visuals
         private void OnDestroy()
         {
             WorldMergeProgress.Changed -= OnProgressChanged;
+            RestoreHallLights();
             BlocksGameMenu = false;
             DisposeInspectStage();
             if (inspectTexture) Destroy(inspectTexture);
@@ -133,8 +136,9 @@ namespace ArcaneArchive.Visuals
         {
             EnsureBuilt();
             bool active = Active;
+            ApplyHallAtmosphere();
             if (worldRoot && worldRoot.gameObject.activeSelf != active) worldRoot.gameObject.SetActive(active);
-            bool showHud = Calm && !BlocksGameMenu;
+            bool showHud = Calm && !BlocksGameMenu && !menu.IsOpen;
             if (hudRoot && hudRoot.gameObject.activeSelf != showHud) hudRoot.gameObject.SetActive(showHud);
             if (!active)
             {
@@ -197,13 +201,16 @@ namespace ArcaneArchive.Visuals
             hoverShard = -1;
             hoverShelf = -1;
             hoverReady = false;
+            ClaimsInteract = false;
             if (!CanInteract) return;
             if (TabPressed())
             {
                 ToggleBackpack();
                 return;
             }
+            if (campaign && campaign.FieldStationReachable) return;
             FindTargets();
+            ClaimsInteract = hoverShard >= 0 || hoverShelf >= 0;
             if (InteractPressed())
             {
                 if (hoverShard >= 0) OpenInspect(hoverShard);
@@ -311,14 +318,15 @@ namespace ArcaneArchive.Visuals
                 player.SetGameplayInputEnabled(false);
                 player.SetCursorLocked(false);
             }
+            memoryRevealed = false;
             inspectYaw = 28f;
             inspectPitch = 10f;
             inspectZoom = 1f;
             ApplyInspectVisuals();
             if (inspectName) inspectName.text = config.ShardName(index);
-            if (inspectMemory) inspectMemory.text = config.ShardMemory(index);
-            if (inspectSub) inspectSub.text = WorldMergePurifyConfig.Pick("记忆碎片 · 按住鼠标左键拖动可查看正背面细节", "Memory shard · hold left mouse to drag and view front and back");
-            if (inspectHint) inspectHint.text = WorldMergePurifyConfig.Pick("拖动旋转  ·  滚轮缩放  ·  F 收进记忆背包  ·  Esc 取消（碎片留在原地）", "Drag to rotate  ·  Scroll to zoom  ·  F store in backpack  ·  Esc cancel (shard stays)");
+            if (inspectMemory) inspectMemory.text = WorldMergePurifyConfig.Pick("转到背面，寻找藏在碎片里的记忆。", "Turn the object to find the memory on its reverse.");
+            if (inspectSub) inspectSub.text = WorldMergePurifyConfig.Pick("记忆碎片", "Memory shard");
+            if (inspectHint) inspectHint.text = WorldMergePurifyConfig.Pick("R 复位视角 · 取消后碎片仍在原地。", "R resets view · cancelling leaves the shard in place.");
             if (inspectPanel) inspectPanel.SetActive(true);
             if (inspectCam)
             {
@@ -342,6 +350,7 @@ namespace ArcaneArchive.Visuals
                 CollectInspect();
                 return;
             }
+            if (Keyboard.current?.rKey.wasPressedThisFrame == true) { inspectYaw = 28; inspectPitch = 10; inspectZoom = 1; }
             if (Mouse.current == null || inspectIndex < 0) return;
             bool overUi = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
             if (Mouse.current.leftButton.isPressed && !overUi)
@@ -358,6 +367,11 @@ namespace ArcaneArchive.Visuals
         {
             if (inspectModel == null || inspectCam == null) return;
             inspectModel.localRotation = Quaternion.Euler(inspectPitch, inspectYaw, 0f);
+            if (!memoryRevealed && Mathf.Abs(Mathf.DeltaAngle(0, inspectYaw)) >= 120)
+            {
+                memoryRevealed = true;
+                if (inspectMemory) inspectMemory.text = config.ShardMemory(inspectIndex);
+            }
             inspectCam.transform.localPosition = new Vector3(0f, 0f, -InspectDistance * inspectZoom);
         }
 
@@ -510,6 +524,8 @@ namespace ArcaneArchive.Visuals
             RefreshBackpackRows();
         }
 
+        internal void ShowStoryToast(string message) => ShowToast(message);
+
         private void ShowToast(string message)
         {
             toastText = message ?? "";
@@ -533,6 +549,7 @@ namespace ArcaneArchive.Visuals
 
         private void UpdatePrompt()
         {
+            if (Time.unscaledTime < toastUntil) { HideWorldPromptNow(); return; }
             if (!promptRoot || !promptLabel) return;
             string message = "";
             // Within reach of a chapter relay/archive station the station owns E, even when a shelf or shard
@@ -549,7 +566,7 @@ namespace ArcaneArchive.Visuals
             {
                 if (hoverShard >= 0)
                 {
-                    message = "[E] " + WorldMergePurifyConfig.Pick("检视记忆碎片 · ", "Inspect memory shard · ") + config.ShardName(hoverShard);
+                    message = "[" + player.Bindings.Display("Interact") + "] " + WorldMergePurifyConfig.Pick("检视记忆碎片 · ", "Inspect memory shard · ") + config.ShardName(hoverShard);
                 }
                 else if (hoverShelf >= 0)
                 {
@@ -558,7 +575,7 @@ namespace ArcaneArchive.Visuals
                     string shelfName = config.ShelfName(shelf);
                     string shardName = shard >= 0 ? config.ShardName(shard) : "";
                     if (hoverReady)
-                        message = "[E] " + WorldMergePurifyConfig.Pick("净化书架 · ", "Purify shelf · ") + shelfName;
+                        message = "[" + player.Bindings.Display("Interact") + "] " + WorldMergePurifyConfig.Pick("净化书架 · ", "Purify shelf · ") + shelfName;
                     else if (shard >= 0 && !WorldMergeProgress.IsCollected(shard))
                         message = shelfName + WorldMergePurifyConfig.Pick(" · 缺少「", " · Missing \"") + shardName + WorldMergePurifyConfig.Pick("」——在大厅中寻找发光的记忆碎片", "\" — look for a glowing memory shard in the hall");
                     else if (WorldMergeProgress.Selected < 0)

@@ -9,12 +9,12 @@ using UnityEngine.AI;
 namespace ArcaneArchive.Soulbinder.Editor {
  [InitializeOnLoad] public static class SoulbinderAutoplay {
   static SoulbinderAutoplay(){EditorApplication.playModeStateChanged+=s=>{if(s==PlayModeStateChange.EnteredPlayMode&&SessionState.GetBool("SoulbinderAutoplay",false)){SessionState.SetBool("SoulbinderAutoplay",false);new GameObject("Actual shot playthrough").AddComponent<SoulbinderBot>();}};}
-  public static void Run(){SessionState.SetBool("SoulbinderAutoplay",true);EditorSceneManager.OpenScene(SoulbinderSceneBuilder.ScenePath);EditorApplication.EnterPlaymode();}
+  public static void Run(){ArcaneArchive.Core.LibraryDataPaths.RequireIsolatedTestRoot();SessionState.SetBool("SoulbinderAutoplay",true);EditorSceneManager.OpenScene(SoulbinderSceneBuilder.ScenePath);EditorApplication.EnterPlaymode();}
  }
  public sealed class SoulbinderBot:MonoBehaviour {
-  SoulbinderLevel level;string report="Docs/SoulbinderCombat20261108/Implementation";
+  SoulbinderLevel level;string report;
   readonly Vector3[] route={new Vector3(7,0,-7),new Vector3(8,0,3),new Vector3(4,0,9.5f),new Vector3(-4,0,9.5f),new Vector3(-8,0,3),new Vector3(-7,0,-7),new Vector3(0,0,-10)};
-  IEnumerator Start(){yield return null;level=FindFirstObjectByType<SoulbinderLevel>();level.Automated=true;level.SaveOverride=Path.GetFullPath(report+"/autoplay-checkpoint.json");Time.timeScale=3;QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
+  IEnumerator Start(){report=Path.Combine(ArcaneArchive.Core.LibraryDataPaths.RequireIsolatedTestRoot(),"soulbinder-autoplay");if(Directory.Exists(report))throw new InvalidOperationException("Autoplay evidence already exists; prepare a fresh isolated profile.");Directory.CreateDirectory(report);yield return null;level=FindFirstObjectByType<SoulbinderLevel>();level.Automated=true;level.SaveOverride=Path.GetFullPath(report+"/autoplay-checkpoint.json");Time.timeScale=3;QualitySettings.vSyncCount=0;Application.targetFrameRate=60;
    for(int run=0;run<2;run++){
     if(!level.Begin(true)){Fail("Begin failed");yield break;}level.player.enabled=false;var cc=level.player.GetComponent<CharacterController>();int goal=0,shots=0;float fireAt=0,t=0;var path=new NavMeshPath();
     while(t<180&&level.Model.Phase!=EncounterPhase.Won&&level.Model.Phase!=EncounterPhase.Lost){

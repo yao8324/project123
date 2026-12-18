@@ -1,0 +1,12 @@
+Selected lines from actual runtime evidence. Raw logs are retained locally.
+POINTER click 回忆档案 at (300.08, 246.64)
+POINTER click 参观辉煌的图书馆 at (624.50, 433.52)
+POINTER click 我的馆藏 at (624.50, 387.98)
+PASS Empty picker fixture leaves saved catalogue absent.
+PASS Two TXT and two Markdown files use the main hall; invalid documents rejected.
+PASS Same titled distinct texts and original Markdown preserved in the synthetic persisted catalogue.
+PASS Duplicate append does not modify saved catalogue.
+PASS Fourth TXT in mixed collection opens exactly one wing.
+PASS Synthetic catalogue exists locally.
+PASS Cancellation fixture preserves bytes of existing catalogue.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

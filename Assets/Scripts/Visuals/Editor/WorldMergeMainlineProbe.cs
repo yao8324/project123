@@ -24,11 +24,12 @@ namespace ArcaneArchive.Visuals.Editor
 {
     // One-click end-to-end review of the unified main line: menu -> opening (skipped) -> three chapters
     // with real relay repairs -> ending -> rebirth -> recovered library. Run from a clean purify save.
+    [InitializeOnLoad]
     public static class WorldMergeMainlineProbe
     {
         private const string KeyName = "WorldMergeMainlineProbe";
-        private const string Output = "Logs/WorldMerge/mainline";
-        private const string LogFile = Output + "/mainline_log.txt";
+        private static string Output => Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), "mainline-probe");
+        private static string LogFile => Path.Combine(Output, "mainline_log.txt");
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         private static readonly List<string> Lines = new();
         private static readonly List<string> Errors = new();
@@ -37,18 +38,18 @@ namespace ArcaneArchive.Visuals.Editor
         private static BossTestInputScope inputScope;
         private static double deadline;
         private static bool subscribed;
+        static WorldMergeMainlineProbe() { EditorApplication.playModeStateChanged += OnPlayMode; subscribed = true; }
 
         public static void Run()
         {
+            LibraryDataPaths.RequireIsolatedTestRoot();
+            string progressPath = WorldMergeProgress.SaveFilePath;
+            if (File.Exists(progressPath))
+                throw new InvalidOperationException("Mainline probe requires a fresh isolated profile; existing progress was preserved.");
+            if (Directory.Exists(Output))
+                throw new InvalidOperationException("Mainline probe evidence already exists; prepare a new isolated profile.");
             Directory.CreateDirectory(Output);
-            if (File.Exists(LogFile)) File.Delete(LogFile);
-            File.WriteAllText(LogFile, "WorldMerge mainline probe\n");
-            // This feature's own purify state (not the reader's library catalogue) is reset for a clean run;
-            // the previous state is kept beside the logs.
-            string progressPath = Path.Combine(Application.persistentDataPath, "WorldMerge", "purify-progress.json");
-            if (File.Exists(progressPath)) File.Copy(progressPath, Output + "/save_before_probe.json", true);
-            Directory.CreateDirectory(Path.GetDirectoryName(progressPath));
-            File.WriteAllText(progressPath, "{\"shelvesPurified\":[],\"shardCollected\":[],\"shardUsed\":[],\"selected\":-1}");
+            File.WriteAllText(LogFile, "Partial F6 integration probe with position fixtures and UI callbacks, isolated profile: " + LibraryDataPaths.RequireIsolatedTestRoot() + "\n");
             SessionState.SetBool(KeyName, true);
             if (!subscribed)
             {
@@ -134,8 +135,8 @@ namespace ArcaneArchive.Visuals.Editor
         }
 
         private static Button FindButton(string label) =>
-            Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.gameObject.name == label ||
-                b.GetComponentInChildren<TMP_Text>()?.text == label);
+            Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b => b.GetComponentInChildren<TMP_Text>()?.text == label ||
+                (!b.GetComponentInChildren<TMP_Text>() && b.gameObject.name == label));
 
         private static Button FindButtonContaining(string fragment) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(b =>
@@ -221,6 +222,12 @@ namespace ArcaneArchive.Visuals.Editor
             yield return WaitReal(settle);
             var live = Object.FindFirstObjectByType<BookCampaign>();
             if (!live) { Log(tag + ": campaign gone"); yield break; }
+            yield return Shot(tag + "_first_page", .2f);
+            for (int page = 0; page < 20 && FindButton("下一格"); page++)
+            {
+                FindButton("下一格").onClick.Invoke();
+                yield return WaitReal(.15f);
+            }
             string label = live.ContinueLabel;
             string title = live.StoryTitle;
             Button button = FindButton(label);
@@ -228,12 +235,8 @@ namespace ArcaneArchive.Visuals.Editor
             string clickedText = button ? (button.GetComponentInChildren<TMP_Text>()?.text ?? button.name) : "(none)";
             Log(tag + ": story=[" + title + "] continue=[" + label + "] button=[" + clickedText + "]");
             yield return Shot(tag + "_story", 0.3f);
-            if (button) button.onClick.Invoke();
-            else
-            {
-                bool direct = live.ContinueStory();
-                Log(tag + ": direct ContinueStory=" + direct);
-            }
+            Check(button && button.isActiveAndEnabled && button.interactable, tag + " has a visible, usable story button");
+            button.onClick.Invoke();
             yield return null;
             yield return null;
             var after = Object.FindFirstObjectByType<BookCampaign>();
@@ -331,7 +334,7 @@ namespace ArcaneArchive.Visuals.Editor
             if (level == null) throw new TimeoutException("Soulbinder chapter did not load");
             Log("soulbinder loaded: started=" + level.Started + " automated=" + level.Automated);
             level.Automated = true;
-            level.SaveOverride = Path.GetFullPath(Output + "/probe-soulbinder-save.json");
+            // Preserve the active story slot checkpoint path.
             yield return WaitReal(1.2f);
             yield return Shot("m6_ch1_soulbinder");
             yield return Press(Key.F6, 4);
@@ -340,7 +343,9 @@ namespace ArcaneArchive.Visuals.Editor
             Log("soulbinder skip: defeatPlaying=" + level.DefeatPlaying + " console=" + level.ConsoleOpen + " defeat=" + level.Model.Phase);
             yield return Until(() => level != null && level.ConsoleOpen, "Soulbinder skip reaches the soul console", 25f);
             yield return Shot("m7_ch1_console");
-            level.Choose("Contain");
+            level.Choose("Contract");
+            Check(level.Record.decision == "Contract" && level.Record.assistTokens == 1, "Contract choice records exactly one future assistance entitlement");
+            yield return Shot("m7b_contract_selected");
             level.ExitDemo();
             yield return Until(() => !SoulbinderCampaignBridge.Active, "Soulbinder bridge returns to the library", 20f);
             yield return Until(() => campaign && campaign.ShowingStory && campaign.Victories == 1, "chapter 1 aftermath", 15f);
@@ -352,17 +357,31 @@ namespace ArcaneArchive.Visuals.Editor
             yield return WaitReal(0.8f);
             Check(campaign.FilingArchive && !campaign.ShowingStory, "Chapter 1 aftermath opens archive exploration");
             yield return Shot("m9_archive_exploration");
-            var unlock = typeof(BookCampaign).GetMethod("UnlockArchiveWard", Private);
-            var afterArchive = typeof(BookCampaign).GetMethod("AdvanceAfterArchive", Private);
-            bool unlocked = (bool)unlock.Invoke(campaign, null);
-            Log("archive: unlocked=" + unlocked + " archiveWardUnlocked=" + campaign.ArchiveWardUnlocked);
-            bool beganRepair = (bool)afterArchive.Invoke(campaign, null);
-            Log("archive: AdvanceAfterArchive=" + beganRepair + " fieldActive=" + campaign.FieldActive);
-            yield return null;
+            var menu = Object.FindFirstObjectByType<RecoveryMenu>();
+            var circle = (Renderer)typeof(RecoveryMenu).GetField("memoryCircle", Private).GetValue(menu);
+            Vector3 center = circle.bounds.center;
+            center.y = circle.bounds.min.y + .04f;
+            Check(player.TryReturnToSpawn(center, Quaternion.identity), "Fixture positions player at field-record circle");
+            yield return WaitReal(.4f);
+            yield return Press(Key.E);
+            yield return Until(() => FindButton("确认现场记录"), "field-record confirmation page", 10f);
+            yield return Shot("m9b_field_record");
+            FindButton("确认现场记录").onClick.Invoke();
+            yield return WaitReal(.4f);
+            var shelf = (Component)typeof(RecoveryMenu).GetField("archiveShelf", Private).GetValue(menu);
+            var shelfType = shelf.GetType();
+            Check((bool)shelfType.GetProperty("IsPending").GetValue(shelf), "Confirmation manifests a carried field record");
+            var shelfFeet = (Vector3)shelfType.GetProperty("ApproachPoint").GetValue(shelf);
+            Vector3 towards = (Vector3)shelfType.GetProperty("FocusPoint").GetValue(shelf) - shelfFeet; towards.y = 0;
+            Check(player.TryReturnToSpawn(shelfFeet, Quaternion.LookRotation(towards)), "Fixture positions player at archive stand");
+            yield return WaitReal(.4f);
+            yield return Press(Key.E);
+            yield return WaitReal(.4f);
+            Check(campaign.ArchiveWardUnlocked, "Field record sealed and ward awarded");
             yield return Until(() => campaign.FieldActive, "chapter 1 repair relay appears", 10f);
 
             yield return PressRelayAndCheck(campaign, player, "m10_repair1", 70);
-            // Chapter one has no relay comic: the station already advanced to the chapter two briefing.
+            yield return AdvanceStory(campaign, "m10b_outer_relay");
             yield return AdvanceStory(campaign, "m11_ch2_briefing"); // Briefing -> chapter 2 encounter
 
             var encounter = campaign.GetComponent<BossEncounter>();
@@ -430,15 +449,25 @@ namespace ArcaneArchive.Visuals.Editor
             Log("repair 3: pollution=" + WorldMergeProgress.Pollution + " repairs=" + WorldMergeProgress.IsNodeSatisfied("repair3"));
             Check(WorldMergeProgress.Pollution == 10, "Third repair lowers pollution to 10");
             yield return AdvanceStory(campaign, "m19b_repair3_relay"); // RelayComic -> AdvanceChapter -> Ending cinematic
-            yield return Until(() => campaign.ShowingStory && !campaign.CinematicPlaying, "ending cinematic ends", 20f);
+            yield return Until(() => FindButton("请馆员引导 · Enter"), "final trace becomes available", 10f);
+            yield return Shot("m20a_trace");
+            yield return Press(Key.Enter);
+            yield return WaitReal(6.4f);
+            yield return Shot("m20b_fifth_chime");
+            yield return WaitReal(2.4f);
+            yield return Shot("m20c_sixth_chime");
+            yield return WaitReal(2.3f);
+            yield return Shot("m20d_0601");
+            yield return Until(() => campaign.Complete && !campaign.CinematicPlaying, "ending cinematic ends", 25f);
             yield return WaitReal(0.8f);
             yield return Shot("m20_ending");
             Log("ending panel: story=[" + campaign.StoryTitle + "] complete=" + campaign.Complete + " pollution=" + WorldMergeProgress.Pollution);
 
+            for (int page = 0; page < 20 && FindButton("下一格"); page++) { FindButton("下一格").onClick.Invoke(); yield return WaitReal(.2f); }
             var endingButton = FindButton(campaign.ContinueLabel) ?? FindButtonContaining(campaign.ContinueLabel);
             Log("ending: continueLabel=[" + campaign.ContinueLabel + "] button=" + (endingButton != null));
-            if (endingButton) endingButton.onClick.Invoke();
-            else campaign.CompleteEnding();
+            Check(endingButton && endingButton.isActiveAndEnabled && endingButton.interactable, "Ending has a visible, usable confirmation button");
+            endingButton.onClick.Invoke();
             yield return null;
             yield return Until(() => WorldMergeDirector.Busy, "rebirth sequence starts", 10f);
             Log("rebirth started: pollution=" + WorldMergeProgress.Pollution + " finalSeal=" + WorldMergeProgress.IsNodeSatisfied("finalSeal") + " complete=" + campaign.Complete);
@@ -452,12 +481,15 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Visitor, "rebirth hands off to the recovered library", 25f);
             yield return WaitReal(1.2f);
             yield return Shot("m24_recovered_prompt", 0.2f);
-            yield return Until(() => FindButton("导入本地文件") != null, "recovered library entrance panel", 12f);
+            yield return WaitReal(6f);
+            Check(!FindButton("接续《纸桥》"), "Recovered library waits for player invitation");
+            yield return Press(Key.E);
+            yield return Until(() => FindButton("接续《纸桥》") != null, "recovered library entrance panel", 12f);
             yield return WaitReal(0.4f);
             yield return Shot("m25_recovered_menu");
             Log("recovered library: buttons=" + string.Join(",", Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Select(b => b.GetComponentInChildren<TMP_Text>()?.text ?? b.name).Where(t => !string.IsNullOrEmpty(t)).Distinct().Take(14)));
-            Check(FindButton("导入本地文件") && FindButton("载入示例馆藏") && FindButton("返回主菜单"),
+            Check(FindButton("我的馆藏") && FindButton("浏览示例") && FindButton("返回主菜单"),
                 "Recovered library shows the original entrance choices without clearing the collection");
             Check(WorldMergeProgress.Pollution == 0 && File.Exists(WorldMergeProgress.SaveFilePath),
                 "Final pollution 0 is persisted on disk");

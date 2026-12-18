@@ -21,15 +21,16 @@ namespace ArcaneArchive.Visuals.Editor
     public static class WorldMergeAudioProbe
     {
         private const string KeyName = "WorldMergeAudioProbe";
-        private const string Output = "Logs/WorldMerge/opening/debug";
-        private const string LogFile = Output + "/audio_log.txt";
-        private static string logFile = LogFile;
+        private static string Output => Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), "opening-audio-probe");
+        private static string LogFile => Path.Combine(Output, "audio_log.txt");
+        private static string logFile;
         private static readonly Stack<IEnumerator> Stack = new Stack<IEnumerator>();
         private static bool subscribed;
         private static double deadline;
 
         public static void Run()
         {
+            if (Directory.Exists(Output)) throw new InvalidOperationException("Audio probe evidence already exists; prepare a fresh isolated profile.");
             Directory.CreateDirectory(Output);
             logFile = SpaceSkipCheck ? Output + "/skip_space_log.txt" : LogFile;
             File.WriteAllText(logFile, "Opening real-time audio sample (every 0.25s): playing AudioSource -> clip@time\n");

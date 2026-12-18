@@ -12,7 +12,7 @@ namespace ArcaneArchive.Soulbinder {
   void Damage(int target,float amount,bool powered=false){level.HitTarget(target,amount,powered,level.player.transform.position);level.Step(.001f,false);}
   void Capture(string name,Vector3 pos,Vector3 look){var oldPos=level.view.transform.position;var oldRot=level.view.transform.rotation;level.view.transform.position=pos;level.view.transform.LookAt(look);var rt=new RenderTexture(1440,900,24);level.view.targetTexture=rt;level.view.Render();var prev=RenderTexture.active;RenderTexture.active=rt;var tex=new Texture2D(1440,900,TextureFormat.RGB24,false);tex.ReadPixels(new Rect(0,0,1440,900),0,0);tex.Apply();File.WriteAllBytes(Path.Combine(report,name+".png"),tex.EncodeToPNG());RenderTexture.active=prev;level.view.targetTexture=null;Destroy(rt);Destroy(tex);level.view.transform.position=oldPos;level.view.transform.rotation=oldRot;}
   IEnumerator Start(){
-   report=Path.GetFullPath("Docs/SoulbinderCombat20261108/Implementation");Directory.CreateDirectory(report);Application.logMessageReceived+=Log;yield return null;
+   report=Path.Combine(ArcaneArchive.Core.LibraryDataPaths.RequireIsolatedTestRoot(),"soulbinder-runtime-probe");if(Directory.Exists(report))throw new InvalidOperationException("Runtime probe evidence already exists; prepare a fresh isolated profile.");Directory.CreateDirectory(report);Application.logMessageReceived+=Log;yield return null;
    level=FindFirstObjectByType<SoulbinderLevel>();
    try {
     Check(level,"Scene has encounter");level.Automated=true;level.SaveOverride=Path.Combine(report,"test-checkpoint.json");if(File.Exists(level.SaveOverride))File.Delete(level.SaveOverride);

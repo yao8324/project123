@@ -13,6 +13,7 @@ namespace ArcaneArchive.Visuals
         {
             float duration = config.rebirthDuration;
             stage.SetScreenVisible(false);
+            stage.SetLanterns(true, true);
             stage.SetDustActive(false);
             stage.SetReformActive(false);
             stage.RevealBrightGeometry(true, true, true);

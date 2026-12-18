@@ -21,12 +21,12 @@ namespace ArcaneArchive.Visuals.Editor
 {
  [InitializeOnLoad] public static class ThreeBossCampaignAcceptance
  {
-  const string Output="Logs/RiftwatchAcceptance";
+  static string Output=>Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(),"three-boss-acceptance");
   const string Key="ThreeBossAcceptance";const BindingFlags Flags=BindingFlags.Instance|BindingFlags.NonPublic;
   static Keyboard keyboard;static IEnumerator run;static BossEncounter e;static BookCampaign campaign;static RecoveryMenu menu;static FirstPersonController player;static BossTestInputScope input;
   static readonly List<string> checks=new List<string>(),errors=new List<string>();static double deadline;
   static ThreeBossCampaignAcceptance(){EditorApplication.playModeStateChanged+=Changed;}
-  public static void Run(){Directory.CreateDirectory(Output);SessionState.SetBool(Key,true);EditorSceneManager.playModeStartScene=AssetDatabase.LoadAssetAtPath<SceneAsset>(ThreeBossBuilder.Scene);EditorApplication.isPlaying=true;}
+  public static void Run(){if(Directory.Exists(Output))throw new InvalidOperationException("Acceptance evidence already exists; prepare a fresh isolated profile.");Directory.CreateDirectory(Output);SessionState.SetBool(Key,true);EditorSceneManager.playModeStartScene=AssetDatabase.LoadAssetAtPath<SceneAsset>(ThreeBossBuilder.Scene);EditorApplication.isPlaying=true;}
   static void Changed(PlayModeStateChange state){if(!SessionState.GetBool(Key,false) || state!=PlayModeStateChange.EnteredPlayMode)return;checks.Clear();errors.Clear();deadline=EditorApplication.timeSinceStartup+500;run=Review();Application.logMessageReceived+=Log;EditorApplication.update+=Tick;}
   static void Log(string msg,string stack,LogType type){if((type==LogType.Exception || type==LogType.Error || type==LogType.Assert)&&!stack.Contains("UnityEditor.Search"))errors.Add(msg+"\n"+stack);}
   static void Tick(){try{if(EditorApplication.timeSinceStartup>deadline)throw new Exception("Campaign acceptance timed out");EditorApplication.QueuePlayerLoopUpdate();if(!run.MoveNext())Finish(null);}catch(Exception ex){Finish(ex.GetBaseException().ToString());}}

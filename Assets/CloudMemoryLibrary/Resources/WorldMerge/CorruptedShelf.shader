@@ -61,7 +61,8 @@ Shader "CloudMemory/WorldMerge/CorruptedShelf"
                 float3 V = normalize(_WorldSpaceCameraPos - i.wpos);
                 float shade = 0.62 + 0.38 * saturate(dot(n, normalize(float3(0.25, 0.8, -0.5))));
                 float3 trueCol = pow(saturate(i.color.rgb), 2.2);
-                float3 restored = trueCol * shade * 1.1;
+                float grain = noise3(i.wpos * float3(37.0, 6.0, 37.0)) * 0.16 + noise3(i.wpos * 110.0) * 0.07;
+                float3 restored = trueCol * shade * (0.94 + grain);
                 float lum = dot(trueCol, float3(0.3, 0.59, 0.11));
                 float3 rotten = lerp(trueCol * float3(0.72, 0.66, 0.78), float3(lum, lum * 0.92, lum * 1.08) * 0.6, 0.42) * shade;
                 float3 col = lerp(rotten, restored, _Purify);

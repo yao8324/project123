@@ -30,11 +30,13 @@ namespace ArcaneArchive.Visuals.Editor
         static void LogError(string condition,string trace,LogType type)
         {
             if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
-            Directory.CreateDirectory(D);
-            File.AppendAllText(D+"/console_errors.log",DateTime.Now+" "+condition+"\n"+trace+"\n");
+            string directory = ArcaneArchive.Core.LibraryDataPaths.IsTest ? ArcaneArchive.Core.LibraryDataPaths.RequireIsolatedTestRoot() : D;
+            Directory.CreateDirectory(directory);
+            File.AppendAllText(Path.Combine(directory,"console_errors.log"),DateTime.Now+" "+condition+"\n"+trace+"\n");
         }
         static void Poll()
         {
+            if (ArcaneArchive.Core.LibraryDataPaths.IsTest) return;
             if (EditorApplication.timeSinceStartup < nextPoll || EditorApplication.isCompiling || EditorApplication.isUpdating) return;
             nextPoll=EditorApplication.timeSinceStartup+2;
             string request="Tools/MilanV6/editor_request.txt";

@@ -9,16 +9,58 @@ namespace ArcaneArchive.Core
         private static bool? reducedMotion;
 
         public static bool ReducedMotion =>
-            reducedMotion ??= PlayerPrefs.GetInt(ReducedMotionKey, 0) == 1;
+            reducedMotion ??= LibraryPreferences.GetInt(ReducedMotionKey, 0) == 1;
 
         public static void SetReducedMotion(bool value)
         {
             reducedMotion = value;
-            PlayerPrefs.SetInt(ReducedMotionKey, value ? 1 : 0);
-            PlayerPrefs.Save();
+            LibraryPreferences.SetInt(ReducedMotionKey, value ? 1 : 0);
+            LibraryPreferences.Save();
         }
 
+        private const string VolumeKey = "TheSixthChime.Volume";
+        private const string SubtitlesKey = "TheSixthChime.Subtitles";
+        private const string QualityKey = "TheSixthChime.Quality";
+        private const string SensitivityKey = "TheSixthChime.Sensitivity";
+        private static int? volume, quality, sensitivity;
+        private static bool? subtitles;
+        public static int Volume => volume ??= Mathf.Clamp(LibraryPreferences.GetInt(VolumeKey, 100), 0, 100);
+        public static bool Subtitles => subtitles ??= LibraryPreferences.GetInt(SubtitlesKey, 1) != 0;
+        public static string Quality => (quality ??= LibraryPreferences.GetInt(QualityKey, 1)) == 1 ? "Ultra" : "Balanced";
+        public static float Sensitivity => Mathf.Clamp((sensitivity ??= LibraryPreferences.GetInt(SensitivityKey, 100)) / 100f, .25f, 3f);
+
+        public static void SetVolume(int value)
+        {
+            value = Mathf.Clamp(value, 0, 100);
+            volume = value;
+            LibraryPreferences.SetInt(VolumeKey, value);
+            LibraryPreferences.Save();
+            AudioListener.volume = value / 100f;
+        }
+        public static void SetSubtitles(bool enabled)
+        {
+            subtitles = enabled;
+            LibraryPreferences.SetInt(SubtitlesKey, enabled ? 1 : 0);
+            LibraryPreferences.Save();
+        }
+        public static void SetQuality(string name)
+        {
+            quality = name == "Ultra" ? 1 : 0;
+            LibraryPreferences.SetInt(QualityKey, quality.Value);
+            LibraryPreferences.Save();
+            int index = System.Array.IndexOf(QualitySettings.names, name);
+            if (index >= 0) QualitySettings.SetQualityLevel(index, true);
+        }
+        public static void SetSensitivity(float value)
+        {
+            sensitivity = Mathf.RoundToInt(Mathf.Clamp(value,.25f,3f)*100);
+            LibraryPreferences.SetInt(SensitivityKey, sensitivity.Value);
+            LibraryPreferences.Save();
+        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void ApplyAudio() => AudioListener.volume = Volume / 100f;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetCache() => reducedMotion = null;
+        private static void ResetCache() { reducedMotion = null; subtitles = null; volume = quality = sensitivity = null; }
     }
 }

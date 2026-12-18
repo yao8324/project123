@@ -5,6 +5,8 @@ using ArcaneArchive.Visuals;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.InputSystem;
 using static ArcaneArchive.Core.LibraryLanguage;
 
 namespace ArcaneArchive.UI
@@ -15,129 +17,248 @@ namespace ArcaneArchive.UI
         private bool freeExploreMenu;
         private bool startingStory;
         private Texture2D hallArt;
+        private RenderTexture titleHallTexture;
+        private LibraryCover titleCover;
+        private RectTransform coverPaper;
+        private Camera titleHallCamera;
+        private int storySlotPage;
+        private LibraryInputBindings settingsBindings;
+        private InputActionAsset titleActions;
+        private bool controlsSettings;
+        private AudioSource volumePreview;
+        private Action settingsRefresh;
         private static string SettingsCaption => L("设置  /  Settings", "Settings  /  设置");
 
         private void MenuBackground()
         {
-            var paper = Box(canvas, "Cover paper", 0, 0, 0, 0, Sheet);
-            Fill(paper);
-            paper.SetAsFirstSibling();
-            hallArt = Resources.Load<Texture2D>(ArchiveResources + "ReadingHall");
-            if (!hallArt) return;
-            var art = Area(paper, "Reading hall", Vector2.zero, Vector2.zero);
+            coverPaper = Box(canvas, "Cover paper", 0, 0, 0, 0, new Color32(9, 18, 28, 255));
+            Fill(coverPaper);
+            coverPaper.SetAsFirstSibling();
+            var art = Area(coverPaper, "Reading hall", Vector2.zero, Vector2.zero);
             Fill(art);
-            var image = art.gameObject.AddComponent<LibraryCover>();
-            image.raycastTarget = false;
-            image.texture = hallArt;
+            titleCover = art.gameObject.AddComponent<LibraryCover>();
+            titleCover.raycastTarget = false;
+            var hall = Resources.Load<GameObject>("WorldMerge/CampaignHall");
+            if (hall)
+            {
+                var scene = Instantiate(hall);
+                scene.name = "Title campaign hall";
+                scene.transform.SetParent(transform, true);
+                foreach (var node in scene.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = WorldMergeStage.DarkLayer;
+                var cameraObject = new GameObject("Title hall camera");
+                cameraObject.transform.SetParent(transform, true);
+                cameraObject.transform.SetPositionAndRotation(new Vector3(0, 2.4f, 7.8f), Quaternion.LookRotation(new Vector3(0, 2.6f, -6f) - new Vector3(0, 2.4f, 7.8f)));
+                titleHallCamera = cameraObject.AddComponent<Camera>();
+                titleHallCamera.cullingMask = 1 << WorldMergeStage.DarkLayer;
+                titleHallCamera.fieldOfView = 60;
+                titleHallCamera.clearFlags = CameraClearFlags.SolidColor;
+                titleHallCamera.backgroundColor = new Color(0.035f, 0.043f, 0.055f);
+                titleHallCamera.allowHDR = false;
+                titleHallCamera.allowMSAA = false;
+                var data = titleHallCamera.GetUniversalAdditionalCameraData();
+                data.renderShadows = false;
+                data.renderPostProcessing = false;
+                titleHallTexture = new RenderTexture(1280, 720, 24);
+                titleHallTexture.name = "The Sixth Chime title hall";
+                titleHallCamera.targetTexture = titleHallTexture;
+                titleCover.texture = titleHallTexture;
+            }
+            else
+            {
+                hallArt = Resources.Load<Texture2D>(ArchiveResources + "ReadingHall");
+                titleCover.texture = hallArt;
+            }
         }
 
         private void ShowMainChoices()
         {
             freeExploreMenu = false;
+            var saved = StorySlots.Selected;
+            bool completed = saved?.checkpoint == StoryCheckpoint.Complete;
+            string clock = StorySlots.Clock(saved);
+            if (titleCover) titleCover.color = completed ? new Color(1f, 0.9f, 0.73f) : new Color(0.67f, 0.71f, 0.78f);
             OpenPanel(new Vector2(1280, 720), true);
-            // Both entry points remain on the left of the suspended book on every aspect ratio.
-            const int left = -536;
-            Icon(card, Symbol.Library, left + 18, 210, 42, Teal);
-            var imprint = Caption(card, IsEnglish ? "云端记忆图书馆" : "CLOUD MEMORY LIBRARY", left + 269, 210, 422, Teal);
-            imprint.characterSpacing = IsEnglish ? 10 : 5;
+            var gold = new Color32(213, 171, 108, 255);
+            var white = new Color32(246, 237, 214, 255);
+            var dim = new Color32(205, 204, 196, 255);
+            Label(card, "Heading", L("第六声钟响", "THE SIXTH CHIME"), -296, 206, 568, 100, IsEnglish ? 48 : 62, white).font = DisplayFace();
+            Label(card, "Second language", L("THE SIXTH CHIME", "第六声钟响"), -296, 150, 550, 40, 24, gold);
+            Rule(card, -296, 116, 460, gold);
+            Label(card, "Tagline", completed ? L("下次开馆，我来给你们留灯。", "I'll leave the lamps on for you next time.") :
+                L("图书馆早已消亡，黎明却从未到来。", "The library fell long ago. Yet dawn never came."),
+                -296, 76, 540, 50, 20, dim);
 
-            var title = Label(card, "Heading", L("云端记忆图书馆", "Cloud Memory\nLibrary"),
-                left + 273, IsEnglish ? 105 : 114, 552, IsEnglish ? 155 : 118, IsEnglish ? 63 : 68, Ink);
-            title.font = DisplayFace();
-            title.characterSpacing = IsEnglish ? -.7f : 1.25f;
-            title.lineSpacing = -6;
-            Box(card, "Gold foil", left + 35, IsEnglish ? 9 : 36, 66, 3, Brass);
-            Rule(card, left + 250, IsEnglish ? 9 : 36, 364, new Color32(163, 139, 94, 125));
+            var dialObject = new GameObject("Tower clock", typeof(RectTransform), typeof(RawImage));
+            dialObject.transform.SetParent(card, false);
+            var dial = dialObject.GetComponent<RawImage>();
+            dial.rectTransform.anchorMin = dial.rectTransform.anchorMax = dial.rectTransform.pivot = Vector2.one * .5f;
+            dial.rectTransform.sizeDelta = new Vector2(435, 435);
+            dial.rectTransform.anchoredPosition = new Vector2(270, 62);
+            dial.texture = Resources.Load<Texture2D>("WorldMerge/ChimeDial" + clock.Replace(":", ""));
+            dial.raycastTarget = false;
+            Label(card, "Story clock", clock, 270, -160, 250, 55, 32, gold, align: TextAlignmentOptions.Center);
 
-            void Entrance(string text, float y, bool main, Action action)
-            {
-                float w = main ? 422 : 386, h = main ? 88 : 64;
-                float x = left + w / 2;
-                Box(card, "Cast shadow", x, y - 6, w + 26, h + 26, new Color32(52, 32, 12, 110), true, true);
-                Box(card, "Edge", x, y - 2, w, h + 4, main ? Brass : WarmInk);
-                var plate = Box(card, "Sign", x, y, w - 2, h - 2, main ? Sheet : new Color32(255, 218, 171, 255));
-                Grain(plate, !main);
-                var button = Control(plate, text, 0, 0, w - 8, h - 8, action, Tone.Plain);
-                var rect = (RectTransform)button.transform;
-                foreach (int side in new[] { -1, 1 })
-                {
-                    Rule(rect, 0, side * (h / 2 - 6), w - 12, new Color32(142, 102, 52, 95));
-                    if (!main) continue;
-                    Rivet(rect, side * 195, 28);
-                    Rivet(rect, side * 195, -28);
-                }
-                var label = Label(rect, "Label", text, -14, 0, w - 122, h - 12, main ? 34 : 26, main ? Night : Ink, true);
-                label.font = DisplayFace();
-                SingleLine(label, 19);
-                Icon(rect, Symbol.Right, w / 2 - 61, 0, main ? 34 : 27, main ? Teal : Ink);
-            }
-            float offset = IsEnglish ? -19 : 0;
-            Entrance(L("开始游戏", "Start Game"), -44 + offset, true, BeginStory);
-            Entrance(L("自由体验", "Free Explore"), -150 + offset, false, ShowFreeExploreChoices);
-            ActionButton(card, SettingsCaption, left + 80, -240 + offset, 190, 44, ShowLanguageSettings,
-                Tone.Plain, Symbol.Settings, 17);
+            string primary = completed ? L("回到图书馆", "Return to the Library") : saved != null ? L("继续故事", "Continue Story") : L("开始游戏", "Start Game");
+            ActionButton(card, primary, -342, 12, 440, 78, BeginStory, Tone.Main, Symbol.Right, 29);
+            if (saved != null)
+                Label(card, "Checkpoint", StorySlots.Describe(saved), -342, -48, 440, 24, 16, dim);
+            else if (!string.IsNullOrEmpty(StorySlots.ReadError))
+                Label(card, "Unreadable checkpoint", L("旧档无法读取，已保留原件。", "The previous slot could not be read and has been retained."), -342, -48, 440, 30, 16, dim);
+            ActionButton(card, L("回忆档案", "Memory Archive"), -342, -100, 440, 48, ShowFreeExploreChoices, Tone.Soft, Symbol.Library, 21);
+            ActionButton(card, L("故事存档", "Story Slots"), -342, -158, 440, 48, () => { storySlotPage = 0; ShowStorySlots(); }, Tone.Soft, Symbol.Library, 21);
+            if (saved != null)
+                ActionButton(card, L("重新开始", "New Story"), -342, -215, 440, 48, NewStory, Tone.Soft, Symbol.Right, 19);
+            ActionButton(card, L("设置", "Settings"), -455, -280, 210, 42, ShowLanguageSettings, Tone.Soft, Symbol.Settings, 18);
+            ActionButton(card, L("退出游戏", "Quit Game"), -228, -280, 210, 42, Application.Quit, Tone.Soft, Symbol.Close, 18);
         }
 
         private void BeginStory()
         {
             if (startingStory) return;
+            if (!StorySlots.ContinueSelected()) { NewStory(); return; }
+            startingStory = true;
+            var slot = StorySlots.Running;
+            if (slot.checkpoint == StoryCheckpoint.Complete) MemoryLibraryFlow.BeginRecoveredLibrary();
+            else if (slot.checkpoint == StoryCheckpoint.Opening) WorldMergeDirector.PlayOpening();
+            else MemoryLibraryFlow.BeginMainStory();
+        }
+
+        private void NewStory()
+        {
+            if (startingStory) return;
+            StorySlots.Create();
             startingStory = true;
             WorldMergeDirector.PlayOpening();
+        }
+
+        private void ShowStorySlots()
+        {
+            OpenPanel(new Vector2(840, 590));
+            Label(card, "Story slots", L("故事存档", "Story Slots"), 0, 247, 720, 52, 32, Ink);
+            var slots = StorySlots.All();
+            int pages = Mathf.Max(1, (slots.Count + 3) / 4);
+            storySlotPage = Mathf.Clamp(storySlotPage, 0, pages - 1);
+            for (int row = 0; row < 4 && storySlotPage * 4 + row < slots.Count; row++)
+            {
+                var slot = slots[storySlotPage * 4 + row];
+                float y = 150 - row * 86;
+                Label(card, "Slot label", StorySlots.Clock(slot) + "  ·  " + StorySlots.Describe(slot), -100, y + 15, 520, 35, 20, Ink);
+                Label(card, "Slot created", slot.created, -100, y - 9, 520, 24, 14, Muted);
+                ActionButton(card, L("选中", "Select"), 275, y, 150, 46, () => { StorySlots.Select(slot.id); ShowMainChoices(); }, Tone.Main, Symbol.Check, 18);
+            }
+            if (slots.Count == 0) Label(card, "Empty slots", L("还没有故事存档。", "There are no story slots yet."), 0, 65, 710, 52, 22, Muted);
+            ActionButton(card, L("上一页", "Previous"), -250, -225, 175, 42, () => { if (storySlotPage > 0) storySlotPage--; ShowStorySlots(); }, Tone.Soft, Symbol.Left, 16);
+            ActionButton(card, L("下一页", "Next"), 250, -225, 175, 42, () => { if (storySlotPage + 1 < pages) storySlotPage++; ShowStorySlots(); }, Tone.Soft, Symbol.Right, 16);
+            ActionButton(card, L("返回", "Back"), 0, -225, 200, 42, ShowMainChoices, Tone.Soft, Symbol.Left, 17);
         }
 
         private void ShowFreeExploreChoices()
         {
             freeExploreMenu = true;
             OpenPanel(new Vector2(900, 580));
-            Icon(card, Symbol.Library, -390, 246, 34, Teal);
-            Label(card, "Heading", L("自由体验", "Free Explore"), -190, 246, 360, 52, 31, Ink, true);
-            var hint = Label(card, "Subheading", L("两处场所与原有房间", "Two places and your room"), 210, 246, 320, 34, 16, Muted, false, TextAlignmentOptions.MidlineRight);
-            SingleLine(hint);
-            Rule(card, 0, 210, 780);
-            Label(card, "Note", L("自由体验不会改变主线进度，也不会播放开场。", "Free exploration does not change main story progress or replay the opening."), 0, 170, 780, 34, 16, Muted);
-            ActionButton(card, L("辉煌的图书馆", "The Glorious Library"), 0, 96, 620, 68, () => Load(MemoryLibraryFlow.Visitor), Tone.Main, Symbol.Right, 24);
-            Label(card, "Glorious hint", L("明亮的图书馆：导入资料、检索、阅读与扩建展廊", "The bright library: import files, search, read and extend wings"), 0, 48, 620, 26, 14, Muted);
-            ActionButton(card, L("污染后的图书馆", "The Corrupted Library"), 0, -20, 620, 68, MemoryLibraryFlow.EnterRiftwatchFromMenu, Tone.Soft, Symbol.Right, 24);
-            Label(card, "Corrupted hint", L("污染后的大厅：原《裂隙守望》书页与章节练习", "The corrupted hall: Riftwatch book page and chapter practice"), 0, -68, 620, 26, 14, Muted);
-            ActionButton(card, L("主角房间", "Bedroom"), 0, -136, 620, 58, () => Load(MemoryLibraryFlow.Bedroom), Tone.Plain, Symbol.Room, 20);
-            ActionButton(card, SettingsCaption, -110, -220, 230, 46, ShowLanguageSettings, Tone.Plain, Symbol.Settings, 17);
-            ActionButton(card, L("返回", "Back"), 140, -220, 230, 46, ShowMainChoices, Tone.Plain, Symbol.Left, 17);
+            Label(card, "Heading", L("回忆档案", "Memory Archive"), -145, 230, 650, 52, 32, Ink, true);
+            Rule(card, 0, 190, 780);
+            Label(card, "Note", L("参观、练习和回放不会改变主线进度。", "Visits, practice and replays leave the story unchanged."), 0, 157, 780, 34, 17, Muted);
+            ActionButton(card, L("参观辉煌的图书馆", "Visit the Glorious Library"), 0, 97, 650, 59, () => Load(MemoryLibraryFlow.Visitor), Tone.Main, Symbol.Library, 23);
+            ActionButton(card, L("污染区练习与报告", "Practice and Repair Report"), 0, 25, 650, 59, MemoryLibraryFlow.EnterRiftwatchFromMenu, Tone.Soft, Symbol.Right, 23);
+            ActionButton(card, L("馆外接收站", "Receiving Room"), 0, -47, 650, 59, () => Load(MemoryLibraryFlow.Bedroom), Tone.Soft, Symbol.Room, 23);
+            var replay = ActionButton(card, L("重看 IRIS 求救", "Replay IRIS's Call"), 0, -119, 650, 59, () => WorldMergeDirector.ReplayOpening(ShowFreeExploreChoices), Tone.Soft, Symbol.Right, 23);
+            var saved = StorySlots.Selected;
+            replay.interactable = saved != null && saved.checkpoint != StoryCheckpoint.Opening;
+            if (!replay.interactable) Label(card, "Replay lock", L("观看正篇开场后解锁。", "Unlocked after watching the story opening."), 0, -159, 650, 24, 16, Muted);
+            ActionButton(card, SettingsCaption, -110, -224, 230, 46, ShowLanguageSettings, Tone.Plain, Symbol.Settings, 17);
+            ActionButton(card, L("返回", "Back"), 140, -224, 230, 46, ShowMainChoices, Tone.Plain, Symbol.Left, 17);
         }
 
         private void ShowLanguageSettings()
         {
-            OpenPanel(new Vector2(680, 520));
+            if (settingsBindings && settingsRefresh != null) settingsBindings.Changed -= settingsRefresh;
+            settingsRefresh = null;
+            controlsSettings = false;
+            OpenPanel(new Vector2(880, 610));
             languageSettings = true;
-            Icon(card, Symbol.Globe, -274, 196, 31, Teal);
-            Label(card, "Settings title", L("设置", "Settings"), -44, 196, 390, 54, 31, Ink, true);
-            SmallButton(card, L("关闭", "Close"), Symbol.Close, 273, 196, ReturnFromLanguageSettings);
-            Rule(card, 0, 148, 580);
-            Label(card, "Language", L("显示语言  /  Language", "Language  /  显示语言"), 0, 113, 580, 32, 18, Muted);
-            void Language(string name, float x, bool english)
+            Label(card, "Settings title", L("设置", "Settings"), -180, 255, 400, 48, 32, Ink, true);
+            Rule(card, 0, 224, 790);
+            Label(card, "Language", L("显示语言", "Language"), -205, 180, 355, 32, 20, Muted);
+            ActionButton(card, "简体中文", -302, 132, 170, 48, () => SelectLanguage(false), !IsEnglish ? Tone.Main : Tone.Soft, Symbol.None, 18);
+            ActionButton(card, "English", -110, 132, 170, 48, () => SelectLanguage(true), IsEnglish ? Tone.Main : Tone.Soft, Symbol.None, 18);
+            Label(card, "Motion", L("减少动效", "Reduced motion"), -205, 80, 355, 32, 20, Muted);
+            ActionButton(card, WorldMergeSettings.ReducedMotion ? L("开启", "On") : L("关闭", "Off"), -205, 34, 355, 48, () => { WorldMergeSettings.SetReducedMotion(!WorldMergeSettings.ReducedMotion); ShowLanguageSettings(); }, Tone.Soft, Symbol.Check, 18);
+            Label(card, "Subtitles", L("演出字幕", "Cinematic subtitles"), -205, -18, 355, 32, 20, Muted);
+            ActionButton(card, WorldMergeSettings.Subtitles ? L("开启", "On") : L("关闭", "Off"), -205, -62, 355, 48, () => { WorldMergeSettings.SetSubtitles(!WorldMergeSettings.Subtitles); ShowLanguageSettings(); }, Tone.Soft, Symbol.Check, 18);
+            Label(card, "Volume", L("主音量", "Master volume"), 205, 180, 355, 32, 20, Muted);
+            ActionButton(card, "−", 65, 132, 70, 48, () => ChangeVolume(-10), Tone.Soft, Symbol.None, 22);
+            Label(card, "Volume value", WorldMergeSettings.Volume + "%", 205, 132, 160, 48, 25, Ink, true, TextAlignmentOptions.Center);
+            ActionButton(card, "+", 345, 132, 70, 48, () => ChangeVolume(10), Tone.Soft, Symbol.None, 22);
+            Label(card, "Quality", L("画质", "Quality"), 205, 80, 355, 32, 20, Muted);
+            ActionButton(card, L("均衡", "Balanced"), 111, 34, 170, 48, () => { WorldMergeSettings.SetQuality("Balanced"); ShowLanguageSettings(); }, WorldMergeSettings.Quality == "Balanced" ? Tone.Main : Tone.Soft, Symbol.None, 18);
+            ActionButton(card, L("高画质", "High"), 299, 34, 170, 48, () => { WorldMergeSettings.SetQuality("Ultra"); ShowLanguageSettings(); }, WorldMergeSettings.Quality == "Ultra" ? Tone.Main : Tone.Soft, Symbol.None, 18);
+            Label(card, "Sensitivity", L("鼠标灵敏度", "Mouse sensitivity"), 205, -18, 355, 32, 20, Muted);
+            ActionButton(card, "−", 65, -62, 70, 48, () => ChangeSensitivity(-.1f), Tone.Soft, Symbol.None, 22);
+            Label(card, "Sensitivity value", WorldMergeSettings.Sensitivity.ToString("F1") + "x", 205, -62, 160, 48, 24, Ink, true, TextAlignmentOptions.Center);
+            ActionButton(card, "+", 345, -62, 70, 48, () => ChangeSensitivity(.1f), Tone.Soft, Symbol.None, 22);
+            ActionButton(card, L("按键设置", "Controls"), 0, -145, 620, 46, ShowControlsSettings, Tone.Soft, Symbol.Settings, 19);
+            ActionButton(card, L("返回", "Back"), 0, -245, 224, 48, ReturnFromLanguageSettings, Tone.Main, Symbol.Left, 18);
+        }
+
+        private void ChangeVolume(int step)
+        {
+            WorldMergeSettings.SetVolume(WorldMergeSettings.Volume + step);
+            if (!volumePreview) volumePreview = gameObject.AddComponent<AudioSource>();
+            volumePreview.spatialBlend = 0;
+            var clip = Resources.Load<AudioClip>("WorldMerge/Audio/sfx_beep");
+            if (clip) volumePreview.PlayOneShot(clip);
+            ShowLanguageSettings();
+        }
+
+        private void ChangeSensitivity(float step)
+        {
+            WorldMergeSettings.SetSensitivity(WorldMergeSettings.Sensitivity + step);
+            if (player) player.SetMouseSensitivityMultiplier(WorldMergeSettings.Sensitivity);
+            ShowLanguageSettings();
+        }
+
+        private void ShowControlsSettings()
+        {
+            if (!settingsBindings)
             {
-                bool selected = IsEnglish == english;
-                ActionButton(card, name, x, 50, 280, 62, () => SelectLanguage(english),
-                    selected ? Tone.Main : Tone.Soft, selected ? Symbol.Check : Symbol.None, 20);
-            }
-            Language("简体中文", -150, false);
-            Language("English", 150, true);
-            Label(card, "Motion", L("减少动效  /  Reduced motion", "Reduced motion  /  减少动效"), 0, -2, 580, 32, 18, Muted);
-            void Motion(string name, float x, bool on)
-            {
-                bool selected = WorldMergeSettings.ReducedMotion == on;
-                ActionButton(card, name, x, -56, 280, 58, () =>
+                if (player && player.Bindings) settingsBindings = player.Bindings;
+                else
                 {
-                    WorldMergeSettings.SetReducedMotion(on);
-                    ShowLanguageSettings();
-                }, selected ? Tone.Main : Tone.Soft, selected ? Symbol.Check : Symbol.None, 20);
+                    var source = Resources.Load<InputActionAsset>("WorldMerge/TitleInputActions");
+                    if (!source) { ShowLanguageSettings(); return; }
+                    titleActions = Instantiate(source);
+                    settingsBindings = gameObject.AddComponent<LibraryInputBindings>();
+                    settingsBindings.Initialize(titleActions);
+                }
             }
-            Motion(L("开启", "On"), -150, true);
-            Motion(L("关闭", "Off"), 150, false);
-            Label(card, "Motion status",
-                L("开启后，开场与重生演出关闭频闪和大幅扭曲，保留可理解的状态变化。",
-                  "When on, the opening and rebirth skip flicker and heavy distortion while keeping state changes readable."),
-                0, -118, 580, 54, 16, Muted, false, TextAlignmentOptions.Center);
-            ActionButton(card, L("返回", "Back"), 0, -205, 190, 48, ReturnFromLanguageSettings, Tone.Soft, Symbol.Left);
+            OpenPanel(new Vector2(800, 590));
+            controlsSettings = true;
+            Label(card, "Control title", L("按键设置", "Controls"), 0, 245, 710, 52, 30, Ink);
+            string[] ids = { "Forward", "Backward", "Left", "Right", "Sprint", "Jump", "Crouch", "Interact", "Menu" };
+            string[] names = { L("前进", "Forward"), L("后退", "Backward"), L("左移", "Left"), L("右移", "Right"), L("奔跑", "Sprint"), L("跳跃", "Jump"), L("蹲下", "Crouch"), L("交互", "Interact"), L("暂停", "Pause") };
+            var labels = new System.Collections.Generic.List<(string id, Button button)>();
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i]; float x = i % 2 == 0 ? -175 : 175; float y = 170 - i / 2 * 72;
+                var button = ActionButton(card, names[i] + " · " + settingsBindings.Display(id), x, y, 316, 48, () => settingsBindings.Begin(id), Tone.Soft, Symbol.None, 18);
+                labels.Add((id, button));
+            }
+            var status = Label(card, "Binding status", settingsBindings.Status ?? L("点击动作后按下新按键。", "Select an action, then press the new key."), 0, -180, 710, 44, 17, Muted);
+            void Refresh()
+            {
+                if (!status) return;
+                for (int i = 0; i < labels.Count; i++)
+                {
+                    labels[i].button.GetComponentInChildren<TMP_Text>().text = names[i] + " · " + settingsBindings.Display(labels[i].id);
+                    labels[i].button.interactable = !settingsBindings.IsRebinding;
+                }
+                status.text = settingsBindings.Status ?? L("点击动作后按下新按键。", "Select an action, then press the new key.");
+            }
+            settingsRefresh = Refresh;
+            settingsBindings.Changed += settingsRefresh;
+            ActionButton(card, L("恢复默认", "Reset defaults"), -135, -246, 235, 46, settingsBindings.RestoreDefaults, Tone.Soft, Symbol.None, 18);
+            ActionButton(card, L("返回", "Back"), 135, -246, 235, 46, ShowLanguageSettings, Tone.Main, Symbol.Left, 18);
         }
 
         private void ReturnFromLanguageSettings()

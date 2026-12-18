@@ -29,12 +29,12 @@ namespace ArcaneArchive.Knowledge
             savePath = Path.Combine(directory, "catalogue.json");
         }
 
-        public bool HasSavedCatalogue => File.Exists(savePath);
+        public bool HasSavedCatalogue => File.Exists(ArcaneArchive.Core.LibraryDataPaths.ReadPath(savePath));
 
         public VisitorBook[] LoadSaved(int capacity)
         {
             if (!HasSavedCatalogue) return Array.Empty<VisitorBook>();
-            var saved = JsonUtility.FromJson<SavedCatalogue>(File.ReadAllText(savePath));
+            var saved = JsonUtility.FromJson<SavedCatalogue>(File.ReadAllText(ArcaneArchive.Core.LibraryDataPaths.ReadPath(savePath)));
             if (saved?.books == null || saved.books.Length > capacity ||
                 Array.Exists(saved.books, book => book == null || string.IsNullOrWhiteSpace(book.title) ||
                     string.IsNullOrWhiteSpace(book.text)))

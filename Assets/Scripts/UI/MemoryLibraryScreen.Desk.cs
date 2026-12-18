@@ -144,48 +144,61 @@ namespace ArcaneArchive.UI
         // Arriving from the rebirth sequence: the hall is restored, IRIS speaks, then the visitor register opens.
         private bool recoveredPrompt;
         private float recoveredPromptUntil;
+        private bool registrationAvailable;
 
         private void ShowRecoveredArrival()
         {
             recoveredPrompt = true;
-            recoveredPromptUntil = Time.unscaledTime + 3.6f;
-            SetPrompt(L("IRIS：你把光带回来了。这里还有空着的书架……愿意留下一段你世界里的记忆吗？",
-                "IRIS: You brought the light back. There are still empty shelves here... would you leave a memory from your world?"));
+            recoveredPromptUntil = Time.unscaledTime + 6f;
+            registrationAvailable = true;
+            destination = Stop.Lounge;
+            SetPrompt(L("IRIS：不用急着回答。你也可以先坐一会儿。按 E 登记。",
+                "IRIS: No need to answer yet. You can sit for a while. Press E to register."));
         }
 
         private void ShowVisitMenu()
         {
+            registrationAvailable = true;
+            DeskPanel(false);
+            DeskRow(L("接续《纸桥》", "Continue Paper Bridge"), Symbol.Gallery, 126, StartPractice,
+                L("三本示例 TXT · 第四本开启新展廊", "Three sample TXT books · the fourth opens a wing"));
+            DeskRow(L("我的馆藏", "My library"), Symbol.Folder, 49, ShowPersonalRegister);
+            DeskRow(L("浏览示例", "Browse samples"), Symbol.Book, -4, LoadIslandTour);
+            DeskRow(L("先逛逛", "Explore for now"), Symbol.Route, -57, CloseCard);
+            ToggleChoice(-132, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
+            ToggleChoice(132, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ArcaneArchive.Core.WorldMergeSettings.SetReducedMotion(reducedMotion); ShowVisitMenu(); });
+            DeskNote(L("TXT / Markdown，UTF-8，每份最多 256 KB，本地资料只保存在此设备。", "TXT / Markdown, UTF-8, up to 256 KB. Personal documents stay on this device."));
+            Rule(card, 0, -208, DeskWidth);
+            ActionButton(card, L("返回主菜单", "Main menu"), -185, -241, 165, 44, () => Load(ArcaneArchive.Core.MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Left, 16);
+            ActionButton(card, SettingsCaption, 0, -241, 165, 44, ShowLanguageSettings, Tone.Plain, Symbol.Settings, 16);
+            ActionButton(card, L("继续参观", "Resume visit"), 181, -241, 164, 44, CloseCard, Tone.Main, Symbol.Right, 16);
+        }
+
+        private void ShowPersonalRegister()
+        {
             DeskPanel(false);
             bool saved = catalogue.HasSavedCatalogue;
             string format = L("TXT / Markdown，UTF-8，每份最多 256 KB", "TXT / Markdown, UTF-8, up to 256 KB each");
-            if (personalCollection && LibraryFull)
-                DeskRow(L("检索馆藏", "Search library"), Symbol.Search, 127, ShowSearch, CollectionSummary);
+            if (saved && !personalCollection)
+                DeskRow(L("打开上次的本地馆藏", "Open my saved library"), Symbol.History, 126, LoadSaved, L("文件仅保存在本机", "Stored on this device"));
             else if (personalCollection)
-                DeskRow(L("追加文件", "Add files"), Symbol.Plus, 127, () => ChooseFiles(true), format);
-            else if (saved)
-                DeskRow(L("打开上次的本地馆藏", "Open my saved library"), Symbol.History, 127, LoadSaved, L("文件仅保存在本机", "Stored on this device"));
+                DeskRow(L("追加文件", "Add files"), Symbol.Plus, 126, () => ChooseFiles(true), format);
             else
-                DeskRow(L("导入本地文件", "Import local files"), Symbol.Folder, 127, () => ChooseFiles(false), format);
+                DeskRow(L("导入本地文件", "Import local files"), Symbol.Folder, 126, () => ChooseFiles(false), format);
+            if (saved || personalCollection)
+                DeskRow(L("替换本地馆藏", "Replace library"), Symbol.Replace, 45, ConfirmReplaceLibrary);
+            DeskRow(L("检索馆藏", "Search library"), Symbol.Search, -12, ShowSearch);
+            DeskNote(L("示例馆藏独立于个人资料。替换需要再次确认。", "Sample books are kept separately. Replacing requires confirmation."));
+            ActionButton(card, L("返回登记", "Back to register"), 0, -240, 260, 44, ShowVisitMenu, Tone.Plain, Symbol.Left, 17);
+        }
 
-            bool extra = personalCollection || saved;
-            if (extra)
-                ActionButton(card, personalCollection ? L("替换本地馆藏", "Replace library") :
-                    L("导入文件并替换本地馆藏", "Import files and replace my library"), 0, 60, 522, 42,
-                    () => ChooseFiles(false), Tone.Warning, Symbol.Replace, 16);
-            DeskRow(L("载入示例馆藏", "Sample library"), Symbol.Book, extra ? 12 : 48, LoadIslandTour);
-            DeskRow(L("体验扩建   3 + 1", "3 + 1 demo"), Symbol.Gallery, extra ? -40 : -15, StartPractice);
-            ToggleChoice(-132, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
-            ToggleChoice(132, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; TintFile(highlightedBook); ShowVisitMenu(); });
-            DeskNote(extra ? L("替换会覆盖本机保存的馆藏。示例和演示不会更改个人文件。",
-                "Replacing overwrites your saved library. Samples and demos leave it untouched.") :
-                L("文档仅保存在本机，可多选。主馆每种格式有 3 个书位，第 4 份同类文档会开启新展廊。",
-                "Files stay on this device. Select several at once. A fourth file of the same type opens a new wing."));
-            Rule(card, 0, -208, DeskWidth);
-            ActionButton(card, L("返回主菜单", "Main menu"), -185, -241, 165, 44,
-                () => Load(ArcaneArchive.Core.MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Left, 16);
-            ActionButton(card, SettingsCaption, 0, -241, 165, 44, ShowLanguageSettings, Tone.Plain, Symbol.Settings, 16);
-            if (books.Length > 0)
-                ActionButton(card, L("继续参观", "Resume visit"), 181, -241, 164, 44, CloseCard, Tone.Main, Symbol.Right, 16);
+        private void ConfirmReplaceLibrary()
+        {
+            DeskPanel(false);
+            Label(card, "Confirm", L("替换本地馆藏？", "Replace your saved library?"), 0, 100, 500, 60, 26, Ink, true, TextAlignmentOptions.Center);
+            Label(card, "Details", L("新选择的有效文件将成为馆藏。", "The new valid files will become your saved library."), 0, 32, 500, 60, 18, Muted, false, TextAlignmentOptions.Center);
+            ActionButton(card, L("选择文件", "Choose files"), 0, -48, 360, 52, () => ChooseFiles(false), Tone.Warning, Symbol.Folder);
+            ActionButton(card, L("取消", "Cancel"), 0, -123, 270, 46, ShowPersonalRegister, Tone.Plain, Symbol.Left);
         }
 
         private void ShowTerminal()
@@ -275,6 +288,7 @@ namespace ArcaneArchive.UI
         private void ToggleList(int index)
         {
             if (!readingList.Remove(books[index])) readingList.Add(books[index]);
+            SaveReadingProgress(books[index]);
         }
 
         private void VisitorInput(Collider hit, bool interact)
@@ -302,7 +316,7 @@ namespace ArcaneArchive.UI
             if (hit && hit==terminal)
             {
                 SetPrompt(L("馆藏电脑    /    左键使用     ·     添加文件与检索", "Library PC   /   Click to add or find files"));
-                if (interact) ShowTerminal();
+                if (interact) { if (books.Length == 0) ShowVisitMenu(); else ShowTerminal(); }
             }
             else if (hit && hit==lounge)
             {

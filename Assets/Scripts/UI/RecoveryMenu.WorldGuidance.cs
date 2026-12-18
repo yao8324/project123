@@ -36,7 +36,7 @@ namespace ArcaneArchive.UI
 
         private void UpdateWorldGuidance()
         {
-            if (!canvasObject || IsOpen || (Encounter && Encounter.IsActive))
+            if (!canvasObject || IsOpen || WorldMergePurifier.BlocksGameMenu || (Campaign && Campaign.MainLineRun && !Campaign.FilingArchive) || (Encounter && Encounter.IsActive))
             {
                 foreach (var entry in bookNames.Values) SetVisible(entry, false);
                 SetVisible(shelfName, false);
