@@ -67,13 +67,13 @@ namespace ArcaneArchive.UI
             return new[]
             {
                 (Verse("我曾以为，\n只要记住所有的过去，\n就不会再失去任何东西。",
-                    "I thought that if I remembered everything,\nI would never lose anything again."), 20f, 23.7f),
+                    "I thought that if I remembered everything,\nI would never lose anything again."), 19.65f, 23.15f),
                 (Verse("可我守着整座图书馆的记忆，\n却从未见过六点零一分的阳光。",
-                    "I kept every memory in this library.\nYet I had never seen the light of 6:01."), 23.7f, 27.6f),
+                    "I kept every memory in this library.\nYet I had never seen the light of 6:01."), 23.15f, 27.85f),
                 (Verse("谢谢你，来自另一个世界的旅人。\n你让我第一次，开始期待一件\n还没有发生的事情。",
-                    "Thank you, traveler from another world.\nFor the first time, I look forward to something\nthat hasn't happened yet."), 27.6f, 32.1f),
+                    "Thank you, traveler from another world.\nFor the first time, I look forward to something\nthat hasn't happened yet."), 27.85f, 33.55f),
                 (Verse("原来，人们在分别的时候，\n可以如此自然地说出那三个字。",
-                    "How easily people say these words\nwhen they part."), 32.1f, 35.5f),
+                    "How easily people say these words\nwhen they part."), 33.55f, 36.45f),
                 (LetterLine(root, L("明天见。","See you tomorrow."), 0, 8, 42, MorningGold, spacing: 6), 37.5f, 40.8f),
                 (LetterLine(root, "— IRIS", 152, -68, 17, LetterPaper, true, 8), 38.55f, 40.8f),
                 (LetterLine(root, L("第六声钟响","THE SIXTH CHIME"), 0, 55, 44, MorningGold, spacing: 10), 41f, 44.9f),
@@ -109,6 +109,12 @@ namespace ArcaneArchive.UI
             var root = Area(canvas,"Tomorrow",Vector2.zero,Vector2.zero);
             Fill(root);
             var score = root.gameObject.AddComponent<AudioSource>();
+            var voice = root.gameObject.AddComponent<AudioSource>();
+            voice.playOnAwake=false;
+            var spoken = new AudioClip[5];
+            for(int i=0;i<spoken.Length;i++)
+                spoken[i]=Resources.Load<AudioClip>("WorldMerge/Audio/iris_farewell_"+i);
+            int nextLine=0;
             try
             {
                 if (epilogueSource) epilogueSource.Stop();
@@ -145,6 +151,19 @@ namespace ArcaneArchive.UI
                             if (iris.gameObject.activeSelf) SitWithIris();
                         }
                     }
+                    while (nextLine<spoken.Length && t>=words[nextLine].start+.1f)
+                    {
+                        int i=nextLine++;
+                        voice.Stop();
+                        float offset=t-words[i].start-.1f;
+                        if (spoken[i] && offset<spoken[i].length)
+                        {
+                            voice.clip=spoken[i];
+                            voice.time=offset;
+                            voice.Play();
+                        }
+                    }
+                    score.volume=Mathf.MoveTowards(score.volume,voice.isPlaying?.39f:.82f,Time.unscaledDeltaTime*2);
                     if (!turned && t >= 14.55f) { turned = true; if (flip) score.PlayOneShot(flip,.28f); }
                     if (!signed && t >= 39.85f) { signed = true; if (flip) score.PlayOneShot(flip,.22f); }
                     float black = Exposure(t,18.85f,49.65f,1.15f);
@@ -154,7 +173,7 @@ namespace ArcaneArchive.UI
                     if (t >= 35.5f && t < 41f)
                     {
                         Shot(ClockCenter + new Vector3(0,0,-3.08f),ClockCenter + Vector3.down*.55f,42);
-                        black -= .43f * Exposure(t,35.5f,41f,.85f);
+                        black -= .23f * Exposure(t,35.5f,41f,.85f);
                     }
                     fade.color = new Color(0,0,0,black);
                     yield return null;
@@ -162,6 +181,7 @@ namespace ArcaneArchive.UI
             }
             finally
             {
+                if (voice) voice.Stop();
                 if (score) score.Stop();
                 if (root) { root.gameObject.SetActive(false); Destroy(root.gameObject); }
                 if (view) { view.transform.SetPositionAndRotation(eye, facing); view.fieldOfView = fov; }
@@ -184,6 +204,17 @@ namespace ArcaneArchive.UI
             }
             farewellRestUntil = Time.unscaledTime + 3.2f;
             farewellDone = true;
+            if (directBridge)
+            {
+                directBridge=false;
+                pathInk.SetFloat("_FinalPage",0);
+                bookObjects[lastRead].transform.localScale/=.79f;
+                bookObjects[lastRead].transform.SetPositionAndRotation(originalShelf, Quaternion.identity);
+                addresses[lastRead]=originalAddress;
+                registrationAvailable=true;
+                if(!seated)LeadTo(Stop.Terminal,false);
+                Announce(L("图书馆已开放 · Esc 起身后再次按 Esc 打开馆藏","Library open · Esc to stand, then Esc for your collection"));
+            }
             try { StorySlots.MarkFarewellSeen(farewellSlot); }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException)
             {

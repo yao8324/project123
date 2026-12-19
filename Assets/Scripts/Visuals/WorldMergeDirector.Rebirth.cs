@@ -65,11 +65,11 @@ namespace ArcaneArchive.Visuals
             string text = config.RecoveryText(english);
             float subAlpha = Ease(config.rebirthVoiceStart - 0.15f, config.rebirthVoiceStart + 0.3f, t) *
                              (1f - Ease(duration - 0.9f, duration - 0.35f, t));
-            overlay.SetSubtitle(text, new Color(1f, 0.95f, 0.84f, 1f), subAlpha);
+            overlay.SetSubtitle(text, new Color(.085f,.057f,.039f), subAlpha);
 
             float titleAlpha = Ease(config.rebirthTitleIn, config.rebirthTitleIn + 0.6f, t) *
                                (1f - Ease(config.rebirthTitleOut - 0.8f, config.rebirthTitleOut, t));
-            overlay.SetTitle(config.GloriousTitle(english), titleAlpha, new Color(1f, 0.95f, 0.84f, 1f));
+            overlay.SetTitle(config.GloriousTitle(english), titleAlpha, new Color(.95f,.68f,.24f), t-config.rebirthTitleIn, true);
 
             if (t >= duration)
             {

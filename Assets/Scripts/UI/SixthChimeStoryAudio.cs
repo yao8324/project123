@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ArcaneArchive.UI
 {
-    /// <summary>Only the English opening narrator speaks over illustrated pages.</summary>
+    /// <summary>Comic panels use environmental cues only.</summary>
     internal sealed class SixthChimeStoryAudio : MonoBehaviour
     {
         internal float PenDelay { get; private set; }
@@ -23,15 +23,6 @@ namespace ArcaneArchive.UI
                 source.spatialBlend = 0;
             }
             source.volume = 1;
-            if (LibraryLanguage.IsEnglish && panel.speaker == "档案旁白")
-            {
-                // Same content key as Tools/TheSixthChime/build_story_voice.py.
-                using var sha = System.Security.Cryptography.SHA256.Create();
-                var bytes = System.Text.Encoding.UTF8.GetBytes(panel.speaker + "\n" + panel.caption);
-                var key = System.BitConverter.ToString(sha.ComputeHash(bytes), 0, 8).Replace("-", "").ToLowerInvariant();
-                source.clip = Resources.Load<AudioClip>("WorldMerge/StoryVoice/" + key + "_en");
-                if (source.clip) source.Play();
-            }
             PenDelay=1.45f;
             cueRoutine = StartCoroutine(PlayPanel(panel));
         }

@@ -161,8 +161,46 @@ namespace ArcaneArchive.UI
         private bool personalRoute;
         private bool Registering => registrationAvailable && books.Length == 0 && !personalRoute;
 
+        bool directBridge;
+        Vector3 originalShelf;
+        string originalAddress;
+        BoxCollider readingTable;
+
+        bool PrepareLastPage()
+        {
+            if(farewellSlot==null || farewellDone || !lounge || !readingTable || !arrival) return false;
+            try
+            {
+                var path=Path.Combine(Application.streamingAssetsPath,"BookIslandTour","04 纸桥.txt");
+                var result=catalogue.ImportFiles(new[]{path},ImportLimit,out var notice,save:false);
+                if(result.Length!=1)return false;
+                SetBooks(result,false,false,true);
+                lastRead=0;
+                directBridge=true;
+                guided=true;
+                var book=bookObjects[0].transform;
+                originalShelf=book.position;
+                originalAddress=addresses[0];
+                addresses[0]=L("阅读角","Reading corner");
+                var top=readingTable.bounds;
+                book.localScale*=.79f;
+                book.SetPositionAndRotation(new Vector3(top.center.x+.09f,top.max.y+book.localScale.z*.5f+.013f,top.center.z+.036f),
+                    Quaternion.Euler(90,-6,0));
+                pathInk.SetFloat("_FinalPage",1);
+                LeadTo(Stop.Lounge,false);
+                Announce(L("IRIS：还有最后一页，我想和你一起读完。","IRIS: One last page. I'd like to read it with you."));
+                return true;
+            }
+            catch(Exception e) when(e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
+            {
+                Debug.LogWarning("Could not prepare Paper Bridge: "+e.Message);
+                return false;
+            }
+        }
+
         private void ShowRecoveredArrival()
         {
+            if (PrepareLastPage()) return;
             registrationAvailable = true;
             LeadTo(Stop.Terminal, false);
         }
@@ -364,6 +402,15 @@ namespace ArcaneArchive.UI
         private void VisitorInput(Collider hit, bool interact)
         {
             var keys = Keyboard.current;
+            if (directBridge)
+            {
+                if (seated) { LoungeInput(interact); return; }
+                bool near = Vector3.ProjectOnPlane(player.transform.position-lounge.bounds.center,Vector3.up).sqrMagnitude<4.84f;
+                SetPrompt(near ? L("E / 左键 · 坐下阅读《纸桥》","E / Click · Sit and read Paper Bridge") :
+                    L("跟随金色星尘前往红沙发", "Follow the golden trail to the red chair"));
+                if (interact && near) StartCoroutine(SitInLounge());
+                return;
+            }
             if (keys?.hKey.wasPressedThisFrame == true) ToggleCleanShot();
             if (keys?.bKey.wasPressedThisFrame == true) { ShowSelection(true); return; }
             if (seated) { LoungeInput(interact); return; }

@@ -2,6 +2,7 @@ Shader "CloudMemory/Guide stardust"
 {
     Properties
     {
+        _FinalPage ("Farewell",Float) = 0
         _Runway ("Threshold length", Float) = 0
         _Reveal ("Reveal", Float) = 0
     }
@@ -18,7 +19,7 @@ Shader "CloudMemory/Guide stardust"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                float _Runway, _Reveal;
+                float _Runway, _Reveal, _FinalPage;
             CBUFFER_END
             struct App { float3 pos:POSITION; float4 uv:TEXCOORD0; };
             struct Vary { float4 pos:SV_POSITION; float4 uv:TEXCOORD0; float3 world:TEXCOORD1; };
@@ -66,7 +67,7 @@ Shader "CloudMemory/Guide stardust"
                     float rim = 1-smoothstep(.076,.076+aa,dist);
                     float gold = 1-smoothstep(.054,.054+aa,dist);
                     float disc = 1-smoothstep(.71,.86,r);
-                    return half4(lerp(pine,float3(.012,.19,.18),gold),v.uv.w*max(.4*disc,.96*rim));
+                    return half4(lerp(pine,lerp(float3(.012,.19,.18),champagne,_FinalPage),gold),v.uv.w*max(.4*disc,.96*rim));
                 }
 
                 float d = r;
@@ -80,6 +81,7 @@ Shader "CloudMemory/Guide stardust"
                 float halo = pow(saturate(1-r),3);
                 float3 col = lerp(pine,float3(.005,.11,.12),gilt);
                 col = lerp(col,float3(.024,.32,.29),core);
+                col=lerp(col,lerp(float3(.42,.126,.008),float3(1.65,1.08,.25),core),_FinalPage);
                 return half4(col, v.uv.w*saturate(gilt+.6*halo));
             }
             ENDHLSL

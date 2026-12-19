@@ -137,6 +137,7 @@ namespace ArcaneArchive.UI
                 else if (modal && mode == Mode.Visitor) CloseCard();
                 else if (seated && mode == Mode.Visitor) LeaveLounge();
                 else if (seated) StandUp();
+                else if (directBridge) ShowLanguageSettings();
                 else if (mode == Mode.Visitor) ShowVisitMenu();
                 else ShowRoomMenu();
                 return;
@@ -381,7 +382,6 @@ namespace ArcaneArchive.UI
             DisposeDirections();
             if (settingsBindings && settingsRefresh != null) settingsBindings.Changed -= settingsRefresh;
             if (titleActions) Destroy(titleActions);
-            if (titleHallTexture) { titleHallTexture.Release(); Destroy(titleHallTexture); }
             ReleaseMask(corners);
             ReleaseMask(shadow);
             if (stationery) Destroy(stationery);

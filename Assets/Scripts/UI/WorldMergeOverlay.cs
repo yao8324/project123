@@ -56,32 +56,44 @@ namespace ArcaneArchive.UI
             composite.material = CompositeMaterial;
             composite.raycastTarget = false;
 
-            // Bottom subtitle block.
-            var subBack = NewRect<Image>(cv, "Subtitle backing", Vector2.zero, new Vector2(1120, 78));
-            subBack.rectTransform.anchorMin = subBack.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            subBack.rectTransform.pivot = new Vector2(0.5f, 0f);
-            subBack.rectTransform.anchoredPosition = new Vector2(0, 26);
-            subBack.color = new Color32(23,28,37,255);
-            subBack.raycastTarget = false;
-            subBack.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
-            subtitleBacking = subBack.GetComponent<CanvasGroup>();
-
             warningSubtitle = NewText(cv, "Warning subtitle", "", 26, Crimson, true, 1120, 40);
             warningSubtitle.rectTransform.anchorMin = warningSubtitle.rectTransform.anchorMax = new Vector2(0.5f, 1f);
             warningSubtitle.rectTransform.pivot = new Vector2(0.5f, 1f);
             warningSubtitle.rectTransform.anchoredPosition = new Vector2(0, -25);
 
-            subtitle = NewText(cv, "Subtitle", "", 28, Color.white, false, 1072, 60);
+            subtitle = NewText(cv, "Subtitle", "", 28, Color.white, false, 1080, 84);
             subtitle.rectTransform.anchorMin = subtitle.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             subtitle.rectTransform.pivot = new Vector2(0.5f, 0f);
             subtitle.rectTransform.anchoredPosition = new Vector2(0, 34);
-            subtitle.lineSpacing = 12;
+            subtitle.lineSpacing = 3;
+            subtitle.characterSpacing=1.2f;
+            subtitle.outlineWidth=.12f;
+            subtitle.outlineColor=new Color32(8,11,16,165);
+            subtitle.enableAutoSizing=true;
+            subtitle.fontSizeMin=21;
+            subtitle.fontSizeMax=28;
 
             // Title card (place name fades in/out).
-            titleCard = NewText(cv, "Place title", "", 50, Color.white, true, 1100, 90);
+            titleEcho = NewText(cv,"Title depth","",66,Color.clear,false,1180,126);
+            titleCard = NewText(cv,"Place title","",66,Color.clear,false,1180,126);
+            titleFace=TMP_FontAsset.CreateFontAsset(ArcaneArchive.Core.LibraryLanguage.IsEnglish?"Georgia":"SimSun","Regular",90);
+            foreach(var label in new[]{titleEcho,titleCard})
+            {
+                if(titleFace)label.font=titleFace;
+                label.textWrappingMode=TextWrappingModes.NoWrap;
+                label.characterSpacing=5;
+                label.fontStyle=FontStyles.SmallCaps;
+            }
+            for(int i=0;i<flecks.Length;i++)
+            {
+                var ink=NewRect<Image>(cv,"Ink and stardust",Vector2.zero,Vector2.one);
+                ink.color=Color.clear;
+                ink.raycastTarget=false;
+                flecks[i]=ink.rectTransform;
+            }
             titleCard.rectTransform.anchorMin = titleCard.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             titleCard.rectTransform.anchoredPosition = new Vector2(0, -140);
-            titleCard.characterSpacing = 14;
+            titleCard.characterSpacing = 5;
             titleCard.color = new Color(0.97f, 0.95f, 0.9f, 0f);
 
             // Skip button.
@@ -204,7 +216,9 @@ namespace ArcaneArchive.UI
             warnBackGo.SetActive(false);
         }
 
-        private CanvasGroup subtitleBacking;
+        private TMP_Text titleEcho;
+        private readonly RectTransform[] flecks=new RectTransform[76];
+        private TMP_FontAsset titleFace;
         private Image warningBacking;
         private TMP_Text holoHeartbeat;
 
@@ -291,11 +305,12 @@ namespace ArcaneArchive.UI
             if (!ArcaneArchive.Core.WorldMergeSettings.Subtitles) alpha = 0;
             if (!subtitle) return;
             subtitle.text = text ?? "";
-            var c = new Color(.957f,.906f,.784f,alpha);
+            var c=color; c.a=alpha;
             subtitle.color = c;
+            if (color.r<.5f && subtitle.outlineWidth>.01f)subtitle.outlineWidth=0;
             var rt = subtitle.rectTransform;
-            rt.anchoredPosition = new Vector2(0, 34);
-            if (subtitleBacking) subtitleBacking.alpha = Mathf.Clamp01(alpha * 0.87f) * (string.IsNullOrEmpty(text) ? 0f : 1f);
+            rt.anchoredPosition = new Vector2(0, color.r>.5f ? 5 : 29);
+
         }
 
         public void SetWarningSubtitle(string text, float alpha)
@@ -393,12 +408,80 @@ namespace ArcaneArchive.UI
             if (holoCanvas) ((RectTransform)holoCanvas.transform).anchoredPosition = new Vector2(x, y);
         }
 
-        public void SetTitle(string text, float alpha, Color color)
+        public void SetTitle(string text, float alpha, Color color, float time=-1, bool restored=false)
         {
             if (!titleCard) return;
-            titleCard.text = text ?? "";
-            var c = color; c.a = Mathf.Clamp01(alpha);
-            titleCard.color = c;
+            bool visible=alpha>.001f && !string.IsNullOrEmpty(text);
+            if (titleCard.gameObject.activeSelf!=visible)
+            {
+                titleCard.gameObject.SetActive(visible);
+                titleEcho.gameObject.SetActive(visible);
+                foreach(var f in flecks)f.gameObject.SetActive(visible);
+            }
+            if (!visible) return;
+            bool still=ArcaneArchive.Core.WorldMergeSettings.ReducedMotion;
+            float t=Mathf.Max(0,time);
+            float shock=still||restored?0:Mathf.Exp(-10*t);
+            float travel=still?1:Mathf.SmoothStep(0,1,t/1.3f);
+            float scale=restored?.94f+.06f*travel:1+shock*.62f;
+            var center=new Vector2(shock*13*Mathf.Sin(t*86),-112+shock*15*Mathf.Cos(t*73)+(restored?18*travel:0));
+            titleCard.rectTransform.anchoredPosition=center;
+            titleEcho.rectTransform.anchoredPosition=center+new Vector2(2+shock*14,-3);
+            titleEcho.rectTransform.localScale=titleCard.rectTransform.localScale=Vector3.one*scale;
+            titleEcho.text=titleCard.text=text;
+            titleEcho.color=restored?new Color(.16f,.069f,.008f,alpha*.86f):new Color(.46f,.01f,.034f,alpha);
+            titleCard.color=new Color(1,1,1,alpha);
+            var top=restored?new Color(1,.97f,.77f):color;
+            var bottom=restored?new Color(.88f,.48f,.08f):new Color(.76f,.13f,.16f);
+            if(restored && titleCard.outlineWidth<.01f)
+            {
+                titleCard.outlineWidth=.10f;
+                titleCard.outlineColor=new Color32(80,35,6,210);
+                titleCard.fontMaterial.EnableKeyword("GLOW_ON");
+                titleCard.fontMaterial.SetColor("_GlowColor",new Color(1,.67f,.18f,.65f));
+                titleCard.fontMaterial.SetFloat("_GlowOuter",.36f);
+            }
+            titleCard.enableVertexGradient=true;
+            titleCard.colorGradient=new VertexGradient(top,top,bottom,bottom);
+            titleCard.ForceMeshUpdate();
+            var info=titleCard.textInfo;
+            for(int i=0;i<info.characterCount;i++)
+            {
+                var ch=info.characterInfo[i];
+                if(!ch.isVisible)continue;
+                var mesh=info.meshInfo[ch.materialReferenceIndex];
+                float seed=i*27.81f;
+                float flicker=still?0:Mathf.Pow(Mathf.Max(0,Mathf.Sin(seed+7*t)),18);
+                float shine=restored?Mathf.Clamp01(1-Mathf.Abs(i*.09f-t+.36f)*3):0;
+                for(int j=0;j<4;j++)
+                {
+                    int k=ch.vertexIndex+j;
+                    var d=restored ? new Vector3(0,(1-travel)*22*Mathf.Cos(seed)) :
+                        new Vector3((j<2?-1:1)*shock*12,(3+flicker*4+18*shock)*Mathf.Sin(seed));
+                    mesh.vertices[k]+=d;
+                    var tint=(Color)mesh.colors32[k];
+                    var shifted=Color.Lerp(tint,restored?Color.white:Crimson,restored?shine:flicker*.45f);
+                    shifted.a=tint.a;
+                    mesh.colors32[k]=shifted;
+                }
+            }
+            titleCard.UpdateVertexData(TMP_VertexDataUpdateFlags.Vertices|TMP_VertexDataUpdateFlags.Colors32);
+            float span=Mathf.Min(505,titleCard.preferredWidth*.5f);
+            for(int i=0;i<flecks.Length;i++)
+            {
+                var f=flecks[i];
+                float seed=i*137.508f;
+                float u=still?.72f:restored?1-travel:1-Mathf.Exp(-3.8f*t);
+                float wave=still?0:t;
+                float y=(18+u*(25+i%6*16))*Mathf.Cos(seed+wave*.3f);
+                f.anchoredPosition=center+new Vector2(span*Mathf.Sin(seed)*(.94f+.26f*u),y);
+                bool fracture=!restored && i%4==0;
+                f.sizeDelta=fracture?new Vector2(2.3f,25+i%34):new Vector2(2+i%4,2+i%5);
+                f.localRotation=Quaternion.Euler(0,0,fracture?22-i%4*13:45);
+                var tint=restored?Gold:fracture?new Color(.12f,.02f,.03f):Crimson;
+                tint.a=alpha*(.58f+.4f*Mathf.Sin(seed+wave*4));
+                f.GetComponent<Image>().color=tint;
+            }
         }
 
         public void SetSkipVisible(bool visible, string label = null)
@@ -414,6 +497,7 @@ namespace ArcaneArchive.UI
 
         public void Dispose()
         {
+            if (titleFace) Destroy(titleFace);
             if (waveTexture) Destroy(waveTexture);
             if (miniWaveTexture) Destroy(miniWaveTexture);
             if (overlayCanvas) Destroy(overlayCanvas.gameObject);

@@ -134,7 +134,7 @@ namespace ArcaneArchive.Visuals
                 if (!lineVoices[i] && t >= line.start && t < line.end && (!last || t < config.glitchStart))
                 {
                     lineVoices[i] = true;
-                    string path = "voice_" + (english ? "en_" : "zh_") + line.id;
+                    string path = "iris_" + line.id;
                     var clip = Clip(path);
                     float offset = t - line.start;
                     if (clip && offset < clip.length - 0.15f)
@@ -157,7 +157,7 @@ namespace ArcaneArchive.Visuals
             {
                 lastLineGlitchStarted = true;
                 voiceSource.Stop();
-                string path = "voice_" + (english ? "en_" : "zh_") + config.lines[config.lines.Length - 1].id + "_glitch";
+                string path = "iris_" + config.lines[config.lines.Length - 1].id + "_glitch";
                 PlayFrom(glitchVoiceSource, path, Mathf.Max(0f, t - config.glitchStart));
             }
 
@@ -336,9 +336,10 @@ namespace ArcaneArchive.Visuals
                 PlayFrom(ambienceSource, "sfx_dark_ambience", Mathf.Max(0f, u - snapAt), true);
             }
 
-            float titleIn = Ease(snapAt + 0.35f, snapAt + 1.1f, u);
+            float impactTime = u - snapAt - .18f;
+            float titleIn = Ease(0, reduced ? .65f : .09f, impactTime);
             float titleOut = 1f - Ease(config.darkHoldEnd - config.twistStart - 0.95f, config.darkHoldEnd - config.twistStart - 0.25f, u);
-            overlay.SetTitle(config.CorruptedTitle(english), titleIn * titleOut, new Color(0.96f, 0.92f, 0.88f, 1f));
+            overlay.SetTitle(config.CorruptedTitle(english), titleIn * titleOut, new Color(0.96f, 0.92f, 0.88f, 1f), impactTime, false);
             overlay.SetSkipVisible(t < config.darkHoldEnd, SkipLabel());
 
             float fade = Ease(config.darkHoldEnd, config.fadeOutEnd, t);

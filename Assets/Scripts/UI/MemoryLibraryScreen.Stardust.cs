@@ -151,7 +151,7 @@ namespace ArcaneArchive.UI
                     p = TrailPoint(p) + side * (.145f * Mathf.Sin(phase) + .028f * drift);
                     p.y += .16f + .09f * Mathf.Cos(phase * 1.7f) + .042f * drift;
                     bool star = id % 3 == 0;
-                    Spark(p, star ? .084f : .037f, alpha * (.83f + .17f * drift), star);
+                    Spark(p, directBridge ? (star ? .185f : .092f) : star ? .084f : .037f, alpha * (.83f + .17f * drift), star);
                     if (id % 2 == 0)
                         Spark(p - side * .19f + Vector3.up * .073f, .022f, alpha * .72f, false);
                 }

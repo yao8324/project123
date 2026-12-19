@@ -104,6 +104,7 @@ namespace ArcaneArchive.UI
                 box.size = new Vector3(b.width, b.height, b.depth);
                 if (b.name == "Search terminal") terminal = box;
                 if (b.name == "Lounge") lounge = box;
+                if (b.name == "Table" && section.transform == lounge?.transform.parent) readingTable=box;
                 if (b.name == "Grand stair") stair = obj.transform;
             }
         }

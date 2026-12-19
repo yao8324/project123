@@ -32,6 +32,7 @@ namespace ArcaneArchive.UI
             modal = seatMoving = false;
             if (destination == Stop.Lounge) destination = Stop.None;
             reticle.SetActive(false);
+            if (directBridge) yield return TakeBook(lastRead);
         }
 
         private void LoungeInput(bool interact)

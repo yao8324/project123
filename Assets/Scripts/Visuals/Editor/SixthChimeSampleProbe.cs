@@ -278,68 +278,90 @@ namespace ArcaneArchive.Visuals.Editor
                 Survey(camera, GameObject.Find("Recovered registration desk").transform.position,180);
             if(mode=="white-hall-survey" || mode=="white-hall-window") yield break;
             Screenshot("02-white-hall-free"); yield return Wait(.3);
-            var registrationTerminal = (Collider)VisitorField(screen,"terminal");
-            yield return PlaceFacing(player,camera,registrationTerminal);
-            yield return Press(Key.E);
-            yield return Until(() => Button(B("接续《纸桥》","Continue Paper Bridge")), "Registration unavailable via E at the terminal");
-            Screenshot("03-register"); yield return Wait(.3);
-            yield return Click(B("接续《纸桥》","Continue Paper Bridge"));
-            // Current group build adds the authored fourth book immediately when choosing Continue Paper Bridge.
-            yield return Until(() => ((Array)VisitorField(screen,"books")).Length >=3, "Sample books unavailable");
-            var terminal = (Collider)VisitorField(screen,"terminal");
-            if (((Array)VisitorField(screen,"books")).Length == 3)
+            bool direct=(bool)VisitorField(screen,"directBridge");
+            if(direct)
             {
-                Check((int)VisitorField(screen,"roomCount") == 0, "Three TXT books fit inside the main hall.");
-                yield return PlaceFacing(player,camera,terminal);
+                Check(((Array)VisitorField(screen,"books")).Length==1,"Final page is available before registration.");
+                var chair=(Collider)VisitorField(screen,"lounge");
+                yield return PlaceFacing(player,camera,chair);
                 yield return Press(Key.E);
-                yield return Until(() => Button(B("加入《纸桥》","Add Paper Bridge")), "Terminal fourth TXT action missing");
-                Screenshot("04-terminal"); yield return Wait(.3);
-                yield return Click(B("加入《纸桥》","Add Paper Bridge"));
+                yield return Until(()=>Button(B("合上书","Close")),"Sitting did not open Paper Bridge",8);
+                Check((bool)VisitorField(screen,"bridgePlayed"),"Reading the final page plays the four-note cue.");
             }
-            yield return Until(() => ((Array)VisitorField(screen,"books")).Length == 4, "Fourth TXT not added");
-            Check((int)VisitorField(screen,"roomCount") == 1, "Fourth TXT opens one actual gallery.");
-            Screenshot("05-expanded-wing"); yield return Wait(.4);
-            yield return Press(Key.F);
-            yield return Until(() => Object.FindFirstObjectByType<TMP_InputField>(), "Search field did not open");
-            yield return Wait(.25);
-            var field=Object.FindFirstObjectByType<TMP_InputField>();
-            Vector2 inputPoint = RectTransformUtility.WorldToScreenPoint(null, field.GetComponent<RectTransform>().position);
-            SendMouse(inputPoint); yield return Wait(.1); SendMouse(inputPoint, pressed:true); yield return Wait(.1); SendMouse(inputPoint); yield return Wait(.2);
-            // Enter synthetic UTF-16 text through Input System rather than changing the field property.
-            string keyword = English ? "lullaby" : "摇篮曲";
-            foreach (char character in keyword) { InputSystem.QueueTextEvent(keyboard,character); yield return Wait(.12); }
-            if (field.text != keyword)
+            else
             {
-                Write("LIMITATION: TMP did not receive synthetic text events; setting synthetic fixture keyword to exercise search logic.");
-                field.text = keyword; yield return Wait(.2);
+                var registrationTerminal = (Collider)VisitorField(screen,"terminal");
+                yield return PlaceFacing(player,camera,registrationTerminal);
+                yield return Press(Key.E);
+                yield return Until(() => Button(B("接续《纸桥》","Continue Paper Bridge")), "Registration unavailable via E at the terminal");
+                Screenshot("03-register"); yield return Wait(.3);
+                yield return Click(B("接续《纸桥》","Continue Paper Bridge"));
+                // Current group build adds the authored fourth book immediately when choosing Continue Paper Bridge.
+                yield return Until(() => ((Array)VisitorField(screen,"books")).Length >=3, "Sample books unavailable");
+                var terminal = (Collider)VisitorField(screen,"terminal");
+                if (((Array)VisitorField(screen,"books")).Length == 3)
+                {
+                    Check((int)VisitorField(screen,"roomCount") == 0, "Three TXT books fit inside the main hall.");
+                    yield return PlaceFacing(player,camera,terminal);
+                    yield return Press(Key.E);
+                    yield return Until(() => Button(B("加入《纸桥》","Add Paper Bridge")), "Terminal fourth TXT action missing");
+                    Screenshot("04-terminal"); yield return Wait(.3);
+                    yield return Click(B("加入《纸桥》","Add Paper Bridge"));
+                }
+                yield return Until(() => ((Array)VisitorField(screen,"books")).Length == 4, "Fourth TXT not added");
+                Check((int)VisitorField(screen,"roomCount") == 1, "Fourth TXT opens one actual gallery.");
+                Screenshot("05-expanded-wing"); yield return Wait(.4);
+                yield return Press(Key.F);
+                yield return Until(() => Object.FindFirstObjectByType<TMP_InputField>(), "Search field did not open");
+                yield return Wait(.25);
+                var field=Object.FindFirstObjectByType<TMP_InputField>();
+                Vector2 inputPoint = RectTransformUtility.WorldToScreenPoint(null, field.GetComponent<RectTransform>().position);
+                SendMouse(inputPoint); yield return Wait(.1); SendMouse(inputPoint, pressed:true); yield return Wait(.1); SendMouse(inputPoint); yield return Wait(.2);
+                // Enter synthetic UTF-16 text through Input System rather than changing the field property.
+                string keyword = English ? "lullaby" : "摇篮曲";
+                foreach (char character in keyword) { InputSystem.QueueTextEvent(keyboard,character); yield return Wait(.12); }
+                if (field.text != keyword)
+                {
+                    Write("LIMITATION: TMP did not receive synthetic text events; setting synthetic fixture keyword to exercise search logic.");
+                    field.text = keyword; yield return Wait(.2);
+                }
+                Check(field.text == keyword && Button(B("04 纸桥","04 Paper Bridge")) && !Button(B("01 第一封信","01 The First Letter")), "Body keyword filters titles to Paper Bridge.");
+                yield return Until(() => Button(B("04 纸桥","04 Paper Bridge")), "Exact sample title not found by body keyword", 5);
+                Screenshot("06-search-result"); yield return Wait(.2);
+                yield return Click(B("04 纸桥","04 Paper Bridge"));
+                Check((int)VisitorField(screen,"highlightedBook") == 3, "Search result selects fourth TXT.");
+                var bookObjects=(System.Collections.IList)VisitorField(screen,"bookObjects");
+                var bookCollider=((GameObject)bookObjects[3]).GetComponent<Collider>();
+                yield return PlaceFacing(player,camera,bookCollider);
+                yield return Press(Key.E);
+                yield return Until(() => Button(B("加入书单","Save")) || Button(B("移出书单","Unsave")), "Physical book did not open", 8);
+                Check((bool)VisitorField(screen,"bridgePlayed"), "Authored Paper Bridge page triggered the four-note cue.");
+                Screenshot("07-reading"); yield return Wait(.3);
+                if (Button(B("加入书单","Save"))) yield return Click(B("加入书单","Save"));
+                yield return Click(B("合上书","Close"));
+                yield return Wait(1.4);
             }
-            Check(field.text == keyword && Button(B("04 纸桥","04 Paper Bridge")) && !Button(B("01 第一封信","01 The First Letter")), "Body keyword filters titles to Paper Bridge.");
-            yield return Until(() => Button(B("04 纸桥","04 Paper Bridge")), "Exact sample title not found by body keyword", 5);
-            Screenshot("06-search-result"); yield return Wait(.2);
-            yield return Click(B("04 纸桥","04 Paper Bridge"));
-            Check((int)VisitorField(screen,"highlightedBook") == 3, "Search result selects fourth TXT.");
-            var bookObjects=(System.Collections.IList)VisitorField(screen,"bookObjects");
-            var bookCollider=((GameObject)bookObjects[3]).GetComponent<Collider>();
-            yield return PlaceFacing(player,camera,bookCollider);
-            yield return Press(Key.E);
-            yield return Until(() => Button(B("加入书单","Save")) || Button(B("移出书单","Unsave")), "Physical book did not open", 8);
-            Check((bool)VisitorField(screen,"bridgePlayed"), "Authored Paper Bridge page triggered the four-note cue.");
-            Screenshot("07-reading"); yield return Wait(.3);
-            if (Button(B("加入书单","Save"))) yield return Click(B("加入书单","Save"));
-            yield return Click(B("合上书","Close"));
-            yield return Wait(1.4);
             bool Playing() => (bool)VisitorField(screen,"farewellPlaying");
-            Check(!Playing(),"Closing at shelf does not start finale.");
-            var lounge=(Collider)VisitorField(screen,"lounge");
-            yield return PlaceFacing(player,camera,lounge);
-            yield return Press(Key.E);
-            yield return Until(()=>(bool)VisitorField(screen,"seated"),"Could not sit in reading corner");
-            yield return Wait(.25);
-            yield return Press(Key.E);
-            yield return Until(()=>Button(B("合上书","Close")),"Could not resume on chair");
-            yield return Wait(.35);
+            if (!direct)
+            {
+                Check(!Playing(),"Closing at shelf does not start finale.");
+                var lounge=(Collider)VisitorField(screen,"lounge");
+                yield return PlaceFacing(player,camera,lounge);
+                yield return Press(Key.E);
+                yield return Until(()=>(bool)VisitorField(screen,"seated"),"Could not sit in reading corner");
+                yield return Wait(.25);
+                yield return Press(Key.E);
+                yield return Until(()=>Button(B("合上书","Close")),"Could not resume on chair");
+                yield return Wait(.35);
+            }
             Screenshot("09-seated");yield return Wait(.25);
             yield return Click(B("合上书","Close"));
+            if(!direct && StorySlots.Selected.farewellSeen)
+            {
+                yield return Wait(1.5);
+                Check(!Playing(),"Repeat visitors can read freely without replaying the farewell.");
+                yield break;
+            }
             yield return Until(Playing,"Closing on chair did not start farewell",6);
             string how=skipFarewellOnce ? "skip" : ""; skipFarewellOnce=false;
             Check(!((RectTransform)VisitorField(screen,"overlay")).gameObject.activeSelf,"No HUD over film");

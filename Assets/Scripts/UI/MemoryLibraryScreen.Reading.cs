@@ -186,7 +186,7 @@ namespace ArcaneArchive.UI
                 yield return null;
             }
 
-            if (!seated) shelfBookInHand.SetActive(false);
+            if (!seated || directBridge) shelfBookInHand.SetActive(false);
             foreach (var renderer in pose.GetComponentsInChildren<Renderer>(true))
                 renderer.enabled = renderer.name != "Printed line";
             UpdateGrip(0);

@@ -5,7 +5,6 @@ using ArcaneArchive.Visuals;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.Rendering.Universal;
 using UnityEngine.InputSystem;
 using static ArcaneArchive.Core.LibraryLanguage;
 
@@ -16,12 +15,8 @@ namespace ArcaneArchive.UI
         private bool languageSettings;
 
         private bool startingStory;
-        private Texture2D hallArt;
-        private RenderTexture titleHallTexture;
-        private LibraryCover titleCover;
-        private RectTransform coverPaper;
-        private Camera titleHallCamera;
-        private ChimeGate coverGate;
+        private RectTransform poster;
+        private static readonly Color32 Sepia = new(64, 41, 33, 255);
         private int storySlotPage;
         private LibraryInputBindings settingsBindings;
         private InputActionAsset titleActions;
@@ -32,44 +27,36 @@ namespace ArcaneArchive.UI
 
         private void MenuBackground()
         {
-            coverPaper = Box(canvas, "Cover paper", 0, 0, 0, 0, new Color32(9, 18, 28, 255));
-            Fill(coverPaper);
-            coverPaper.SetAsFirstSibling();
-            var art = Area(coverPaper, "Reading hall", Vector2.zero, Vector2.zero);
-            Fill(art);
-            titleCover = art.gameObject.AddComponent<LibraryCover>();
-            titleCover.raycastTarget = false;
-            var hall = Resources.Load<GameObject>("WorldMerge/CampaignHall");
-            if (hall)
-            {
-                var scene = Instantiate(hall);
-                scene.name = "Title campaign hall";
-                coverGate = ChimeGate.Mount(scene.transform,"05:50",WorldMergeStage.DarkLayer);
-                scene.transform.SetParent(transform, true);
-                foreach (var node in scene.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = WorldMergeStage.DarkLayer;
-                var cameraObject = new GameObject("Title hall camera");
-                cameraObject.transform.SetParent(transform, true);
-                cameraObject.transform.SetPositionAndRotation(new Vector3(2.5f,2.25f,7.8f), Quaternion.Euler(0,180,0));
-                titleHallCamera = cameraObject.AddComponent<Camera>();
-                titleHallCamera.cullingMask = 1 << WorldMergeStage.DarkLayer;
-                titleHallCamera.fieldOfView = 60;
-                titleHallCamera.clearFlags = CameraClearFlags.SolidColor;
-                titleHallCamera.backgroundColor = new Color(0.035f, 0.043f, 0.055f);
-                titleHallCamera.allowHDR = false;
-                titleHallCamera.allowMSAA = false;
-                var data = titleHallCamera.GetUniversalAdditionalCameraData();
-                data.renderShadows = false;
-                data.renderPostProcessing = false;
-                titleHallTexture = new RenderTexture(1280, 720, 24);
-                titleHallTexture.name = "The Sixth Chime title hall";
-                titleHallCamera.targetTexture = titleHallTexture;
-                titleCover.texture = titleHallTexture;
-            }
-            else
-            {
-                hallArt = Resources.Load<Texture2D>(ArchiveResources + "ReadingHall");
-                titleCover.texture = hallArt;
-            }
+            var paper = Box(canvas,"Jacket",0,0,0,0,new Color32(247,229,204,255));
+            Fill(paper);
+            paper.SetAsFirstSibling();
+            var texture = Resources.Load<Texture2D>("WorldMerge/SixthChimePoster");
+            poster = Area(paper,"The Sixth Chime",Vector2.zero,new Vector2(1080,720));
+            var image = poster.gameObject.AddComponent<RawImage>();
+            image.texture = texture;
+            image.raycastTarget = false;
+            var fit = poster.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectRatio = (float)texture.width/texture.height;
+            fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+        }
+
+        void CoverChoice(string text, float y, Action click, bool primary=false)
+        {
+            var row = Area(card,text,new Vector2(0,y),new Vector2(389,45));
+            row.gameObject.AddComponent<Image>().color=Color.clear;
+            var label = Label(row,"Choice",text,0,0,382,44,primary?28:22,Color.white,false,TextAlignmentOptions.Center);
+            label.font=LetterFace(IsEnglish,font);
+            label.raycastTarget=false;
+            label.characterSpacing=primary?3:2;
+            var button=row.gameObject.AddComponent<Button>();
+            button.targetGraphic=label;
+            var colors=button.colors;
+            colors.normalColor=Sepia;
+            colors.highlightedColor=colors.selectedColor=new Color32(158,93,14,255);
+            colors.pressedColor=new Color32(102,51,13,255);
+            colors.fadeDuration=.12f;
+            button.colors=colors;
+            button.onClick.AddListener(()=>click());
         }
 
         private void ShowMainChoices()
@@ -80,33 +67,27 @@ namespace ArcaneArchive.UI
             var slots=StorySlots.All();
             bool recovery=saved==null && (!string.IsNullOrEmpty(selectedError)||StorySlots.UnreadableCount>0||slots.Count>0);
             bool completed = saved?.checkpoint == StoryCheckpoint.Complete;
-            string clock = StorySlots.Clock(saved);
-            if (titleCover) titleCover.color = completed ? new Color(1f, 0.9f, 0.73f) : new Color(0.67f, 0.71f, 0.78f);
-            OpenPanel(new Vector2(1280, 720), true);
-            var gold = new Color32(213, 171, 108, 255);
-            var white = new Color32(246, 237, 214, 255);
-            var dim = new Color32(205, 204, 196, 255);
-            Label(card, "Heading", L("第六声钟响", "THE SIXTH CHIME"), -296, 206, 568, 100, IsEnglish ? 48 : 62, white).font = DisplayFace();
-            if (!IsEnglish) Label(card, "Second language", "THE SIXTH CHIME", -296, 150, 550, 40, 24, gold);
-            Rule(card, -296, 116, 460, gold);
-            Label(card, "Tagline", completed ? L("下次开馆，我来给你们留灯。", "I'll leave the lamps on for you next time.") :
-                L("图书馆早已消亡，黎明却从未到来。", "The library fell long ago. Yet dawn never came."),
-                -296, 76, 540, 50, 20, dim);
-
-            if (coverGate) coverGate.SetTime(clock);
-            Label(card, "Story clock", clock, 232, -161, 250, 55, 32, gold, align: TextAlignmentOptions.Center);
-
-            string primary = completed ? L("回到图书馆", "Return to the Library") : saved != null ? L("继续", "Continue") : L("开始游戏", "Start Game");
-            if(recovery) ActionButton(card, L("恢复存档","Recover a story"), -342,12,440,78,()=>{storySlotPage=0;ShowStorySlots();},Tone.Main,Symbol.Library,26);
-            else ActionButton(card, primary, -342, 12, 440, 78, BeginStory, Tone.Main, Symbol.Right, 29);
-            if (saved != null)
-                Label(card, "Checkpoint", StorySlots.Describe(saved), -342, -48, 440, 24, 16, dim);
-            else if (recovery)
-                Label(card, "Unreadable checkpoint", L("旧档无法读取，已保留原件。", "The previous slot could not be read and has been retained."), -342, -48, 440, 30, 16, dim);
-            if (saved != null || recovery)
-                ActionButton(card, L("存档", "Story Slots"), -342, -106, 440, 48, () => { storySlotPage = 0; ShowStorySlots(); }, Tone.Soft, Symbol.Library, 21);
-            ActionButton(card, L("设置", "Settings"), -455, -280, 210, 42, ShowLanguageSettings, Tone.Soft, Symbol.Settings, 18);
-            ActionButton(card, L("退出", "Quit Game"), -228, -280, 210, 42, Application.Quit, Tone.Soft, Symbol.Close, 18);
+            OpenPanel(new Vector2(400,300),true);
+            card.SetParent(poster,false);
+            card.anchorMin=card.anchorMax=new Vector2(.769f,.44f);
+            card.pivot=new Vector2(.5f,.5f);
+            card.anchoredPosition=Vector2.zero;
+            string primary=completed?L("回到图书馆","Return to the Library"):saved!=null?L("继续","Continue"):L("开始游戏","Start Game");
+            void Slots() { storySlotPage=0; ShowStorySlots(); }
+            if(recovery) CoverChoice(L("恢复存档","Recover a story"),-27,Slots,true);
+            else CoverChoice(primary,-27,BeginStory,true);
+            Rule(card,0,-54,178,new Color32(165,117,55,200));
+            float y=-84;
+            if(saved!=null || recovery)
+            {
+                string checkpoint=recovery?L("旧档已保留，请选择存档","Choose a slot · previous data kept"):
+                    StorySlots.Clock(saved)+"   ·   "+StorySlots.Describe(saved);
+                SingleLine(Label(card,"Checkpoint",checkpoint,0,-73,400,25,15,Sepia,false,TextAlignmentOptions.Center),12);
+                CoverChoice(L("存档","Story Slots"),-111,Slots);
+                y=-158;
+            }
+            CoverChoice(L("设置","Settings"),y,ShowLanguageSettings);
+            CoverChoice(L("退出","Quit Game"),y-47,Application.Quit);
         }
 
         private void BeginStory()
@@ -254,7 +235,8 @@ namespace ArcaneArchive.UI
 
         private void ReturnFromLanguageSettings()
         {
-            if (mode == Mode.Visitor) ShowVisitMenu();
+            if (directBridge) CloseCard();
+            else if (mode == Mode.Visitor) ShowVisitMenu();
             else if (mode == Mode.Bedroom) ShowRoomMenu();
 
             else ShowMainChoices();
@@ -275,6 +257,7 @@ namespace ArcaneArchive.UI
                 cover.Find("Shelf label").GetComponent<TextMeshPro>().text =
                     (books[i].markdown ? "MD" : "TXT") + "   /   " + addresses[i];
             }
+            if (directBridge) addresses[0]=L("阅读角","Reading corner");
             noticeUntil = summaryUntil = nextRoute = 0;
             ShowLanguageSettings();
         }

@@ -25,6 +25,11 @@ namespace ArcaneArchive.Visuals
         float fieldOfView, elapsed;
         LineRenderer[] traces;
         bool cameraMoved;
+        Light rim;
+        float safeDistance;
+        bool still, shakeEnabled;
+        readonly RaycastHit[] obstacles=new RaycastHit[24];
+        GameObject weapon;
         float Duration => subject == Subject.Warden ? 3.35f : subject == Subject.Knight ? 3f : 2.8f;
 
         void Setup(Camera camera, Transform target, Subject kind, Material material, Action<float> samplePose, Action onFinished)
@@ -43,6 +48,18 @@ namespace ArcaneArchive.Visuals
             approach = Vector3.ProjectOnPlane(view.transform.position - bossPosition, Vector3.up).normalized;
             if (approach.sqrMagnitude < .01f) approach = -Vector3.forward;
 
+            still = ArcaneArchive.Core.WorldMergeSettings.ReducedMotion;
+            shakeEnabled = ArcaneArchive.Core.WorldMergeSettings.ShakeEnabled;
+            var model=view.GetComponentInChildren<ArcaneArchive.Player.FirstPersonViewModel>();
+            if(model){weapon=model.gameObject;weapon.SetActive(false);}
+            rim=gameObject.AddComponent<Light>();
+            rim.type=LightType.Point;
+            rim.range=kind==Subject.Knight?7:5;
+            rim.shadows=LightShadows.None;
+            rim.color=kind==Subject.Soulbinder?new Color(.68f,.46f,1):
+                kind==Subject.Warden?new Color(.53f,.85f,1):new Color(1,.69f,.31f);
+            rim.intensity=0;
+            transform.position=bossPosition-approach*1.2f+Vector3.up*2.3f;
             if (!material) return;
             traces = new LineRenderer[14];
             for (int i = 0; i < traces.Length; i++)
@@ -98,19 +115,54 @@ namespace ArcaneArchive.Visuals
 
         void SampleCamera(float progress)
         {
-            float distance = subject == Subject.Knight ? 7.0f : 5.6f;
-            float height = subject == Subject.Knight ? 1.85f : 1.42f;
-            float settle = Ease(progress, 0, 1);
-            var focus = bossPosition + Vector3.up * (height + (subject == Subject.Soulbinder ? .35f * settle : -.48f * settle));
-            var bearing = Quaternion.AngleAxis(Mathf.Lerp(-25f, 24f, settle), Vector3.up) * approach;
-            var desired = focus + bearing * (distance - 1.15f * settle) + Vector3.up * Mathf.Lerp(.7f, .20f, settle);
-            var offset = desired - focus;
-            if (Physics.SphereCast(focus, .16f, offset.normalized, out var hit, offset.magnitude,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                desired = focus + offset.normalized * Mathf.Clamp(hit.distance - .24f, 1.5f, offset.magnitude);
-            view.transform.SetPositionAndRotation(desired, Quaternion.LookRotation(focus - desired));
-            view.fieldOfView = Mathf.Lerp(50, 43, settle);
-            cameraMoved = true;
+            float move = still ? .48f : Ease(progress, 0, .93f);
+            float impact = shakeEnabled ? Mathf.Exp(-progress * 18) : 0;
+            float yaw, height, distance, lift, fov;
+            switch(subject)
+            {
+                case Subject.Soulbinder:
+                    // Follow the released soul and let the empty altar come into frame.
+                    float rise=Ease(progress,.28f,.93f);
+                    height=1.98f+.18f*rise;
+                    yaw=Mathf.Lerp(-22,18,move);
+                    distance=6.15f+.78f*move;
+                    lift=.32f-.94f*move;
+                    fov=49-4*move;
+                    break;
+                case Subject.Warden:
+                    height=1.52f-.81f*Ease(progress,.15f,.75f);
+                    yaw=Mathf.Lerp(18,-9,move);
+                    distance=5.35f-.88f*move;
+                    lift=.42f+1.56f*move;
+                    fov=49-6*move;
+                    break;
+                default:
+                    height=2.18f-.22f*Ease(progress,.2f,.75f);
+                    yaw=Mathf.Lerp(-14,9,move);
+                    distance=7.25f+2.5f*move;
+                    lift=-1.24f+1.58f*move;
+                    fov=51-6*move;
+                    break;
+            }
+            var focus=bossPosition+Vector3.up*height;
+            var bearing=Quaternion.AngleAxis(yaw,Vector3.up)*approach;
+            var offset=bearing*distance+Vector3.up*lift;
+            float limit=offset.magnitude;
+            int count=Physics.SphereCastNonAlloc(focus,.16f,offset.normalized,obstacles,limit,
+                Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            for(int i=0;i<count;i++)
+            {
+                var hit=obstacles[i];
+                if(hit.transform.IsChildOf(boss) || hit.transform.IsChildOf(view.transform.root)) continue;
+                limit=Mathf.Min(limit,Mathf.Max(.5f,hit.distance-.14f));
+            }
+            safeDistance=!cameraMoved?limit:Mathf.Min(limit,safeDistance+Time.unscaledDeltaTime*4);
+            var desired=focus+offset.normalized*safeDistance;
+            var roll=Quaternion.Euler(0,0,impact*1.45f*Mathf.Sin(elapsed*44));
+            view.transform.SetPositionAndRotation(desired,Quaternion.LookRotation(focus-desired)*roll);
+            view.fieldOfView=fov+4*impact;
+            rim.intensity=(subject==Subject.Knight?10:6)*Ease(progress,0,.18f)*(1-Ease(progress,.5f,.92f));
+            cameraMoved=true;
         }
 
         void SampleTraces(float progress)
@@ -143,7 +195,7 @@ namespace ArcaneArchive.Visuals
             var color = GUI.color;
             GUI.matrix = Matrix4x4.identity;
             GUI.color = Color.black;
-            float height = Screen.height * .085f * Ease(elapsed, 0, .18f);
+            float height = Screen.height * .09f * Ease(elapsed, 0, .22f) * (1-Ease(elapsed,Duration-.30f,Duration));
             GUI.DrawTexture(new Rect(0, 0, Screen.width, height), Texture2D.whiteTexture);
             GUI.DrawTexture(new Rect(0, Screen.height - height, Screen.width, height), Texture2D.whiteTexture);
             GUI.color = color;
@@ -167,6 +219,7 @@ namespace ArcaneArchive.Visuals
 
         void RestoreCamera()
         {
+            if(weapon){weapon.SetActive(true);weapon=null;}
             if (!cameraMoved || !view) return;
             view.transform.SetLocalPositionAndRotation(cameraPosition, cameraRotation);
             view.fieldOfView = fieldOfView;

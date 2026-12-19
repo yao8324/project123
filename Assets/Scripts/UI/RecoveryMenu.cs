@@ -100,6 +100,8 @@ namespace ArcaneArchive.UI
                 if(cinematicTitleGroup && Campaign.CinematicPlaying)
                 {
                     float progress=Campaign.CinematicProgress;
+                    float h=72*Mathf.SmoothStep(0,1,Mathf.Min(progress,1-progress)*8);
+                    foreach(var bar in bars) if(bar)bar.sizeDelta=new Vector2(0,h);
                     cinematicTitleGroup.alpha=Mathf.Min(Mathf.Clamp01(progress*6),Mathf.Clamp01((1-progress)*6));
                 }
                 return;
@@ -136,9 +138,72 @@ namespace ArcaneArchive.UI
             qualityHint.text=T("画质：")+(mode=="Ultra"?T("高画质"):T("均衡"))+"  ·  F8 / F9";
             qualityHintUntil=Time.unscaledTime+5f;
         }
+        private UnityEngine.UI.Button fightShortcut;
+        private TMP_Text shortcutLabel;
+        private bool aimingAtShortcut;
+
+        void UpdateFightShortcut()
+        {
+            bool canSkip=soulbinder ? soulbinder.CanSkipFight : Encounter && Encounter.CanSkipFight;
+            bool active=canSkip && (!IsOpen || CurrentPage==Page.Menu) &&
+                (soulbinder ? soulbinder.CanFight || soulbinder.Paused : Encounter.CanFight || CurrentPage==Page.Menu);
+            if (!active)
+            {
+                if(fightShortcut)fightShortcut.gameObject.SetActive(false);
+                aimingAtShortcut=false;
+                return;
+            }
+            if (!fightShortcut)
+            {
+                var plate=Panel(canvasObject.transform,"Battle skip",Vector2.zero,new Vector2(221,38),Color.white);
+                var rect=(RectTransform)plate.transform;
+                rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(0,1);
+                rect.anchoredPosition=new Vector2(20,-17);
+                var image=plate.GetComponent<Image>();
+                image.raycastTarget=true;
+                fightShortcut=plate.AddComponent<UnityEngine.UI.Button>();
+                fightShortcut.targetGraphic=image;
+                var colors=fightShortcut.colors;
+                colors.normalColor=new Color(.06f,.035f,.025f,.37f);
+                colors.highlightedColor=colors.selectedColor=new Color(.44f,.26f,.09f,.88f);
+                colors.pressedColor=new Color(.22f,.13f,.06f,.95f);
+                fightShortcut.colors=colors;
+                shortcutLabel=Label(plate.transform,"",Vector2.zero,new Vector2(217,36),17,paper);
+                shortcutLabel.raycastTarget=false;
+                fightShortcut.onClick.AddListener(()=>
+                {
+                    if(!aimingAtShortcut && CurrentPage!=Page.Menu)return;
+                    if(IsOpen)Resume();
+                    aimingAtShortcut=false;
+                    if(soulbinder)soulbinder.SkipFight();else Encounter.SkipFight();
+                });
+            }
+            fightShortcut.gameObject.SetActive(true);
+            bool pointer=!IsOpen && Keyboard.current?.leftAltKey.isPressed==true;
+            if(pointer!=aimingAtShortcut)
+            {
+                aimingAtShortcut=pointer;
+                if(!IsOpen)
+                {
+                    player.SetCursorLocked(!pointer);
+                    player.WaitForReleasedControls();
+                    var combat=GetComponent<PlayerCombat>();
+                    if(combat)combat.SuppressUntilReleased();
+                }
+            }
+            shortcutLabel.text=IsOpen||pointer?ArcaneArchive.Core.LibraryLanguage.L("跳过本场战斗","Skip this battle"):
+                ArcaneArchive.Core.LibraryLanguage.L("F6 跳过  ·  Alt 鼠标","F6 Skip  ·  Alt Cursor");
+        }
+
         private void LateUpdate()
         {
+            UpdateFightShortcut();
             if(checkpointNotice && Time.unscaledTime>=checkpointNoticeUntil)checkpointNotice.SetActive(false);
+            if (objectiveGroup && fieldHud.activeSelf)
+            {
+                objectiveGroup.alpha=Mathf.MoveTowards(objectiveGroup.alpha,objectiveVisible?1:0,Time.unscaledDeltaTime*6);
+                if (!objectiveVisible && objectiveGroup.alpha<=0) fieldHud.SetActive(false);
+            }
             // Runs after the player's legacy Esc cursor handler.
             if(IsOpen)player.SetCursorLocked(false);
             else if(syncCursor){syncCursor=false;player.SetCursorLocked(true);}
@@ -232,7 +297,7 @@ namespace ArcaneArchive.UI
             CurrentPage=page;HidePrompt();crosshair.SetActive(false);overlay.SetActive(true);
             if(body){body.SetActive(false);Destroy(body);}
             bool cinematic=page==Page.CampaignStory && Campaign && Campaign.CinematicPlaying;
-            overlay.GetComponent<Image>().color=new Color(0,0,0,cinematic?.24f:.62f);
+            overlay.GetComponent<Image>().color=new Color(0,0,0,cinematic?0f:.62f);
             cinematicTitleGroup=null;
             if(cinematic)
             {

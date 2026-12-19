@@ -213,6 +213,8 @@ namespace ArcaneArchive.UI
                 detail.text=chairGoal?L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
                     L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):L("左键使用，添加或检索文档", "Click to add or find a file.");
             }
+            if (directBridge && destination == Stop.Lounge)
+                detail.text=L("坐下读完《纸桥》的最后一页","Read the last page of Paper Bridge");
             if (destination == Stop.Terminal && Registering)
             {
                 label = L("前往登记桌", "Go to registration");
@@ -238,7 +240,7 @@ namespace ArcaneArchive.UI
             bool turnBack = Vector3.Dot((trail[Mathf.Min(1,trail.Count-1)]-here).normalized,player.transform.forward)<-.33f;
             string where=up?L("上楼", "Go up"):down?L("下楼", "Go down"):goalDistance<.85f?L("已抵达", "Arrived"):
                 turnBack?L("请转身", "Turn back"):guided ? L("跟随路径", "Follow the trail") : L("查看地图", "Check map");
-            string stage = guided ? (practice?L("IRIS  /  示例", "IRIS  /  Demo"):L("IRIS  /  导览", "IRIS  /  Tour")) : L("定位", "Route");
+            string stage = directBridge ? L("IRIS  /  最后一页","IRIS  /  Last page") : guided ? L("IRIS  /  导览", "IRIS  /  Tour") : L("定位", "Route");
             caption.text=$"{stage}  ·  {where}  ·  {goalDistance:0.0} m";
             if (destination==Stop.Shelf && guided && veil.gameObject.activeSelf && revealAt<0)
                 detail.text=turnBack?L("回头跟我来，靠近雾幕即可开通。", "Turn around and walk to the mist."):L("跟我靠近雾幕，看看新展廊。", "Follow me through the mist.");

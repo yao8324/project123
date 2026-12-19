@@ -8,7 +8,8 @@ namespace ArcaneArchive.UI
     public sealed partial class RecoveryMenu
     {
         BookCampaign Campaign => GetComponent<BookCampaign>();
-        CanvasGroup cinematicTitleGroup;
+        CanvasGroup cinematicTitleGroup, objectiveGroup;
+        readonly RectTransform[] bars = new RectTransform[2];
         static readonly Color InkNight = new Color32(23,28,37,255);
         static readonly Color InkPaper = new Color32(244,231,200,255);
         static readonly Color InkOchre = new Color32(224,173,92,255);
@@ -33,16 +34,14 @@ namespace ArcaneArchive.UI
 
         void AddCinematicBar(RectTransform frame,float edge)
         {
-            var bar=(RectTransform)Panel(frame,"Letterbox",Vector2.zero,Vector2.zero,InkNight).transform;
+            var bar=(RectTransform)Panel(frame,"Letterbox",Vector2.zero,Vector2.zero,Color.black).transform;
             bar.anchorMin=new Vector2(0,edge);
             bar.anchorMax=new Vector2(1,edge);
             bar.pivot=new Vector2(.5f,edge);
             bar.sizeDelta=new Vector2(0,72);
             bar.anchoredPosition=Vector2.zero;
-            var rule=(RectTransform)Panel(bar,"Printer rule",Vector2.zero,Vector2.zero,InkOchre).transform;
-            rule.anchorMin=new Vector2(0,1-edge);
-            rule.anchorMax=new Vector2(1,1-edge);
-            rule.sizeDelta=new Vector2(0,2);
+            bars[(int)edge]=bar;
+            bar.sizeDelta=Vector2.zero;
         }
         GameObject fieldHud;
         TMPro.TMP_Text fieldTitle, fieldDetail, fieldHint;
@@ -58,7 +57,7 @@ namespace ArcaneArchive.UI
         {
             if(!fieldHud)
             {
-                fieldHud=Panel(canvasObject.transform,"Field objective",Vector2.zero,new Vector2(490,125),new Color(.035f,.03f,.04f,.58f));
+                fieldHud=Panel(canvasObject.transform,"Field objective",Vector2.zero,new Vector2(490,125),Color.clear);
                 fieldHud.GetComponent<Image>().raycastTarget=false;
                 var rect=(RectTransform)fieldHud.transform;
                 rect.anchorMin=rect.anchorMax=new Vector2(0,1);
@@ -67,7 +66,20 @@ namespace ArcaneArchive.UI
                 fieldTitle=BookLabel(fieldHud.transform,"",new Vector2(0,36),new Vector2(444,31),24,paper);
                 fieldDetail=BookLabel(fieldHud.transform,"",new Vector2(0,-2),new Vector2(444,47),18,paper);
                 fieldHint=BookLabel(fieldHud.transform,"",new Vector2(0,-41),new Vector2(444,23),18,brass);
+                objectiveGroup=fieldHud.AddComponent<CanvasGroup>();
+                objectiveGroup.blocksRaycasts=false;
+                objectiveGroup.alpha=0;
+                fieldTitle.color=Color.white;
+                fieldTitle.fontStyle=FontStyles.Bold;
+                fieldHint.color=new Color32(234,202,144,255);
+                foreach(var line in new[]{fieldTitle,fieldDetail,fieldHint})
+                {
+                    line.alignment=TextAlignmentOptions.MidlineLeft;
+                    line.outlineColor=new Color32(14,11,10,193);
+                    line.outlineWidth=.13f;
+                }
             }
+            objectiveVisible=true;
             if (!fieldHud.activeSelf) fieldHud.SetActive(true);
             bool compact=string.IsNullOrEmpty(detail);
             ((RectTransform)fieldHud.transform).sizeDelta=new Vector2(490,compact?86:125);
@@ -78,9 +90,10 @@ namespace ArcaneArchive.UI
             fieldHint.text=hint;
         }
 
+        bool objectiveVisible;
         public void HideFieldObjective()
         {
-            if(fieldHud)fieldHud.SetActive(false);
+            objectiveVisible=false;
         }
 
         void BuildPause(bool combat)

@@ -367,6 +367,8 @@ namespace ArcaneArchive.Soulbinder {
    SetInput(false);
    if(won)
    {
+    foreach(var fx in effects)Retire(fx.obj);
+    effects.Clear();
     impact.ResetFeedback();
     Combat.EndCombat();
     HideConsoleGuide();
