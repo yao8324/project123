@@ -137,7 +137,7 @@ namespace ArcaneArchive.UI
             bool visible = canvasObject && !IsOpen && (carrying || filing || SeekingMemoryCircle || HasStoryTarget);
             // Let the embers carry the route. Show instructions during a transfer
             // or as a fallback if no walkable path was found.
-            if (AtMemoryCircle || (shelfGuide && shelfGuide.isActiveAndEnabled &&
+            if ((!carrying && AtMemoryCircle) || (!StoryArchive && shelfGuide && shelfGuide.isActiveAndEnabled &&
                 !(filing && Campaign.ArchiveWardUnlocked))) visible=false;
             if (!visible)
             {
@@ -157,7 +157,7 @@ namespace ArcaneArchive.UI
             archiveObjective.transform.parent.gameObject.SetActive(true);
             archiveObjective.text = filing && Campaign.ArchiveWardUnlocked ? T("护印已获得 · 打开菜单接通外环中继") :
                 HasStoryTarget ? T("当前目标 · ") + T(StoryTarget.action) :
-                carrying ? (StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("当前目标 · 将现场记录带到发白光的书架", "Field record · Bring the book to the glowing shelf") : T("当前目标 · 把手中的禁书带到发白光的书架")) :
+                carrying ? (StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("将记录放入发光书架", "Place the record on the glowing shelf") : T("当前目标 · 把手中的禁书带到发白光的书架")) :
                 StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("当前目标 · 走进白光法阵，确认现场记录", "Objective · Enter the white circle and confirm the field record") :
                 T("当前目标 · 走进地上的魔法阵，上传记忆");
         }
@@ -275,6 +275,7 @@ namespace ArcaneArchive.UI
             {
                 Archive.Seal(pendingForbiddenBook);
                 sealStand.MarkSealed();
+                HidePrompt();
                 ClearCarriedBookPresentation();
                 if (!(Campaign && Campaign.FilingArchive)) archiveShelf.EnableNavigation();
                 bool acquired = Campaign && Campaign.UnlockArchiveWard();

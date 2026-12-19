@@ -35,13 +35,28 @@ namespace ArcaneArchive.Visuals
             light.shadows = LightShadows.None;
         }
 
-        public void Initialize(Material surface, bool archive)
+        public void Initialize(Material surface, bool archive, bool well = false)
         {
             var glow = Shader.Find("Universal Render Pipeline/Unlit");
             stone = surface ? new Material(surface) : new Material(glow) { color = new Color(.22f,.20f,.16f) };
             beacon = new Material(glow) { color = archive ? new Color(.92f,.72f,.31f) : new Color(.37f,.81f,.77f) };
+            if (well)
+            {
+                gameObject.name = "Well entrance";
+                Part("Well depth",PrimitiveType.Cylinder,Vector3.up*.035f,new Vector3(1.12f,.02f,1.12f),stone);
+                for (int i=0;i<16;i++)
+                {
+                    var turn=Quaternion.Euler(0,i*22.5f,0);
+                    var pos=turn*Vector3.forward*.56f;
+                    Part("Stone coping",PrimitiveType.Cube,pos+Vector3.up*.18f,new Vector3(.216f,.34f,.15f),stone).localRotation=turn;
+                    Part("Seal inlay",PrimitiveType.Cube,pos+Vector3.up*.355f,new Vector3(.19f,.012f,.025f),beacon).localRotation=turn;
+                }
+                return;
+            }
             if (archive)
             {
+                foreach(int side in new[]{-1,1})
+                    Part("Manual cover trim", PrimitiveType.Cube, new Vector3(side*.288f,.82f,0),new Vector3(.014f,.012f,.394f),beacon);
                 desk = WritingDesk(true);
                 var table = new GameObject("Registration desk", typeof(MeshFilter), typeof(MeshRenderer));
                 table.transform.SetParent(transform,false);
@@ -58,6 +73,9 @@ namespace ArcaneArchive.Visuals
             }
             Part("Station base",PrimitiveType.Cylinder,new Vector3(0,.10f,0),new Vector3(.84f,.10f,.84f),stone);
             Part("Stone pedestal",PrimitiveType.Cube,new Vector3(0,.44f,0),new Vector3(.37f,.68f,.36f),stone);
+            foreach(float y in new[]{.226f,.72f})
+                Part("Stepped collar",PrimitiveType.Cube,new Vector3(0,y,0),new Vector3(.45f,.056f,.42f),stone);
+            Part("Recessed lip",PrimitiveType.Cube,new Vector3(0,.76f,0),new Vector3(.56f,.041f,.47f),stone);
             Part("Station plate",PrimitiveType.Cube,new Vector3(0,.80f,0),new Vector3(.62f,.10f,.52f),stone);
             signal=Part(archive?"Maintenance volume":"Relay beacon",PrimitiveType.Cube,new Vector3(0,1.12f,0),
                 archive?new Vector3(.27f,.055f,.36f):Vector3.one*.17f,beacon);
@@ -103,8 +121,15 @@ namespace ArcaneArchive.Visuals
             var paper=new Color(.96f,.84f,.62f);
             void Bar(float x,float y,float z,float w,float h,float d,Color c,float angle=0) =>
                 b.Beam(new Vector3(x,y,z),new Vector3(w,h,d),c,angle);
-            Bar(0,.76f,0,1.24f,.07f,.68f,oak);
-            Bar(0,.723f,0,1.22f,.012f,.67f,brass);
+            Bar(0,.758f,0,1.24f,.056f,.68f,oak);
+            Bar(0,.79f,0,1.222f,.01f,.662f,oak);
+            Bar(0,.723f,0,1.215f,.015f,.655f,ink);
+            for(int j=0;j<17;j++)
+            {
+                float z=(j-8)*.037f;
+                Bar(0,.7954f,z,1.19f,.0007f,.0018f,new Color(.155f,.072f,.042f));
+            }
+            Bar(0,.728f,0,1.228f,.006f,.67f,brass);
             Bar(0,.65f,0,1.13f,.13f,.58f,oak);
             Bar(0,.80f,0,.78f,.01f,.52f,ink);
             foreach(int s in new[]{-1,1})
@@ -112,10 +137,14 @@ namespace ArcaneArchive.Visuals
                 foreach(int k in new[]{-1,1})
                 {
                     Bar(s*.52f,.32f,k*.25f,.068f,.64f,.068f,oak);
+                    Bar(s*.52f,.566f,k*.25f,.098f,.077f,.098f,oak);
+                    Bar(s*.52f,.004f,k*.25f,.115f,.007f,.115f,new Color(.035f,.019f,.015f));
                     foreach(float y in new[]{.04f,.53f}) Bar(s*.52f,y,k*.25f,.078f,.045f,.078f,brass);
                 }
                 Bar(s*.26f,.65f,.295f,.43f,.099f,.016f,new Color(.37f,.19f,.1f));
-                Bar(s*.26f,.65f,.314f,.085f,.023f,.025f,brass);
+                foreach(int end in new[]{-1,1})
+                    Bar(s*.26f+end*.05f,.65f,.318f,.019f,.023f,.035f,brass);
+                Bar(s*.26f,.65f,.338f,.119f,.015f,.016f,brass);
                 if(!manual) continue;
                 Bar(s*.139f,.835f,0,.28f,.059f,.385f,paper,4*s);
                 Bar(s*.14f,.812f,0,.289f,.012f,.398f,oak,4*s);

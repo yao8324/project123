@@ -52,7 +52,7 @@ namespace ArcaneArchive.UI
             return player.TryReturnToSpawn(spawnPosition,Quaternion.Euler(0,180,0));
         }
 
-        float objectiveFadeAt;
+
         public void ShowFieldObjective(string title,string detail,string hint)
         {
             if(!fieldHud)
@@ -67,9 +67,11 @@ namespace ArcaneArchive.UI
                 fieldDetail=BookLabel(fieldHud.transform,"",new Vector2(0,-2),new Vector2(444,47),18,paper);
                 fieldHint=BookLabel(fieldHud.transform,"",new Vector2(0,-41),new Vector2(444,23),18,brass);
             }
-            if (fieldTitle.text != title) objectiveFadeAt = Time.unscaledTime + 5;
-            bool show = Time.unscaledTime < objectiveFadeAt || (hint != null && !hint.Contains(" · "));
-            if (fieldHud.activeSelf != show) fieldHud.SetActive(show);
+            if (!fieldHud.activeSelf) fieldHud.SetActive(true);
+            bool compact=string.IsNullOrEmpty(detail);
+            ((RectTransform)fieldHud.transform).sizeDelta=new Vector2(490,compact?86:125);
+            fieldTitle.rectTransform.anchoredPosition=new Vector2(0,compact?17:36);
+            fieldHint.rectTransform.anchoredPosition=new Vector2(0,compact?-18:-41);
             fieldTitle.text=title;
             fieldDetail.text=detail;
             fieldHint.text=hint;
@@ -82,7 +84,8 @@ namespace ArcaneArchive.UI
 
         void BuildPause(bool combat)
         {
-            bool skip = combat && Encounter.CanSkipFight;
+            bool skip = combat && (soulbinder ? soulbinder.CanSkipFight : Encounter.CanSkipFight);
+            bool mainStory = soulbinder ? SoulbinderCampaignBridge.SequentialStory : Campaign && Campaign.MainLineRun;
             int rows = combat ? (skip ? 6 : 5) : 3;
             body = Panel(overlay.transform,"Page_"+CurrentPage,Vector2.zero,new Vector2(442,198+rows*48),Color.white);
             var page = BookPanelStyle.AttachLargeCover(body.transform);
@@ -102,9 +105,10 @@ namespace ArcaneArchive.UI
                 Row(T("战斗按键"),()=>ShowPage(Page.CombatControls));
             }
             Row(T("设置"),()=>ShowPage(Page.Settings));
-            if(skip) Row(LibraryLanguage.L("跳过本场战斗","Skip this battle"),()=>{ Resume(); Encounter.SkipFight(); });
-            Row(Campaign && Campaign.MainLineRun ? LibraryLanguage.L("保存退出","Save and Exit") : T("返回书页"),
-                ()=>{ if(Campaign && Campaign.MainLineRun) MemoryLibraryFlow.ReturnToMenu();
+            if(skip) Row(LibraryLanguage.L("跳过本场战斗","Skip this battle"),()=>{ Resume(); if(soulbinder) soulbinder.SkipFight(); else Encounter.SkipFight(); });
+            Row(mainStory ? LibraryLanguage.L("保存退出","Save and Exit") : T("返回书页"),
+                ()=>{ if(soulbinder) soulbinder.BackToMenu();
+                      else if(mainStory) MemoryLibraryFlow.ReturnToMenu();
                       else if(Campaign) Campaign.ReturnToBook(); else Encounter.ReturnToLibrary(); });
         }
 
@@ -215,7 +219,7 @@ namespace ArcaneArchive.UI
                 var panel = panels[page];
                 if (!storyAudio) storyAudio = gameObject.AddComponent<SixthChimeStoryAudio>();
                 storyAudio.Show(panel);
-                ink.Show(Campaign.definition,panel,page,storyAudio.PenDelay);
+                ink.Show(Campaign.definition,panel,page,storyAudio);
                 speaker.text = T(panel.speaker);
                 caption.text = T(panel.caption);
                 pagination.text = (page + 1) + " / " + panels.Length;

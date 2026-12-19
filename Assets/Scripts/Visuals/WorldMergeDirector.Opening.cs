@@ -131,7 +131,7 @@ namespace ArcaneArchive.Visuals
             {
                 var line = config.lines[i];
                 bool last = i == config.lines.Length - 1;
-                if (!lineVoices[i] && t >= line.start)
+                if (!lineVoices[i] && t >= line.start && t < line.end && (!last || t < config.glitchStart))
                 {
                     lineVoices[i] = true;
                     string path = "voice_" + (english ? "en_" : "zh_") + line.id;

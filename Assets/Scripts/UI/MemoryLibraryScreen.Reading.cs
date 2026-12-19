@@ -267,7 +267,11 @@ namespace ArcaneArchive.UI
             heldBook = shelfBookInHand = null;
             handlingBook = false;
             if (!seated && (guided || highlightedBook==finished))
-                LeadTo(guided ? Stop.Lounge : Stop.None, false);
+            {
+                bool farewell = !farewellDone && farewellSlot != null && bridgePlayed &&
+                    finished >= 0 && IsStorySample(books[finished], "04 纸桥.txt");
+                LeadTo(!guided ? Stop.None : farewell ? Stop.Lounge : Stop.Terminal, false);
+            }
             CloseCard();
             ClosedStorySample();
         }

@@ -52,7 +52,7 @@ namespace ArcaneArchive.UI
             new[]{("clock","tower"),("anchors","quake"),("face","hall"),("signal","chief")},
             new[]{("face","door"),("signal","keeper"),("note","signal"),("signal","one"),("face","quill")},
             new[]{("anchors","seal"),("signal","lever"),("quill","seal")},
-            new[]{("dawn","shelf"),("two","saved"),("note","home")},
+            new[]{("dawn","shelf"),("two","saved"),("clock","tower")},
             new[]{("door","lich"),("signal","door")},
             new[]{("anchors","lich"),("clock","signal"),("quill","one")},
             new[]{("one","chief"),("signal","dark"),("face","door"),("signal","keeper")},
@@ -81,12 +81,25 @@ namespace ArcaneArchive.UI
             return ("clock","hall");
         }
 
+        SixthChimeStoryAudio sound;
+        RecordInHand record;
         float penDelay;
-        public void Show(CampaignDefinition story,CampaignDefinition.ComicPanel p,int n,float delay)
+        internal void Show(CampaignDefinition story,CampaignDefinition.ComicPanel p,int n,SixthChimeStoryAudio audio)
         {
             number=n;
             start=Time.unscaledTime;
-            penDelay=delay;
+            sound=audio;
+            penDelay=audio.PenDelay;
+            bool takeRecord=story.chapters.Length>0 && System.Array.IndexOf(story.chapters[0].aftermathComic,p)==2;
+            if(takeRecord && !record)
+            {
+                var go=new GameObject("Receiving the field record",typeof(RectTransform),typeof(CanvasRenderer),typeof(RecordInHand));
+                record=go.GetComponent<RecordInHand>();
+                record.raycastTarget=false;
+                record.rectTransform.SetParent(transform,false);
+                record.rectTransform.sizeDelta=new Vector2(460,466);
+            }
+            if(record) record.gameObject.SetActive(takeRecord);
             var shot=Shot(story,p);
             string key=shot.left;
             portrait=key=="face";
@@ -124,12 +137,19 @@ namespace ArcaneArchive.UI
             float cut=still?0:1-Mathf.SmoothStep(0,1,t/.32f);
             left.rectTransform.anchoredPosition=new Vector2(-362-3*cut,59);
             right.rectTransform.anchoredPosition=new Vector2(239+3*cut,59);
+            if(record && record.gameObject.activeSelf)
+            {
+                float lift=still?1:Mathf.SmoothStep(0,1,t/1.1f);
+                record.rectTransform.anchoredPosition=new Vector2(-362,59);
+                record.Lift(lift);
+            }
             if(!knocking)return;
-            float beat=t-penDelay;
-            right.texture=beat>=2.54f && beat<3.40f?noise:quiet;
+            float beat=sound.TapTime;
+            float revealTime=t-penDelay;
+            right.texture=beat>=2.82f && beat<3.40f?noise:quiet;
             float strike=Mathf.Min(Mathf.Abs(beat-.07f),Mathf.Abs(beat-.55f));
             detail.texture=!still && strike<.085f ? tap:pen;
-            float reveal=Mathf.SmoothStep(0,1,(beat+.48f)/.33f);
+            float reveal=Mathf.SmoothStep(0,1,(revealTime+.48f)/.33f);
             detailGroup.alpha=still?1:reveal;
             detail.rectTransform.anchoredPosition=new Vector2(239,still?-37:-37-(1-reveal)*45);
         }

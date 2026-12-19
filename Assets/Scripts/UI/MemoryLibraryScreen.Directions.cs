@@ -213,6 +213,14 @@ namespace ArcaneArchive.UI
                 detail.text=chairGoal?L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
                     L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):L("左键使用，添加或检索文档", "Click to add or find a file.");
             }
+            if (destination == Stop.Terminal && Registering)
+            {
+                label = L("前往登记桌", "Go to registration");
+                focusTag.text = L("登记桌", "Registration");
+                detail.text = L("对准桌上电脑，左键登记", "Click the computer to register");
+            }
+            else if (destination == Stop.Terminal && personalRoute)
+                detail.text = L("UTF-8 · TXT / Markdown · 每份 ≤ 256 KB", "UTF-8 · TXT / Markdown · 256 KB max");
             bool loungeTag = destination == Stop.Lounge;
             if (markerPlate.gameObject.activeSelf == loungeTag)
             {
@@ -229,7 +237,7 @@ namespace ArcaneArchive.UI
             bool down=approach.y<here.y-1.4f;
             bool turnBack = Vector3.Dot((trail[Mathf.Min(1,trail.Count-1)]-here).normalized,player.transform.forward)<-.33f;
             string where=up?L("上楼", "Go up"):down?L("下楼", "Go down"):goalDistance<.85f?L("已抵达", "Arrived"):
-                turnBack?L("请转身", "Turn back"):guided ? L("跟随星尘", "Follow stardust") : L("查看地图", "Check map");
+                turnBack?L("请转身", "Turn back"):guided ? L("跟随路径", "Follow the trail") : L("查看地图", "Check map");
             string stage = guided ? (practice?L("IRIS  /  示例", "IRIS  /  Demo"):L("IRIS  /  导览", "IRIS  /  Tour")) : L("定位", "Route");
             caption.text=$"{stage}  ·  {where}  ·  {goalDistance:0.0} m";
             if (destination==Stop.Shelf && guided && veil.gameObject.activeSelf && revealAt<0)
@@ -250,8 +258,18 @@ namespace ArcaneArchive.UI
                     Stop.Lounge => hit.collider==lounge,
                     _ => false };
             marker.gameObject.SetActive(visible);
+            if (!visible && guided && destination != Stop.None && (screen.z <= 0 || screen.x < .09f || screen.x > .91f))
+            {
+                bool right = (screen.x >= .5f) == (screen.z > 0);
+                marker.gameObject.SetActive(true);
+                marker.anchorMin = marker.anchorMax = new Vector2(right ? .91f : .09f, .48f);
+                marker.anchoredPosition = Vector2.zero;
+                focusTag.text = right ? L("向右转  →", "Turn right  →") : L("←  向左转", "←  Turn left");
+            }
             if(visible)
             {
+                focusTag.text = destination == Stop.Shelf ? addresses[highlightedBook] :
+                    destination == Stop.Lounge ? L("阅读角","Lounge") : Registering ? L("登记桌","Registration") : L("馆藏电脑","Library PC");
                 marker.anchorMin=marker.anchorMax=new Vector2(screen.x,screen.y);
                 marker.anchoredPosition=Vector2.up*(reducedMotion?0:3*Mathf.Sin(Time.unscaledTime*3));
             }

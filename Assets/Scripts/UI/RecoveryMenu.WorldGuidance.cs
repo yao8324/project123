@@ -34,8 +34,35 @@ namespace ArcaneArchive.UI
         private SwordShieldView archiveCarryView;
         private float bookManifestedAt;
 
+        private TMP_Text objectiveTag;
+        private void TrackObjective(Vector3 point, string title)
+        {
+            if (!guidanceCamera) guidanceCamera = player.GetComponentInChildren<Camera>(true);
+            if (!guidanceCamera) return;
+            if (!objectiveTag)
+            {
+                var plate = Panel(canvasObject.transform, "Objective direction", Vector2.zero,
+                    new Vector2(180,36), new Color(.045f,.064f,.078f,.94f));
+                plate.GetComponent<Image>().raycastTarget = false;
+                objectiveTag = Label(plate.transform, "", Vector2.zero, new Vector2(174,34), 18, brass);
+                objectiveTag.raycastTarget = false;
+            }
+            var p = guidanceCamera.WorldToViewportPoint(point);
+            bool visible = p.z > 0 && p.x > .09f && p.x < .91f && p.y > .1f && p.y < .9f;
+            bool right = (p.x >= .5f) == (p.z > 0);
+            var rect = (RectTransform)objectiveTag.transform.parent;
+            rect.anchorMin = rect.anchorMax = visible ? new Vector2(p.x,p.y) :
+                new Vector2(right ? .91f : .09f,.48f);
+            rect.anchoredPosition = Vector2.zero;
+            objectiveTag.text = visible ? title : right ? title+"  →" : "←  "+title;
+            rect.gameObject.SetActive(true);
+        }
+
         private void UpdateWorldGuidance()
         {
+            if (objectiveTag) objectiveTag.transform.parent.gameObject.SetActive(false);
+            if (canvasObject && !IsOpen && !WorldMergePurifier.BlocksGameMenu && Campaign && Campaign.FieldActive && !(Encounter && Encounter.IsActive))
+                TrackObjective(Campaign.FieldTarget + Vector3.up*1.32f, Campaign.StationName);
             if (!canvasObject || IsOpen || WorldMergePurifier.BlocksGameMenu || (Campaign && Campaign.MainLineRun && !Campaign.FilingArchive) || (Encounter && Encounter.IsActive))
             {
                 foreach (var entry in bookNames.Values) SetVisible(entry, false);
@@ -51,7 +78,7 @@ namespace ArcaneArchive.UI
 
             if (!guidanceCamera) guidanceCamera = player.GetComponentInChildren<Camera>(true);
             if (!guidanceCamera) return;
-            UpdateBookNames();
+            if (!StoryArchive) UpdateBookNames();
             if (!archiveShelf) return;
 
             bool carrying = archiveShelf.IsPending;
@@ -76,6 +103,15 @@ namespace ArcaneArchive.UI
                 HideShelfRoute();
             }
 
+            if (StoryArchive)
+            {
+                SetVisible(shelfName,false);
+                SetVisible(circleName,false);
+                SetVisible(storyName,false);
+                if (carrying) TrackObjective(archiveShelf.NamePoint, ArcaneArchive.Core.LibraryLanguage.L("发光书架","Glowing shelf"));
+                else if (seeking && !AtMemoryCircle) TrackObjective(MemoryCircleCenter + Vector3.up,ArcaneArchive.Core.LibraryLanguage.L("领取记录","Field record"));
+                return;
+            }
             PlaceWorldName(ref shelfName, "SealShelfName", ForbiddenBookSealStand.DisplayName,
                 archiveShelf.NamePoint, archiveShelf.FocusPoint, archiveShelf.transform, 4.2f);
             if (memoryCircle && seeking && !AtMemoryCircle)

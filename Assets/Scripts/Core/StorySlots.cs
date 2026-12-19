@@ -8,7 +8,7 @@ namespace ArcaneArchive.Core
 {
     public enum StoryCheckpoint
     {
-        Opening, Prologue, Hall, Archive, Manual, Briefing, Aftermath, FilingMemory, Relay, RelayStory, Ending, Complete
+        Opening, Prologue, Hall, Archive, Manual, Briefing, Aftermath, FilingMemory, Relay, RelayStory, Ending, Complete, Well
     }
 
     [Serializable]
@@ -148,6 +148,7 @@ namespace ArcaneArchive.Core
                 StoryCheckpoint.Prologue => LibraryLanguage.L("灾变档案", "Disaster record"),
                 StoryCheckpoint.Hall => LibraryLanguage.L("寻找维护手册", "Find the maintenance manual"),
                 StoryCheckpoint.Archive or StoryCheckpoint.Manual => LibraryLanguage.L("维护手册", "Maintenance manual"),
+                StoryCheckpoint.Well => LibraryLanguage.L("井口", "Well entrance"),
                 StoryCheckpoint.Briefing => LibraryLanguage.L("战斗前", "Before battle"),
                 StoryCheckpoint.Aftermath => LibraryLanguage.L("战后记录", "After the battle"),
                 StoryCheckpoint.FilingMemory => LibraryLanguage.L("封藏现场记忆", "Archive the field memory"),

@@ -122,7 +122,6 @@ namespace ArcaneArchive.UI
         public void HandleEscape()
         {
             if(Campaign && Campaign.ShowingStory)return;
-            if(soulbinder){if(IsOpen)Resume();return;}
             if(Encounter && Encounter.IsFinished){ShowPage(Page.BattleResult);return;}
             switch(CurrentPage)
             {
@@ -162,6 +161,7 @@ namespace ArcaneArchive.UI
             overlay.SetActive(false);CurrentPage=Page.Explore;HidePrompt();crosshair.SetActive(true);
             if(viewmodel)viewmodel.SetActive(viewWasActive);
             player.WaitForReleasedControls();player.SetGameplayInputEnabled(true);syncCursor=true;
+            if(soulbinder) soulbinder.ResumeFromMenu();
             if(Encounter && Encounter.IsActive && Encounter.Combat)Encounter.Combat.SuppressUntilReleased();
             if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
         }
@@ -218,7 +218,7 @@ namespace ArcaneArchive.UI
                 if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
                 return;
             }
-            if (page==Page.CampaignFieldPause || (page==Page.Menu && Encounter && Encounter.IsActive))
+            if (page==Page.CampaignFieldPause || (page==Page.Menu && (soulbinder || (Encounter && Encounter.IsActive))))
             {
                 footer=null;
                 overlay.GetComponent<Image>().color=new Color(.01f,.012f,.024f,.43f);

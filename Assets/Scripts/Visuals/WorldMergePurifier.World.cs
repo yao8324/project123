@@ -789,6 +789,8 @@ namespace ArcaneArchive.Visuals
             var shader = Resources.Load<Shader>("WorldMerge/HallInk");
             if (!shader) return;
             erosion = Own(new Material(shader));
+            var seal = FindFirstObjectByType<ArcaneArchive.Interaction.ForbiddenBookSealStand>();
+            if (seal) erosion.SetVector("_SealPosition",new Vector4(seal.transform.position.x,seal.transform.position.z,0,1));
             stain = WorldMergeProgress.Pollution*.01f;
             foreach (var part in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
             {

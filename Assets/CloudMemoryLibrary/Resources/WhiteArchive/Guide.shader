@@ -66,7 +66,7 @@ Shader "CloudMemory/Guide stardust"
                     float rim = 1-smoothstep(.076,.076+aa,dist);
                     float gold = 1-smoothstep(.054,.054+aa,dist);
                     float disc = 1-smoothstep(.71,.86,r);
-                    return half4(lerp(pine,champagne,gold),v.uv.w*max(.4*disc,.96*rim));
+                    return half4(lerp(pine,float3(.012,.19,.18),gold),v.uv.w*max(.4*disc,.96*rim));
                 }
 
                 float d = r;
@@ -78,8 +78,8 @@ Shader "CloudMemory/Guide stardust"
                 float core = 1-smoothstep(.095,.23,d);
                 float gilt = 1-smoothstep(.18,.315,d);
                 float halo = pow(saturate(1-r),3);
-                float3 col = lerp(float3(.48,.204,.021),champagne,gilt);
-                col = lerp(col,float3(1.8,1.38,.68),core);
+                float3 col = lerp(pine,float3(.005,.11,.12),gilt);
+                col = lerp(col,float3(.024,.32,.29),core);
                 return half4(col, v.uv.w*saturate(gilt+.6*halo));
             }
             ENDHLSL

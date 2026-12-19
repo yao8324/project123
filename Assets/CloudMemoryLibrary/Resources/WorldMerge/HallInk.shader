@@ -16,6 +16,7 @@ Shader "CloudMemory/WorldMerge/HallInk"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float _Stain, _Flow;
+            float4 _SealPosition;
             CBUFFER_END
             struct V { float4 clip:SV_POSITION; float3 world:TEXCOORD0; };
             V vert(float4 pos:POSITION) {
@@ -52,6 +53,8 @@ Shader "CloudMemory/WorldMerge/HallInk"
                 float fire=1-smoothstep(.005,.012+a,vein);
                 float pulse=.58+.34*sin(2.4*uv.y+uv.x*1.6-_Flow*1.5+n*4);
                 float glow=fire*.68+.24*exp(-vein*18);
+                float nearSeal=1-smoothstep(2,6,distance(w.xz,_SealPosition.xy));
+                glow*=1-.66*nearSeal*_SealPosition.w*(1-smoothstep(.1,.5,abs(w.y)));
                 float3 color=float3(.019,.011,.025)+float3(.59,.031,.041)*pulse*glow;
                 return half4(color,density*(.73+.23*glow));
             }

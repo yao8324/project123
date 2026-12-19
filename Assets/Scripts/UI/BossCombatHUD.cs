@@ -41,6 +41,9 @@ namespace ArcaneArchive.UI
             power = Text("", new Vector2(1, 0), new Vector2(-185, 72), new Vector2(330, 50), 18, Paper);
             instruction = Text("", new Vector2(.5f, 0), new Vector2(0, 26), new Vector2(700, 30), 16, Paper);
             message = Text("", new Vector2(.5f, 1), new Vector2(0, -112), new Vector2(900, 40), 21, Paper);
+            message.enableAutoSizing = true;
+            message.fontSizeMin = 14;
+            message.fontSizeMax = 21;
             narrativeBackdrop=Box("Knight narrative backdrop",new Vector2(.5f,0),new Vector2(0,207),new Vector2(1040,64),BookPanelStyle.Surface);
             BookPanelStyle.Attach(narrativeBackdrop.transform, BookPanelSize.Medium);
             narrative=Text("",new Vector2(.5f,0),new Vector2(0,207),new Vector2(1000,60),19,Paper);
@@ -93,7 +96,9 @@ namespace ArcaneArchive.UI
             message.text = T(encounter.Message) ?? "";
             bool showHints=BossPresentationSettings.ShowHints;
             message.gameObject.SetActive(showHints);
-            instruction.gameObject.SetActive(showHints);
+            bool volley = encounter is ArcaneArchive.Soulbinder.SoulbinderLevel first && first.MagicCharging;
+            if (volley) message.text = ArcaneArchive.Core.LibraryLanguage.L("魔法齐射 · 向侧面闪避","Magic volley · Dodge sideways");
+            instruction.gameObject.SetActive(showHints && !volley);
             if(!showHints && !(melee && melee.Exhausted) && !combat.GuardBroken)staminaStatus.text="";
             hurt.color = new Color(.85f, .15f, .12f, Mathf.Clamp01(1 - (Time.unscaledTime - hurtAt) / .35f));
         }

@@ -100,6 +100,8 @@ namespace ArcaneArchive.Soulbinder
                 var forward = Vector3.ProjectOnPlane(view.transform.forward, Vector3.up);
                 var towards = Vector3.ProjectOnPlane(next - player.transform.position, Vector3.up);
                 float angle = Vector3.SignedAngle(forward, towards, Vector3.up);
+                x = angle > 24 ? 1300 : angle < -24 ? 140 : 720;
+                y = x == 720 ? 112 : 450;
                 name = (angle > 24 ? "→ " : angle < -24 ? "← " : "↑ ") + name;
             }
 

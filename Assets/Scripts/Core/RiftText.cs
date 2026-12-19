@@ -9,7 +9,11 @@ namespace ArcaneArchive.Core
         {
             if (!LibraryLanguage.IsEnglish || string.IsNullOrEmpty(source)) return source;
             if (StoryTranslation.TryTranslate(source, out string authored)) return authored;
-            return English.TryGetValue(source, out string result) ? result : source;
+            if (English.TryGetValue(source, out string result)) return result;
+            if (!source.Contains("\n")) return source;
+            var lines = source.Split('\n');
+            for (int i = 0; i < lines.Length; i++) lines[i] = T(lines[i].TrimEnd('\r'));
+            return string.Join("\n", lines);
         }
 
         private static readonly Dictionary<string,string> English = new()
@@ -486,6 +490,22 @@ namespace ArcaneArchive.Core
             ["裂隙化身退回门后，核心符文随即扣合。"] = "The rift avatar retreats behind the gate, and the core runes seal shut.",
             ["裂隙依然敞开。重试圣堂守卫战，掩护修复小组。"] = "The rift is still open. Retry the sanctuary defense and cover the repair team.",
             ["誓舞连锋"] = "Oathblade Flurry",
+            ["贯门突刺 · 金线锁定后侧闪"] = "Gatepiercer Thrust · Dodge sideways when the gold line locks on.",
+            ["地脉雷裁 · 离开金色地带或起跳"] = "Leyline Thunder · Jump or leave the gold strip.",
+            ["封印飞矛 · 侧移或正面吞印"] = "Seal Spears · Strafe or absorb head-on.",
+            ["悬誓落雷 · 三处落点依次爆发，离开光圈"] = "Pledged Lightning · Leave each circle before it strikes.",
+            ["守门盾誓 · 绕侧或盾击，连续正面攻击会反制"] = "Bastion · Flank or shield bash. Frontal hits trigger a counter.",
+            ["誓舞连锋 · 连续扫斩，弹反或绕侧"] = "Oathblade Flurry · Parry each sweep or flank.",
+            ["退界盾击 · 抬盾后退，保持距离"] = "Boundary Shield Bash · Raise your shield and back away.",
+            ["誓约连斩 · 弹反或绕侧，留意后续斩"] = "Oath Combo · Parry or flank. Watch for follow-up swings.",
+            ["门扉裁断 · 离开金色地带或起跳"] = "Gate Cleave · Jump or leave the gold strip.",
+            ["收锋格御 · 绕侧或盾击，连打正面会反制"] = "Sheathed Guard · Flank or shield bash to avoid a counter.",
+            ["回身旋锋 · 两次回旋，绕到身后或弹反"] = "Turning Edge · Parry both spins or move behind the knight.",
+            ["三枚光矛依次发射 · 横移或正面吞印"] = "Judgment Lances · Strafe or absorb all three head-on.",
+            ["守门盾誓"] = "Bastion",
+            ["门扉裁断"] = "Gate Cleave",
+            ["封印飞矛"] = "Seal Spears",
+            ["誓约连斩"] = "Oath Combo",
             ["贯门突刺"] = "Gatepiercer Thrust",
             ["审判光矛"] = "Judgment Lances",
             ["地脉雷裁"] = "Leyline Thunder",

@@ -156,29 +156,27 @@ namespace ArcaneArchive.UI
             SingleLine(Label(rect, "Label", title, 17, 0, 146, 26, 14, Ink));
         }
 
-        // Arriving from the rebirth sequence: the hall is restored, IRIS speaks, then the visitor register opens.
-        private bool recoveredPrompt;
-        private float recoveredPromptUntil;
         private bool registrationAvailable;
+        private bool personalRoute;
+        private bool Registering => registrationAvailable && books.Length == 0 && !personalRoute;
 
         private void ShowRecoveredArrival()
         {
-            if (farewellDone)
-            {
-                registrationAvailable = true;
-                destination = Stop.None;
-                return;
-            }
-            recoveredPrompt = true;
-            recoveredPromptUntil = Time.unscaledTime + 6f;
             registrationAvailable = true;
-            destination = Stop.Lounge;
-            SetPrompt(L("IRIS：不用急着回答。你也可以先坐一会儿。按 E 登记。",
-                "IRIS: No need to answer yet. You can sit for a while. Press E to register."));
+            LeadTo(Stop.Terminal, false);
+        }
+
+        private void GuideToComputer()
+        {
+            personalRoute = true;
+            LeadTo(Stop.Terminal);
+            Announce(L("馆藏电脑 · UTF-8 TXT / Markdown，每份最多 256 KB",
+                "Library PC · UTF-8 TXT or Markdown, 256 KB per file"));
         }
 
         private void ShowVisitMenu()
         {
+            personalRoute = false;
             registrationAvailable = true;
             // Reserve space for feedback only after an import or a failed load.
             float shift = string.IsNullOrEmpty(importNotice) ? 0 : 31;
@@ -187,7 +185,7 @@ namespace ArcaneArchive.UI
             Label(card, "Heading", L("入馆登记", "Visitor register"), 18, 125 + shift, 350, 34, 23, Ink, true);
             Rule(card, 0, 100 + shift, RegisterWidth);
             RegisterRow(L("接续《纸桥》", "Continue Paper Bridge"), Symbol.Gallery, 66 + shift, StartPractice, true);
-            RegisterRow(L("我的馆藏", "My library"), Symbol.Folder, 20 + shift, ShowPersonalRegister);
+            RegisterRow(L("我的馆藏", "My library"), Symbol.Folder, 20 + shift, GuideToComputer);
             Rule(card, 0, -2 + shift, RegisterWidth);
             RegisterRow(L("浏览示例", "Browse samples"), Symbol.Book, -24 + shift, LoadIslandTour);
             ToggleChoice(-100, -75 + shift, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
@@ -250,9 +248,9 @@ namespace ArcaneArchive.UI
                 ActionButton(card, L("定位", "Locate") + "  " + BookTitle(3), 0, -92, DeskWidth, 52, () => HighlightBook(3), Tone.Main, Symbol.Route);
             else
                 ActionButton(card, L("带我去阅读角", "Take me to the lounge"), 0, -92, DeskWidth, 52, () => LeadTo(Stop.Lounge), Tone.Soft, Symbol.Route);
-            DeskNote(demo ? L("第 4 份 TXT 会开启新展廊。加入后，转身前往雾幕，开启向导可跟随金色星尘。",
-                "The fourth TXT opens a wing. Turn toward the mist. With Iris on, follow the gold dust.") :
-                L("从「最近入藏」选择一本书，开启向导可跟随金色星尘前往书架。", "Choose a recent title. With Iris on, follow the gold dust to its shelf."), -166);
+            DeskNote(demo ? L("第 4 份 TXT 会开启新展廊。加入后，转身前往雾幕，开启向导可跟随深青色路径。",
+                "The fourth TXT opens a wing. Turn toward the mist. With Iris on, follow the teal trail.") :
+                L("从「最近入藏」选择一本书，开启向导可跟随深青色路径前往书架。", "Choose a recent title. With Iris on, follow the teal trail to its shelf."), -166);
             if (practice)
                 ActionButton(card, L("阅读角", "Lounge"), 0, -248, 115, 44, () => LeadTo(Stop.Lounge), Tone.Plain, Symbol.Route, 15);
             Rule(card, 0, -218, DeskWidth);
@@ -275,7 +273,11 @@ namespace ArcaneArchive.UI
             ActionButton(card, L("返回电脑", "Back to PC"), -165, -248, 214, 48, ShowTerminal, Tone.Plain, Symbol.Left);
         }
 
-        private void StartPractice() => PracticeImport(false);
+        private void StartPractice()
+        {
+            PracticeImport(false);
+            if (!modal && practice && books.Length == 3) AddPracticeFile();
+        }
         private void AddPracticeFile() => PracticeImport(true);
         private void PracticeImport(bool append)
         {
@@ -309,7 +311,7 @@ namespace ArcaneArchive.UI
             }
             if (guided) LeadTo(Stop.Terminal, false);
             else destination = Stop.None;
-            Announce(guided ? L("导览已开启，跟随星尘去馆藏电脑", "Follow the stardust to the library PC.") : L("已切换至自由探索，按 G 恢复导览", "Free roam. Press G to bring Iris back."));
+            Announce(guided ? (Registering ? L("前往登记桌","Go to registration") : L("跟随深青色路径去馆藏电脑", "Follow the teal trail to the library PC.")) : L("已切换至自由探索，按 G 恢复导览", "Free roam. Press G to bring Iris back."));
         }
 
         private void LeadTo(Stop stop, bool close = true)
@@ -351,6 +353,18 @@ namespace ArcaneArchive.UI
             Hover(-1);
             if (hit && hit==terminal)
             {
+                if (Registering)
+                {
+                    SetPrompt(L("登记桌 · 左键或 E 登记", "Registration desk · Click or press E"));
+                    if (interact) ShowVisitMenu();
+                    return;
+                }
+                if (personalRoute)
+                {
+                    SetPrompt(L("馆藏电脑 · 左键管理个人馆藏", "Library PC · Click to manage your files"));
+                    if (interact) { personalRoute = false; ShowPersonalRegister(); }
+                    return;
+                }
                 SetPrompt(L("馆藏电脑    /    左键使用     ·     添加文件与检索", "Library PC   /   Click to add or find files"));
                 if (interact) { if (books.Length == 0) ShowVisitMenu(); else ShowTerminal(); }
             }

@@ -84,7 +84,7 @@ namespace ArcaneArchive.UI
             var white = new Color32(246, 237, 214, 255);
             var dim = new Color32(205, 204, 196, 255);
             Label(card, "Heading", L("第六声钟响", "THE SIXTH CHIME"), -296, 206, 568, 100, IsEnglish ? 48 : 62, white).font = DisplayFace();
-            Label(card, "Second language", L("THE SIXTH CHIME", "第六声钟响"), -296, 150, 550, 40, 24, gold);
+            if (!IsEnglish) Label(card, "Second language", "THE SIXTH CHIME", -296, 150, 550, 40, 24, gold);
             Rule(card, -296, 116, 460, gold);
             Label(card, "Tagline", completed ? L("下次开馆，我来给你们留灯。", "I'll leave the lamps on for you next time.") :
                 L("图书馆早已消亡，黎明却从未到来。", "The library fell long ago. Yet dawn never came."),

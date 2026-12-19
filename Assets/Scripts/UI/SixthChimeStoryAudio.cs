@@ -4,11 +4,13 @@ using UnityEngine;
 
 namespace ArcaneArchive.UI
 {
-    /// <summary>Illustrated pages use only environmental cues. Spoken dialogue is reserved for the opening.</summary>
+    /// <summary>Only the English opening narrator speaks over illustrated pages.</summary>
     internal sealed class SixthChimeStoryAudio : MonoBehaviour
     {
         internal float PenDelay { get; private set; }
         private AudioSource source;
+        private bool tapping;
+        internal float TapTime => tapping && source && source.isPlaying ? source.time : -1f;
         private Coroutine cueRoutine;
 
         internal void Show(CampaignDefinition.ComicPanel panel)
@@ -20,6 +22,16 @@ namespace ArcaneArchive.UI
                 source.playOnAwake = false;
                 source.spatialBlend = 0;
             }
+            source.volume = 1;
+            if (LibraryLanguage.IsEnglish && panel.speaker == "档案旁白")
+            {
+                // Same content key as Tools/TheSixthChime/build_story_voice.py.
+                using var sha = System.Security.Cryptography.SHA256.Create();
+                var bytes = System.Text.Encoding.UTF8.GetBytes(panel.speaker + "\n" + panel.caption);
+                var key = System.BitConverter.ToString(sha.ComputeHash(bytes), 0, 8).Replace("-", "").ToLowerInvariant();
+                source.clip = Resources.Load<AudioClip>("WorldMerge/StoryVoice/" + key + "_en");
+                if (source.clip) source.Play();
+            }
             PenDelay=1.45f;
             cueRoutine = StartCoroutine(PlayPanel(panel));
         }
@@ -28,6 +40,7 @@ namespace ArcaneArchive.UI
         {
             if (cueRoutine != null) StopCoroutine(cueRoutine);
             cueRoutine = null;
+            tapping=false;
             if (source) source.Stop();
         }
 
@@ -45,7 +58,7 @@ namespace ArcaneArchive.UI
             {
                 yield return new WaitForSecondsRealtime(PenDelay);
                 var taps=Resources.Load<AudioClip>("WorldMerge/InkStory/two_knocks");
-                if(taps)source.PlayOneShot(taps,.85f);
+                if(taps){ source.clip=taps; source.volume=.85f; tapping=true; source.Play(); }
             }
             if (caption.Contains("小时候我拿它压纸桥")) PlayCue("coin_drop");
             cueRoutine = null;

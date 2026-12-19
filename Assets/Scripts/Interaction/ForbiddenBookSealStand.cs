@@ -64,8 +64,11 @@ namespace ArcaneArchive.Interaction
                 outline.startWidth = outline.endWidth = .055f;
                 outline.numCornerVertices = 2;
                 Vector3 center = target.center;
-                float width = target.size.x * .5f;
-                float height = target.size.y * .5f;
+                // Centre the guide inside the left bay, clear of the centre upright.
+                center.x += target.size.x * .245f;
+                center.y -= target.size.y * .11f;
+                float width = Mathf.Min(.39f,target.size.x * .19f);
+                float height = Mathf.Min(.23f,target.size.y * .5f);
                 outline.positionCount = 4;
                 outline.SetPositions(new[]
                 {

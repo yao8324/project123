@@ -77,7 +77,7 @@ namespace ArcaneArchive.UI
                 (LetterLine(root, L("明天见。","See you tomorrow."), 0, 8, 42, MorningGold, spacing: 6), 37.5f, 40.8f),
                 (LetterLine(root, "— IRIS", 152, -68, 17, LetterPaper, true, 8), 38.55f, 40.8f),
                 (LetterLine(root, L("第六声钟响","THE SIXTH CHIME"), 0, 55, 44, MorningGold, spacing: 10), 41f, 44.9f),
-                (LetterLine(root, L("THE SIXTH CHIME","第六声钟响"), 0, 2, 16, LetterPaper, !IsEnglish, 16), 41.35f, 44.9f),
+                (LetterLine(root, L("THE SIXTH CHIME","06:01"), 0, 2, 16, LetterPaper, !IsEnglish, 16), 41.35f, 44.9f),
                 (LetterLine(root, L("故事已经结束，而这里的时间，仍在继续。",
                     "The story ends here. Time goes on."), 0, -76, 22, LetterPaper), 41.8f, 44.9f),
                 (Verse("图书馆已重新开放。\n现在，你可以自由探索，书写属于自己的记忆。",
@@ -150,12 +150,19 @@ namespace ArcaneArchive.UI
                     float black = Exposure(t,18.85f,49.65f,1.15f);
                     foreach (var word in words)
                         word.line.alpha = Exposure(t,word.start,word.end,.49f);
+                    // Return to the clock behind the last signature.
+                    if (t >= 35.5f && t < 41f)
+                    {
+                        Shot(ClockCenter + new Vector3(0,0,-3.08f),ClockCenter + Vector3.down*.55f,42);
+                        black -= .43f * Exposure(t,35.5f,41f,.85f);
+                    }
                     fade.color = new Color(0,0,0,black);
                     yield return null;
                 }
             }
             finally
             {
+                if (score) score.Stop();
                 if (root) { root.gameObject.SetActive(false); Destroy(root.gameObject); }
                 if (view) { view.transform.SetPositionAndRotation(eye, facing); view.fieldOfView = fov; }
                 if (daylight) daylight.SetFloat("_Morning",15);
@@ -171,7 +178,7 @@ namespace ArcaneArchive.UI
                 if (bookCamera) bookCamera.enabled = false;
                 heldBook = shelfBookInHand = null;
                 handlingBook = farewellPlaying = false;
-                destination = Stop.None;
+                destination = guided ? Stop.Terminal : Stop.None;
                 noticeUntil = 0;
                 if (player && this && isActiveAndEnabled) CloseCard();
             }

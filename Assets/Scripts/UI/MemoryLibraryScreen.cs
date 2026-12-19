@@ -96,6 +96,7 @@ namespace ArcaneArchive.UI
                     reducedMotion = WorldMergeSettings.ReducedMotion;
                     if (arrival) SetBooks(Array.Empty<VisitorBook>());
                     if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) { BuildRecoveredLamps(); PrepareFarewell(); ShowRecoveredArrival(); }
+                    else if (arrival) ShowRecoveredArrival();
                     else ShowVisitMenu();
                     break;
                 case Mode.Bedroom:
@@ -144,25 +145,6 @@ namespace ArcaneArchive.UI
             {
                 return;
             }
-            if (recoveredPrompt)
-            {
-                if (player.Bindings.InteractAction.WasPressedThisFrame() || Keyboard.current?.enterKey.wasPressedThisFrame == true)
-                {
-                    recoveredPrompt = false;
-                    SetPrompt("");
-                    ShowVisitMenu();
-                    return;
-                }
-                if (Time.unscaledTime < recoveredPromptUntil) return;
-                recoveredPrompt = false;
-                SetPrompt("");
-            }
-            if (mode == Mode.Visitor && registrationAvailable && books.Length == 0 && player.Bindings.InteractAction.WasPressedThisFrame())
-            {
-                ShowVisitMenu();
-                return;
-            }
-
             var ray = view.ViewportPointToRay(new Vector3(.5f, .5f, 0));
             bool canSee = Physics.Raycast(ray, out var hit, 3.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
             bool interact = player.Bindings.InteractAction.WasPressedThisFrame();
@@ -214,8 +196,11 @@ namespace ArcaneArchive.UI
                 ? L(added + " 本书，" + skipped + " 份文件未载入", "Added " + added + " books, " + skipped + " files not loaded")
                 : L("已载入 " + added + " 本书", "Loaded " + added + " books");
             importNotice = summary + (string.IsNullOrEmpty(details) ? "" : "\n" + details);
-            if (imported.Length > 0) SetBooks(imported, personal: true, append: append);
-            ShowPersonalRegister();
+            if (added == 0) { ShowVisitMenu(); return; }
+            SetBooks(imported, personal: true, append: append);
+            if (!append) HighlightBook(imported.Length - 1);
+            Announce(importNotice + "  ·  " + addresses[^1]);
+            importNotice = null;
         }
 
         private void LoadIslandTour()
@@ -235,7 +220,9 @@ namespace ArcaneArchive.UI
                     SetBooks(tour);
                     importNotice = L("已载入 " + tour.Length + " 本示例书籍（仅作展示，不写入个人馆藏）",
                         "Loaded " + tour.Length + " sample books (display only, not saved)");
-                    ShowVisitMenu();
+                    if (guided) HighlightBook(0);
+                    Announce(importNotice);
+                    importNotice = null;
                 }
                 else LoadSamples();
             }
