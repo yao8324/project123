@@ -24,6 +24,7 @@ Shader "CloudMemory/WorldMerge/StageComposite"
             Cull Off ZWrite Off ZTest Always
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "ChimeInk.hlsl"
@@ -33,8 +34,8 @@ Shader "CloudMemory/WorldMerge/StageComposite"
             float _Mix, _Mask, _Distort, _Split, _Tear, _Corrupt, _Rim, _Vignette, _Fade, _Brightness;
             float4 _RimColor;
             CBUFFER_END
-            struct A { float4 pos:POSITION; float2 uv:TEXCOORD0; float4 color:COLOR; };
-            struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 color:COLOR; };
+            struct A { float4 pos:POSITION; float2 uv:TEXCOORD0; float4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 color:COLOR; UNITY_VERTEX_OUTPUT_STEREO };
 
             float hash21(float2 p) { float3 p3 = frac(float3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
             float noise2(float2 p)
@@ -49,7 +50,13 @@ Shader "CloudMemory/WorldMerge/StageComposite"
                 return v;
             }
 
-            V vert(A a) { V o; o.pos = TransformObjectToHClip(a.pos.xyz); o.uv = a.uv; o.color = a.color; return o; }
+            V vert(A a)
+            {
+                V o;
+                UNITY_SETUP_INSTANCE_ID(a);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.pos = TransformObjectToHClip(a.pos.xyz); o.uv = a.uv; o.color = a.color; return o;
+            }
 
             float3 SampleBright(float2 uv)
             {

@@ -110,6 +110,8 @@ namespace ArcaneArchive.Visuals
 
         void Update()
         {
+            // Paused loops report isPlaying == false. Let the seal resume them at the saved sample.
+            if(CoreSealSequence.PlayingBells)return;
             var film=WorldMergeDirector.Active;
             if(film)
             {

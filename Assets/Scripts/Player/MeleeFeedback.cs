@@ -55,6 +55,7 @@ namespace ArcaneArchive.Player
         }
         void LateUpdate()
         {
+            if(TrackedView.Active){impulse=0;return;}
             if(!eye || !player || player.SimulationPaused || !melee || (combat && combat.Encounter?.IsFinished==true))return;
             float dt=Mathf.Min(player.PlayerDeltaTime,.05f);impulseAge+=dt;
             float decay=Mathf.Exp(-impulseAge*20)*impulse;
@@ -82,6 +83,7 @@ namespace ArcaneArchive.Player
         void RestoreCamera()
         {
             if(!applied || !eye)return;
+            if(TrackedView.Active){applied=false;return;}
             // A teleport or another owner may have replaced the camera pose already.
             if((eye.transform.localPosition-appliedPosition).sqrMagnitude<.000001f)eye.transform.localPosition=baselinePosition;
             if(Quaternion.Angle(eye.transform.localRotation,appliedRotation)<.01f)eye.transform.localRotation=baselineRotation;

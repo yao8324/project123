@@ -15,16 +15,23 @@ Shader "CloudMemory/WorldMerge/ShardRune"
             Blend SrcAlpha One
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float4 _Color;
             float _Alpha, _Highlight;
             CBUFFER_END
-            struct A { float4 pos:POSITION; float2 uv:TEXCOORD0; };
-            struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; };
+            struct A { float4 pos:POSITION; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
 
-            V vert(A a) { V o; o.pos = TransformObjectToHClip(a.pos.xyz); o.uv = a.uv; return o; }
+            V vert(A a)
+            {
+                V o;
+                UNITY_SETUP_INSTANCE_ID(a);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.pos = TransformObjectToHClip(a.pos.xyz); o.uv = a.uv; return o;
+            }
 
             half4 frag(V i) : SV_Target
             {

@@ -1,5 +1,6 @@
 using static ArcaneArchive.Core.RiftText;
 using ArcaneArchive.Player;
+using ArcaneArchive.Core;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -29,7 +30,7 @@ namespace ArcaneArchive.UI
             var preview=new GameObject("EquipmentPreview",typeof(RectTransform),typeof(RawImage));preview.transform.SetParent(parent,false);
             var rect=(RectTransform)preview.transform;rect.sizeDelta=new Vector2(330,320);rect.anchoredPosition=new Vector2(-262,-54);
             preview.AddComponent<EquipmentPreview>().Initialize(data);
-            Label(parent,T("拖动模型查看正背面"),new Vector2(-262,-229),new Vector2(330,24),14,new Color(.72f,.67f,.58f));
+            Label(parent,TrackedView.Active ? LibraryLanguage.L("右摇杆旋转，查看装备正背面","Turn with right stick") : T("拖动模型查看正背面"),new Vector2(-262,-229),new Vector2(330,24),14,new Color(.72f,.67f,.58f));
             float health=encounter?.IsActive==true?combat.Health:definition.playerHealth;
             EquipmentText(parent,T("生命"),health.ToString("F0")+" / "+definition.playerHealth,165);
             EquipmentText(parent,T("体力"),melee.Stamina.ToString("F0")+" / "+data.maxStamina,129);
@@ -44,8 +45,8 @@ namespace ArcaneArchive.UI
                 var line=Panel(parent,"SkillRule",new Vector2(155,y-19),new Vector2(480,1),new Color(brass.r,brass.g,brass.b,.22f));
                 line.GetComponent<Image>().raycastTarget=false;
             }
-            Label(parent,T("左键连斩 · 右键持盾 / 弹反 / 吞印"),new Vector2(155,-216),new Vector2(485,28),17,paper);
-            footer.text=T("I 关闭档案  ·  Esc 返回  ·  查看期间暂停角色与战斗");
+            Label(parent,TrackedView.Active ? LibraryLanguage.L("左扳机连斩 · 右握把持盾 / 弹反 / 吞印","Left trigger to strike · Right grip to guard") : T("左键连斩 · 右键持盾 / 弹反 / 吞印"),new Vector2(155,-216),new Vector2(485,28),17,paper);
+            footer.text=TrackedView.Active ? LibraryLanguage.L("左握把配合右摇杆选择技能 · 右次键返回","Left grip + right stick for skills · Right secondary to return") : T("I 关闭档案  ·  Esc 返回  ·  查看期间暂停角色与战斗");
         }
         void EquipmentText(Transform parent,string title,string value,float y)
         {

@@ -59,6 +59,7 @@ namespace ArcaneArchive.UI
             foreach (var mesh in crafted.Values) if (mesh) Destroy(mesh);
             crafted.Clear();
             if (daylight) Destroy(daylight);
+            if (handCloth) Destroy(handCloth);
         }
 
         private sealed class Craft
@@ -71,8 +72,21 @@ namespace ArcaneArchive.UI
                 int i = vertices.Count;
                 vertices.Add(a);vertices.Add(b);vertices.Add(c);vertices.Add(d);
                 for (int j=0;j<4;++j) colors.Add(color);
-                triangles.AddRange(new[]{i,i+1,i+2,i,i+2,i+3});
+                triangles.Add(i); triangles.Add(i+1); triangles.Add(i+2);
+                triangles.Add(i); triangles.Add(i+2); triangles.Add(i+3);
                 if (both) Panel(d,c,b,a,color);
+            }
+            public void Gradient(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color start,Color end)
+            {
+                Panel(a,b,c,d,start);
+                colors[^2]=colors[^1]=end;
+            }
+            public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color tint)
+            {
+                int i=vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c);
+                colors.Add(tint); colors.Add(tint); colors.Add(tint);
+                triangles.Add(i); triangles.Add(i+1); triangles.Add(i+2);
             }
             public void Picture(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float x,float y,float w,float h)
             {
@@ -82,9 +96,10 @@ namespace ArcaneArchive.UI
                 colors[k]=UV(0,1);colors[k+1]=UV(0,0);colors[k+2]=UV(1,0);colors[k+3]=UV(1,1);
             }
             public void Beam(Vector3 pos,Vector3 span,Color tint,float roll = 0)
+                => Beam(pos,span,tint,Quaternion.Euler(0,0,roll));
+            public void Beam(Vector3 pos,Vector3 span,Color tint,Quaternion q)
             {
-                var q=Quaternion.Euler(0,0,roll);
-                Vector3 x=q*Vector3.right*(span.x*.5f),y=q*Vector3.up*(span.y*.5f),z=Vector3.forward*(span.z*.5f);
+                Vector3 x=q*Vector3.right*(span.x*.5f),y=q*Vector3.up*(span.y*.5f),z=q*Vector3.forward*(span.z*.5f);
                 void Face(Vector3 center, Vector3 u, Vector3 v)
                     => Panel(center-u-v,center+u-v,center+u+v,center-u+v,tint);
                 Face(pos+x,y,z); Face(pos-x,z,y);
@@ -175,8 +190,12 @@ namespace ArcaneArchive.UI
             skyBook.localRotation=Quaternion.Euler(-19f+2*Mathf.Sin(t),-22f+8*Mathf.Sin(.64f*t),-5);
         }
 
-        private static void DrawBook(Craft b)
+        private static void DrawBook(Craft b) => DrawBook(b,true);
+
+        private static void DrawBook(Craft b, bool floating)
         {
+            int leaves = floating ? 12 : 5;
+            int strips = floating ? 18 : 9;
             for(int s=-1;s<=1;s+=2)
             {
                 float roll=s*19;
@@ -185,16 +204,25 @@ namespace ArcaneArchive.UI
                 b.Beam(Axis(.51f,.046f,0),new Vector3(1.03f,.014f,1.32f),Foil,roll);
                 b.Beam(Axis(.51f,-.043f,0),new Vector3(.926f,.01f,1.224f),Foil,roll);
                 b.Beam(Axis(.51f,-.05f,0),new Vector3(.90f,.01f,1.2f),Morocco,roll);
-                for(int leaf=0;leaf<12;leaf++)
+                for(int leaf=0;leaf<leaves;leaf++)
                 {
-                    float t=leaf/11f;
+                    float t=leaf/(leaves-1f);
                     Vector3 Page(float x,float z)=>Axis(x*(.985f-.20f*t*t*t),.064f+t*.08f+
                         .158f*t*Mathf.Sin(x*2.93f)+.294f*t*t*t*x,z*.615f);
-                    if(leaf==11) Leaves(b,s,Page);
-                    Color paper=Color.Lerp(new Color(.64f,.313f,.078f),new Color(1.2f,1.034f,.77f),t);
-                    for(int j=0;j<18;j++)
+                    if(leaf==leaves-1 && floating) Leaves(b,s,Page);
+                    else if (leaf==leaves-1)
                     {
-                        float x=j/18f,y=(j+1)/18f;
+                        for(int i=-4;i<=4;i++)
+                        {
+                            float z=i*.172f;
+                            var up=Vector3.up*.009f;
+                            b.Panel(Page(.13f,z)+up,Page(.75f,z)+up,Page(.75f,z+.024f)+up,Page(.13f,z+.024f)+up,Bronze,true);
+                        }
+                    }
+                    Color paper=Color.Lerp(new Color(.64f,.313f,.078f),new Color(1.2f,1.034f,.77f),t);
+                    for(int j=0;j<strips;j++)
+                    {
+                        float x=(float)j/strips,y=(float)(j+1)/strips;
                         b.Panel(Page(x,-1),Page(y,-1),Page(y,1),Page(x,1),paper,true);
                         if(leaf<6)
                         {
@@ -206,6 +234,7 @@ namespace ArcaneArchive.UI
             }
             b.Beam(Vector3.zero,new Vector3(.092f,.1f,1.36f),Morocco);
             b.Beam(new Vector3(.014f,-.145f,-.69f),new Vector3(.08f,.36f,.024f),Foil,11);
+            if (!floating) return;
             for(int i=0;i<6;i++)
             {
                 float a=i*1.68f;
@@ -282,15 +311,6 @@ namespace ArcaneArchive.UI
 
         private void Emboss(Transform parent,int variant)
         {
-            Detail(parent,"Walnut cradle",17,false,b=>{
-                b.Beam(new Vector3(0,-.36f,.04f),new Vector3(.414f,.043f,.161f),new Color(.155f,.071f,.043f));
-                b.Beam(new Vector3(0,-.338f,.04f),new Vector3(.396f,.007f,.146f),new Color(.51f,.266f,.084f));
-                foreach(int s in new[]{-1,1})
-                {
-                    b.Beam(new Vector3(.112f*s,-.307f,.048f),new Vector3(.024f,.06f,.087f),Foil);
-                    b.Beam(new Vector3(.112f*s,-.284f,-.006f),new Vector3(.024f,.052f,.022f),Foil);
-                }
-            });
             Detail(parent,"Binding "+variant,20,false,b=>
                 Print(b,new Vector3(0,0,-.001f),.371f,.568f,512*variant,0,512,768));
         }
@@ -335,12 +355,14 @@ namespace ArcaneArchive.UI
             if(!source)return;
             var copy=Instantiate(source,movingCover,false);
             foreach(var binding in copy.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                // Taking the book can interrupt its arrival on the same frame.
+                binding.forceRenderingOff=false;
                 if(binding.name.StartsWith("Binding "))ApplyFinish(binding,20,0,false);
+            }
             copy.localScale=new Vector3(.547f,.565f,.56f);
-            copy.localPosition=new Vector3(-.104f,0,.035f);
+            copy.localPosition=new Vector3(-.104f,0,.0118f);
             copy.localRotation=Quaternion.Euler(0,180,0);
-            var stand=copy.Find("Walnut cradle");
-            if(stand)stand.gameObject.SetActive(false);
             foreach(var child in copy.GetComponentsInChildren<Transform>(true))child.gameObject.layer=movingCover.GetChild(0).gameObject.layer;
         }
 
@@ -492,7 +514,8 @@ namespace ArcaneArchive.UI
                     b.Beam(new Vector3(2.491f+j*.108f,4.426f,.998f),new Vector3(.064f,4.32f,.05f),Walnut);
             });
             Detail(root,"Library tea",16,false,b=>{
-                var p=new Vector3(2.504f,.6f,-3.515f);
+                DressReadingCorner(b);
+                var p=Saucer;
                 Turn(b,p,Bronze,(0,.096f),(.014f,.111f),(.026f,.111f),(.017f,.05f),(.017f,0));
                 Turn(b,p,new Color(.98f,.9f,.72f),(.017f,.043f),(.03f,.044f),(.051f,.067f),(.134f,.078f),(.141f,.074f),(.127f,.065f));
                 Turn(b,p,Foil,(.127f,.078f),(.137f,.079f));

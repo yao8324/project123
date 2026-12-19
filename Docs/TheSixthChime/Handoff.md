@@ -1,12 +1,14 @@
 # 第六声钟响 · 开发交接
 
-基于 main 的 1.1.3（a6a50ff）继续开发。本次没有另编版本号。请先从主菜单跑一遍流程，再按下表找脚本。此前报告里的截图和入口可能属于旧版。
+当前在 main 的 73d42eab 基础上优化了白馆模型、角色动作和跟踪交互，沿用原版本号。最新截图、修改文件、复测方法和设备接入边界见[本轮交接](ReadingAndTracking/README.md)。首次打开仍从主菜单开始。
 
 ## 第一次打开
 
 1. 用 GitHub Desktop 克隆 https://github.com/yao8324/project123 的 main，或在已有仓库检查本地修改后 Fetch、Pull。在仓库根目录运行 `git lfs pull`。如果只看到 README，先用 `git sparse-checkout list` 检查稀疏检出。确认磁盘空间足够后，可在自己的克隆中用 `git sparse-checkout disable` 恢复完整工作区，再拉 LFS。
 2. Unity Hub 添加同时含 Assets、Packages、ProjectSettings 的目录。等导入和编译结束。若模型或中文字体缺失，先检查 LFS，避免直接保存缺资源的场景。
 3. 打开 [MemoryLibraryMenu.unity](../../Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity)，点击 Play。用空槽开始，已有进度请另选槽。空档不直接显示白馆，勿跳过菜单单开战斗场景判断故障。
+
+想直接看改动，可以从 Unity 顶栏的 **Arcane Archive → 跟踪交互预览 → 白馆** 进入。按 `N`，鼠标指向“浏览示例”后按中键。`J/L` 转头，`Y` 将面板移回面前。预览数据与正式存档分开，退出 Play 后恢复原来的启动场景。[完整预览操作和头显接入说明](ReadingAndTracking/README.md)也涵盖主线。
 
 ## 玩家实际会经历什么
 
@@ -36,10 +38,10 @@
 
 ## 下一位同学建议先做什么
 
-1. **先手动通关一次。** 自动主线已借助定位、按钮回调和 F6 跳战到白馆，最终污染为 0。最后一次笔尖与构图微调后仅复测开场。请不用 F6 跑三战，覆盖失败重试、暂停、退出续玩。记录存档槽、复现步骤、预期和实测。
+1. **手动跑一遍三场战斗。** 关闭快捷跳战，试不同距离、靠墙和盾牌格挡。记录失败重试、暂停、退出续玩和击败演出是否衔接，附存档槽、复现步骤和实测结果。
 2. **再验收漫画和声音。** 分别走收齐与跳过纸桥两条路线，检查双语、配音结束点、敲击、快翻和返回。缺图先查画片名与 Resources 路径。尚未人工逐页验收。
-3. **最后测交付包。** 在干净克隆检查 LFS、Console、启动场景及 Windows 构建。测试第四本、重名文件、空文件、超限和重启。当前交付为工程，未验证新 EXE。
+3. **在目标设备验收。** 换电脑后先检查 LFS、Console 和启动场景。选定头显后配置 XR 运行时与跟踪原点，检查左右眼、手柄、真实坐姿、文件选择、中文输入与持续运行帧率。
 
-自动测试入口为 Visuals/Editor/WorldMergeMainlineProbe.cs。使用独立测试目录和标记文件，严禁指向玩家存档。以日志 RESULT PASS 和实际覆盖范围判断，不能只看退出码。详见 [分阶段修改和测试记录](Immersion05-Progress.md)。记录中的 Logs 路径仅指开发机，仓库不含本轮日志。
+[主线测试](../../Assets/Scripts/Visuals/Editor/WorldMergeMainlineProbe.cs)提供桌面和模拟跟踪两条路径。使用独立测试目录和标记文件，严禁指向玩家存档。以日志 RESULT PASS 和实际覆盖范围判断。此前的[分阶段修改和测试记录](Immersion05-Progress.md)保留供追溯。Logs 路径仅指开发机。
 
 提交时同步资源和 .meta，保留队友改动。不要提交 Library、Temp、Logs、UserSettings、个人文件或测试存档。请在交接记录追加姓名、改动文件、已测步骤及遗留问题。

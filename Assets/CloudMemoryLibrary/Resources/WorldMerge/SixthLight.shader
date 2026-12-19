@@ -18,17 +18,21 @@ Shader "CloudMemory/WorldMerge/SixthLight"
             Cull Off ZWrite Off ZTest Always
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float _Beat,_Age,_Pulse,_Light,_Minute,_Aspect;
             CBUFFER_END
-            struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0;};
-            V vert(float4 p:POSITION,float2 uv:TEXCOORD0)
+            struct V {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
+            struct A { float4 p:POSITION; float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            V vert(A a)
             {
                 V o;
-                o.pos=TransformObjectToHClip(p.xyz);
-                o.uv=uv;
+                UNITY_SETUP_INSTANCE_ID(a);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.pos=TransformObjectToHClip(a.p.xyz);
+                o.uv=a.uv;
                 return o;
             }
             float seed(float2 p) {

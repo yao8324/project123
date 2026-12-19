@@ -31,6 +31,7 @@ namespace ArcaneArchive.Core
         public InputAction MenuAction { get; private set; }
         public InputAction RelockAction { get; private set; }
         public InputAction InteractAction { get; private set; }
+        public bool InteractPressed => InteractAction.WasPressedThisFrame() || TrackedView.Selected;
         public InputAction AttackAction { get; private set; }
         public InputAction AbsorbAction { get; private set; }
         public InputAction EquipmentAction { get; private set; }
@@ -82,6 +83,7 @@ namespace ArcaneArchive.Core
         public Entry Find(string id) => entries.Find(e=>e.id==id);
         public string Display(string id)
         {
+            if (TrackedView.Active && id=="Interact") return LibraryLanguage.L("右扳机","Right trigger");
             var e=Find(id);if(e==null)return "?";
             var path=e.action.bindings[e.index].effectivePath;
             if(path=="<Mouse>/leftButton")return T("左键");

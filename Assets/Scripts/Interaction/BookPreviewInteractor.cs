@@ -1,4 +1,5 @@
 using ArcaneArchive.Player;
+using ArcaneArchive.Core;
 using ArcaneArchive.UI;
 using UnityEngine;
 namespace ArcaneArchive.Interaction
@@ -27,15 +28,15 @@ namespace ArcaneArchive.Interaction
             if(!player.GameplayInputEnabled || !player.CursorIsLocked || menu.IsOpen ||
                 !bindings || bindings.SuppressInputThisFrame) {ClearTarget();return;}
             var campaign=GetComponent<ArcaneArchive.Core.BookCampaign>();
-            if(campaign && campaign.FieldActive){if(bindings.InteractAction.WasPressedThisFrame() && !ArcaneArchive.Visuals.WorldMergePurifier.ClaimsInteract)campaign.TryUseFieldStation();return;}
-            bool pressed=bindings.InteractAction.WasPressedThisFrame();
+            if(campaign && campaign.FieldActive){if(bindings.InteractPressed && !ArcaneArchive.Visuals.WorldMergePurifier.ClaimsInteract)campaign.TryUseFieldStation();return;}
+            bool pressed=bindings.InteractPressed;
             if (menu.TryUseArchiveStoryProp(view,pressed) || menu.TryUseMemoryCircle(pressed))
             {
                 CurrentTarget = null;
                 targetCollider = null;
                 return;
             }
-            var ray=view.ViewportPointToRay(new Vector3(.5f,.5f,0));
+            var ray=TrackedView.Active ? TrackedView.Sample(view).Pointer : view.ViewportPointToRay(new Vector3(.5f,.5f,0));
             RaycastHit hit;
             bool hitSomething=Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide);
             var sealStand = hitSomething ? hit.collider.GetComponentInParent<ForbiddenBookSealStand>() : null;
@@ -48,7 +49,7 @@ namespace ArcaneArchive.Interaction
                 menu.ShowPrompt(sealStand.IsPending
                     ? "[" + bindings.Display("Interact") + "] " + sealStand.InteractionPrompt
                     : sealStand.InteractionPrompt);
-                if (bindings.InteractAction.WasPressedThisFrame()) sealStand.Interact(null);
+                if (bindings.InteractPressed) sealStand.Interact(null);
                 return;
             }
             if(candidate && candidate.Record)
@@ -62,7 +63,7 @@ namespace ArcaneArchive.Interaction
             }
             menu.ShowPrompt(CurrentTarget.InteractionPrompt);
             // A grace-period label never permits interaction without a current ray hit.
-            if(candidate && bindings.InteractAction.WasPressedThisFrame())
+            if(candidate && bindings.InteractPressed)
             {
                 candidate.Interact(null);
                 ClearTarget();

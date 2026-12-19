@@ -115,8 +115,11 @@ namespace ArcaneArchive.UI
 
         private void LateUpdate()
         {
+            if (spatial && !modal && !handlingBook && !farewellPlaying) PositionPanel(true);
             if (mode!=Mode.Visitor) return;
+            AnimateEyes();
             FloatBook();
+            if(bookSpace)FollowBookAnchor();
             if (farewellPlaying) return;
             if (heldBook && bookCamera.enabled) FitReadingView();
             if (card && !reducedMotion && !heldBook)
@@ -200,7 +203,7 @@ namespace ArcaneArchive.UI
                 approach.y=focal.y>nav.Upper?nav.Upper:0;
                 label=BookTitle(i);
                 focusTag.text=addresses[i];
-                detail.text=addresses[i]+L("   ·   左键取书", "   ·   Click to read");
+                detail.text=addresses[i]+(spatial ? L("   ·   扳机取书", "   ·   Trigger to read") : L("   ·   左键取书", "   ·   Click to read"));
             }
             else
             {
@@ -210,8 +213,8 @@ namespace ArcaneArchive.UI
                 approach.y=0;
                 label=chairGoal?L("到红沙发坐下阅读", "Sit in the red chair"):L("前往馆藏电脑", "Go to the library PC");
                 focusTag.text=chairGoal?L("阅读角", "Lounge"):L("馆藏电脑", "Library PC");
-                detail.text=chairGoal?L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
-                    L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):L("左键使用，添加或检索文档", "Click to add or find a file.");
+                detail.text=chairGoal?spatial ? L("扳机坐下，继续读上一本书","Trigger to sit and resume reading.") : L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
+                    L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):spatial ? L("扳机使用，添加或检索文档","Trigger to add or find files.") : L("左键使用，添加或检索文档", "Click to add or find a file.");
             }
             if (directBridge && destination == Stop.Lounge)
                 detail.text=L("坐下读完《纸桥》的最后一页","Read the last page of Paper Bridge");
@@ -219,7 +222,7 @@ namespace ArcaneArchive.UI
             {
                 label = L("前往登记桌", "Go to registration");
                 focusTag.text = L("登记桌", "Registration");
-                detail.text = L("对准桌上电脑，左键登记", "Click the computer to register");
+                detail.text = spatial ? L("指向电脑，扣动扳机登记","Aim at the PC and press the trigger") : L("对准桌上电脑，左键登记", "Click the computer to register");
             }
             else if (destination == Stop.Terminal && personalRoute)
                 detail.text = L("UTF-8 · TXT / Markdown · 每份 ≤ 256 KB", "UTF-8 · TXT / Markdown · 256 KB max");

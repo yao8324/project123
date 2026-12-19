@@ -1,4 +1,5 @@
 using static ArcaneArchive.Core.RiftText;
+using ArcaneArchive.Core;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -35,6 +36,8 @@ namespace ArcaneArchive.Soulbinder {
   public string SaveOverride;
   public string Message {get;private set;}="关闭三座锚点，切断补召。击败缚魂者后前往北侧控制台。";
   public string SaveError {get;private set;}
+  internal bool AtConsole => IsNearConsole;
+  internal bool PendingSaveError => SaveError!=null && !continueUnsaved;
   public SoulbinderRecord Record {get;private set;}
   public int SimultaneousSpawnFrame {get;private set;}=-1;
   public float BattleTime=>Model.Time;
@@ -53,7 +56,7 @@ namespace ArcaneArchive.Soulbinder {
   public int MagicBoltsFired {get;private set;}
   public int ActiveMagicBolts=>arrows.FindAll(a=>a.bossMagic).Count;
   public bool MagicCharging=>magicClock>0&&!magicReleased;
-  bool focusPaused,terminalHandled,continueUnsaved, fightSkipped;
+  bool focusPaused,terminalHandled,continueUnsaved;
   BossDefeatCinematic defeatShot;
   public bool DefeatPlaying => defeatShot && defeatShot.isActiveAndEnabled;
   internal bool CanSkipFight => CampaignMode && Started && !Completed && !ConsoleOpen &&
@@ -85,7 +88,7 @@ namespace ArcaneArchive.Soulbinder {
   }
   public bool Begin(bool skip=false){
    if(!Preflight(out string error)){Message=error;return false;}
-   ClearBattle();fightSkipped=false;Model.Reset(skip);Model.Begin();lastBatch=0;elapsed=shakeUntil=0;
+   ClearBattle();Model.Reset(skip);Model.Begin();lastBatch=0;elapsed=shakeUntil=0;
    magicClock=0;magicAt=8;magicReleased=false;MagicVolleyCount=0;MagicBoltsFired=0;magicWarnings=null;
    sweepAt=6;sweepClock=0;sweepProximity=0;heavyOwner=-1;melee.Clear();nextMelee=0;pendingBoss=pendingPlayer=0;
    Started=true;Paused=false;Completed=false;ConsoleOpen=false;terminalHandled=false;continueUnsaved=false;SaveError=null;
@@ -122,6 +125,11 @@ namespace ArcaneArchive.Soulbinder {
   void OnApplicationFocus(bool hasFocus){if(Automated)return;if(!hasFocus&&Started&&!Paused&&!Completed&&!ConsoleOpen&&Model.Phase!=EncounterPhase.Lost){focusPaused=true;TogglePause();}else if(hasFocus&&focusPaused){focusPaused=false;Message="已暂停 · 点击继续后恢复战斗";}}
   void Update(){
    if(!player||!view||Automated||DefeatPlaying)return;
+   if(TrackedView.Active)
+   {
+    TrackedView.Sample(view);
+    if(ConsoleOpen && TrackedView.Cancelled){ReturnToHall();return;}
+   }
    if(Started && Model.Phase==EncounterPhase.Lost && Keyboard.current?.enterKey.wasPressedThisFrame==true)
    {
     Begin(true);
@@ -131,7 +139,7 @@ namespace ArcaneArchive.Soulbinder {
    {
     var controls=player.Bindings;
     bool menuPressed=!controls.SuppressInputThisFrame &&
-        (controls.MenuAction.WasPressedThisFrame() || Keyboard.current?.escapeKey.wasPressedThisFrame==true);
+        (TrackedView.Cancelled || controls.MenuAction.WasPressedThisFrame() || Keyboard.current?.escapeKey.wasPressedThisFrame==true);
     if(equipment && equipment.IsOpen)
     {
      if(menuPressed)equipment.HandleEscape();
@@ -164,13 +172,14 @@ namespace ArcaneArchive.Soulbinder {
    if(pendingBoss>0)impact.ConfirmHit();
    Model.Damage(pendingBoss,pendingPlayer);pendingBoss=pendingPlayer=0;
    if(Model.Phase==EncounterPhase.Won||Model.Phase==EncounterPhase.Lost)HandleTerminal();
-   view.transform.localPosition=cameraBase+(elapsed<shakeUntil && ArcaneArchive.Core.WorldMergeSettings.ShakeEnabled?UnityEngine.Random.insideUnitSphere*.025f:Vector3.zero);
+   if(!ArcaneArchive.Core.TrackedView.Active)
+    view.transform.localPosition=cameraBase+(elapsed<shakeUntil && ArcaneArchive.Core.WorldMergeSettings.ShakeEnabled?UnityEngine.Random.insideUnitSphere*.025f:Vector3.zero);
   }
   public bool TryAbsorb()=>Combat && Combat.TryAbsorb();
   void Interact(){
    var bindings=player.Bindings;
    if(ShowConsoleGuide&&IsNearConsole&&player.GameplayInputEnabled&&player.CursorIsLocked&&bindings&&
-      !bindings.SuppressInputThisFrame&&bindings.InteractAction.WasPressedThisFrame())OpenConsole();
+      !bindings.SuppressInputThisFrame&&bindings.InteractPressed)OpenConsole();
   }
   public void Fire(){if(Combat)Combat.TryFire();}
   public void FirePlayerBolt(float amount,bool empowered){
@@ -382,7 +391,6 @@ namespace ArcaneArchive.Soulbinder {
   internal void SkipFight()
   {
    if (!CanSkipFight) return;
-   fightSkipped = true;
    terminalHandled = false;
    Paused = false;
    Model.RestoreVictory();
@@ -492,7 +500,7 @@ namespace ArcaneArchive.Soulbinder {
    GUI.enabled=true;
    if(Button(510,row+58,420,L("暂时离开","Step away")))ReturnToHall();
   }
-  void OnGUI(){if(!view || DefeatPlaying || (equipment && equipment.IsOpen))return;Styles();float sx=Screen.width/1440f,sy=Screen.height/900f;GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(sx,sy,1));
+  void OnGUI(){if(TrackedView.Active || !view || DefeatPlaying || (equipment && equipment.IsOpen))return;Styles();float sx=Screen.width/1440f,sy=Screen.height/900f;GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(sx,sy,1));
    if(!Started){Panel(new Rect(410,195,620,510));GUI.Label(new Rect(455,230,540,60),T("缚魂者 · 五印同召 V3"),heading);GUI.Label(new Rect(455,310,530,95),T(Message),label);
     if(Button(455,430,530,T("进入大厅 · 开始完整关卡")))Begin();if(CampaignMode){if(Button(455,490,530,T("返回主菜单")))BackToMenu();}else if(Record!=null&&Button(455,490,530,T("继续已保存的战后进度")))ContinueSaved();GUI.Label(new Rect(455,565,530,100),T("WASD 移动 / Shift 冲刺 / 左键连斩 / 右键格挡、弹反和吞印\n1–4 技能 / I 装备 / E 交互 / Esc 暂停"),small);return;}
    if(Completed){Panel(new Rect(380,220,680,440));GUI.Label(new Rect(430,260,580,60),T("关卡完成"),heading);GUI.Label(new Rect(430,340,580,110),(Record.decision=="Contract"?T("你与灵魂建立契约。未来援助资格 ×1。"):T("你解除了敌对束缚，灵魂得到安全收容。"))+"\n"+(SaveError==null?T("进度已保存。"):T("本次选择未保存。")),label);if(Button(430,500,280,T("重新挑战")))Begin(true);if(Button(730,500,280,CampaignMode?T("返回主菜单"):T("返回主菜单")))BackToMenu();return;}

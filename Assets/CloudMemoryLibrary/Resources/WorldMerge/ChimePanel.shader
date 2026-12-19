@@ -10,15 +10,18 @@ Shader "CloudMemory/WorldMerge/ChimePanel"
             Blend SrcAlpha OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "ChimeInk.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
-            struct Vertex { float4 p:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; };
-            struct Pixel { float4 p:SV_POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; };
+            struct Vertex { float4 p:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Pixel { float4 p:SV_POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_OUTPUT_STEREO };
             Pixel vert(Vertex v)
             {
                 Pixel o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.p=TransformObjectToHClip(v.p.xyz);
                 o.uv=v.uv; o.color=v.color; return o;
             }

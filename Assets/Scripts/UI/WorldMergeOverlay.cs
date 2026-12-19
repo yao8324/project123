@@ -32,6 +32,29 @@ namespace ArcaneArchive.UI
         public Material CompositeMaterial { get; private set; }
         public event Action SkipClicked;
 
+        internal void Project(Camera eye,int layer)
+        {
+            var screen=(RectTransform)overlayCanvas.transform;
+            overlayCanvas.GetComponent<CanvasScaler>().enabled=false;
+            overlayCanvas.renderMode=RenderMode.WorldSpace;
+            // Draw the film before world-space TMP, including dialogue and skip.
+            CompositeMaterial.renderQueue=(int)UnityEngine.Rendering.RenderQueue.Transparent-1;
+            overlayCanvas.worldCamera=eye;
+            foreach (var part in screen.GetComponentsInChildren<Transform>(true)) part.gameObject.layer=layer;
+            screen.sizeDelta=new Vector2(1280,720);
+            screen.localScale=Vector3.one*.00255f;
+            CenterScreen(eye);
+        }
+
+        internal void CenterScreen(Camera eye)
+        {
+            var face=eye.transform;
+            var direction=Vector3.ProjectOnPlane(face.forward,Vector3.up);
+            if (direction.sqrMagnitude<.01f) direction=Vector3.Cross(face.right,Vector3.up);
+            var rotation=Quaternion.LookRotation(direction);
+            overlayCanvas.transform.SetPositionAndRotation(face.position+rotation*Vector3.forward*2.18f,rotation);
+        }
+
         public void Build(WorldMergeStage stage)
         {
             font = ChooseFont("Regular");

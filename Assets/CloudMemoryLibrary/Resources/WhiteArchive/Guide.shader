@@ -15,17 +15,18 @@ Shader "CloudMemory/Guide stardust"
             Cull Off ZWrite Off
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
                 float _Runway, _Reveal, _FinalPage;
             CBUFFER_END
-            struct App { float3 pos:POSITION; float4 uv:TEXCOORD0; };
-            struct Vary { float4 pos:SV_POSITION; float4 uv:TEXCOORD0; float3 world:TEXCOORD1; };
+            struct App { float3 pos:POSITION; float4 uv:TEXCOORD0;  UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Vary { float4 pos:SV_POSITION; float4 uv:TEXCOORD0; float3 world:TEXCOORD1;  UNITY_VERTEX_OUTPUT_STEREO };
             Vary vert(App v)
             {
-                Vary o;
+                Vary o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.world = TransformObjectToWorld(v.pos);
                 o.pos = TransformWorldToHClip(o.world);
                 o.uv = v.uv;
@@ -37,6 +38,7 @@ Shader "CloudMemory/Guide stardust"
 
             half4 frag(Vary v):SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(v);
                 if (_Runway > 0)
                 {
                     float depth = 1-v.uv.y;

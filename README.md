@@ -2,7 +2,9 @@
 
 一座总是在天亮前重来的图书馆。循着 IRIS 的求救，找回记忆，救出失踪的馆员，修复三重封印，听见第六声钟响。
 
-**接手开发请先读 [开发交接与试玩路线](Docs/TheSixthChime/Handoff.md)**。当前以 main 工程和[最新测试记录](Docs/TheSixthChime/Immersion05-Progress.md)为准。以下为前阶段资料。 进度、已通过的实际测试和未验收项目记录于 [执行进度](Docs/TheSixthChime/Progress.md)、[36 项验收表](Docs/TheSixthChime/Verification.md) 与 [运行说明](Docs/TheSixthChime/Runbook.md)。[实际画面与证据](Docs/TheSixthChime/Evidence/README.md) 包含第一处净化录像、三章 F6 快速集成、终幕描线及第四本书等测试。
+**接手开发请先读[开发交接与试玩路线](Docs/TheSixthChime/Handoff.md)和[本轮模型、动作与 VR 交互记录](Docs/TheSixthChime/ReadingAndTracking/README.md)。** 当前用 Unity 编辑器模拟跟踪输入，头显设备尚未选定。文档附有[展柜对照](Docs/TheSixthChime/BindingReview/README.md)、[角色与阅读动作](Docs/TheSixthChime/MotionVR/README.md)及测试范围。
+
+前期记录包括[沉浸体验](Docs/TheSixthChime/Immersion05-Progress.md)、[执行进度](Docs/TheSixthChime/Progress.md)、[36 项验收表](Docs/TheSixthChime/Verification.md)、[运行说明](Docs/TheSixthChime/Runbook.md)与[实际画面](Docs/TheSixthChime/Evidence/README.md)。
 
 ## 下载与打开
 
@@ -25,6 +27,8 @@
 白馆使用 F 检索、B 书单、G 向导，点击书本阅读。末段描线可以鼠标按住顺方向拖动，或以 Enter 请馆员引导。
 
 ## 测试与构建
+
+Unity 顶栏的 **Arcane Archive → 跟踪交互预览** 可选「白馆」或「主线」。进入白馆后按 `N`，鼠标指向「浏览示例」再按中键，加载 33 本示例书。用 `J/L` 转头，`Y` 重新居中。预览使用独立存档。退出 Play 后可从 **Arcane Archive → 构建 Windows x64** 生成本地运行版。
 
 参阅 [运行说明](Docs/TheSixthChime/Runbook.md)。测试探针必须预先生成专用资料根，禁止指向正式玩家数据。脱离真实键鼠、采用定位夹具或使用 F6 的回归均在证据中明确标记。
 

@@ -115,7 +115,7 @@ namespace ArcaneArchive.UI
             Row(combat ? T("继续战斗") : T("继续任务"),Resume,true);
             if(combat)
             {
-                Row(T("属性与装备  [I]"),()=>{equipmentFromMenu=true;ShowPage(Page.Equipment);});
+                Row(TrackedView.Active ? LibraryLanguage.L("属性与装备","Equipment") : T("属性与装备  [I]"),()=>{equipmentFromMenu=true;ShowPage(Page.Equipment);});
                 Row(T("战斗按键"),()=>ShowPage(Page.CombatControls));
             }
             Row(T("设置"),()=>ShowPage(Page.Settings));

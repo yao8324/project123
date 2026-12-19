@@ -25,7 +25,7 @@ namespace ArcaneArchive.Visuals
             nextBurst = config != null ? config.glitchStart : 0f;
         }
 
-        private string SkipLabel() => english ? "Skip  Space" : "跳过  Space";
+        private string SkipLabel() => projector ? (english ? "Skip · Right secondary" : "跳过 · 右次键") : english ? "Skip  Space" : "跳过  Space";
 
         private void ApplyOpening(float t)
         {

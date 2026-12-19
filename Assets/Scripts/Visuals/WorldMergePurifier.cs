@@ -67,8 +67,8 @@ namespace ArcaneArchive.Visuals
         private static void TryAttach(Scene scene)
         {
             if (scene.name != "IMMonster_ThreeBoss_Book") return;
-            if (FindObjectOfType<WorldMergePurifier>() != null) return;
-            var controller = FindObjectOfType<FirstPersonController>();
+            if (FindFirstObjectByType<WorldMergePurifier>() != null) return;
+            var controller = FindFirstObjectByType<FirstPersonController>();
             if (controller != null) controller.gameObject.AddComponent<WorldMergePurifier>();
         }
 
@@ -186,19 +186,19 @@ namespace ArcaneArchive.Visuals
             if (player != null && player.Bindings != null)
             {
                 if (player.Bindings.SuppressInputThisFrame) return false;
-                if (player.Bindings.InteractAction != null && player.Bindings.InteractAction.WasPressedThisFrame()) return true;
+                if (player.Bindings.InteractAction != null && player.Bindings.InteractPressed) return true;
             }
             return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
         }
 
         private static bool TabPressed()
         {
-            return Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame;
+            return TrackedView.ListPressed || Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame;
         }
 
         private static bool EscapePressed()
         {
-            return Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+            return TrackedView.Cancelled || Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
         }
 
         private void UpdateWorldInput()
@@ -245,6 +245,12 @@ namespace ArcaneArchive.Visuals
             Transform cam = view.transform;
             Vector3 origin = cam.position;
             Vector3 forward = cam.forward;
+            if (TrackedView.Active)
+            {
+                var ray=TrackedView.Sample(view).Pointer;
+                origin=ray.origin;
+                forward=ray.direction;
+            }
 
             float bestShardAngle = 999f;
             for (int i = 0; i < config.shards.Length; i++)
@@ -356,6 +362,16 @@ namespace ArcaneArchive.Visuals
                 return;
             }
             if (Keyboard.current?.rKey.wasPressedThisFrame == true) { inspectYaw = 28; inspectPitch = 10; inspectZoom = 1; }
+            if (TrackedView.Active && inspectIndex >= 0)
+            {
+                var axis = TrackedView.Sample(view).Navigate;
+                if (axis.sqrMagnitude > .04f)
+                {
+                    float turn = Mathf.Min(.05f, Time.unscaledDeltaTime) * 122f;
+                    inspectYaw += axis.x * turn;
+                    inspectPitch = Mathf.Clamp(inspectPitch - axis.y * turn, -80, 80);
+                }
+            }
             if (Mouse.current == null || inspectIndex < 0) return;
             bool overUi = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
             if (Mouse.current.leftButton.isPressed && !overUi)
@@ -387,7 +403,7 @@ namespace ArcaneArchive.Visuals
             if (WorldMergeProgress.Collect(index))
             {
                 ShowToast(WorldMergePurifyConfig.Pick("已收进记忆背包：", "Stored in memory backpack: ") + config.ShardName(index) +
-                          WorldMergePurifyConfig.Pick("    [Tab] 打开记忆背包", "    [Tab] Open backpack"));
+                          (TrackedView.Active ? WorldMergePurifyConfig.Pick("   左主键打开背包","   Left primary to open bag") : WorldMergePurifyConfig.Pick("    [Tab] 打开记忆背包", "    [Tab] Open backpack")));
             }
             else ShowToast(WorldMergePurifyConfig.Pick("\u672a\u80fd\u4fdd\u5b58", "Could not save. Try again."));
             CloseInspect(true);
@@ -602,7 +618,8 @@ namespace ArcaneArchive.Visuals
                     else if (shard >= 0 && !WorldMergeProgress.IsCollected(shard))
                         message = shelfName + WorldMergePurifyConfig.Pick(" · 缺少「", " · Missing \"") + shardName + WorldMergePurifyConfig.Pick("」——在大厅中寻找发光的记忆碎片", "\" — look for a glowing memory shard in the hall");
                     else if (WorldMergeProgress.Selected < 0)
-                        message = shelfName + WorldMergePurifyConfig.Pick(" · 需要先在记忆背包 [Tab] 选中「", " · Select \"") + shardName + WorldMergePurifyConfig.Pick("」碎片", "\" in the backpack [Tab]");
+                        message = TrackedView.Active ? shelfName + WorldMergePurifyConfig.Pick(" · 左主键打开背包，选中"," · Left primary to open bag and select ") + shardName
+                            : shelfName + WorldMergePurifyConfig.Pick(" · 需要先在记忆背包 [Tab] 选中「", " · Select \"") + shardName + WorldMergePurifyConfig.Pick("」碎片", "\" in the backpack [Tab]");
                     else
                         message = shelfName + WorldMergePurifyConfig.Pick(" · 选中的「", " · Selected \"") + config.ShardName(WorldMergeProgress.Selected) + WorldMergePurifyConfig.Pick("」不匹配，需要「", "\" does not match, needs \"") + shardName + WorldMergePurifyConfig.Pick("」", "\"");
                 }

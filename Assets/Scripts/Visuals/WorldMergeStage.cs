@@ -93,6 +93,7 @@ namespace ArcaneArchive.Visuals
             BrightCamera.allowHDR = false;
             BrightCamera.allowMSAA = false;
             var brightData = BrightCamera.GetUniversalAdditionalCameraData();
+            brightData.allowXRRendering = false;
             brightData.renderPostProcessing = false;
             brightData.renderShadows = false;
             brightData.requiresColorOption = CameraOverrideOption.Off;
@@ -113,6 +114,7 @@ namespace ArcaneArchive.Visuals
             DarkCamera.allowMSAA = false;
             DarkCamera.enabled = false;
             var darkData = DarkCamera.GetUniversalAdditionalCameraData();
+            darkData.allowXRRendering = false;
             darkData.renderPostProcessing = false;
             darkData.renderShadows = false;
             darkData.requiresColorOption = CameraOverrideOption.Off;

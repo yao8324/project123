@@ -15,6 +15,7 @@ namespace ArcaneArchive.UI
     {
         private static CoreSealSequence active;
         public static bool IsActive => active;
+        internal static bool PlayingBells => active && active.ringing;
         private readonly Vector2[] route = { new(-290, -68), new(-205, 45), new(-98, 85), new(12, -55), new(135, 32), new(280, -68) };
         private readonly List<Image> traces = new();
         private readonly List<AudioSource> pausedSources = new();
@@ -22,7 +23,7 @@ namespace ArcaneArchive.UI
         private TMP_FontAsset font;
         private TMP_Text guidance;
         private int next;
-        private bool dragging, confirmed, ending;
+        private bool dragging, confirmed, ringing, ending;
         private Action onComplete;
         private AudioSource audioSource;
         private Material sanctuary;
@@ -49,6 +50,7 @@ namespace ArcaneArchive.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            TrackedSurface.Attach(canvas,Camera.main,()=>true);
             audioSource = gameObject.AddComponent<AudioSource>();
             audioSource.playOnAwake = false;
             audioSource.spatialBlend = 0f;
@@ -69,17 +71,35 @@ namespace ArcaneArchive.UI
             Text(traceArea, L("门内 · 起笔", "INSIDE · START"), route[0] + Vector2.down * 49, new Vector2(170, 30), 21, gold);
             Text(traceArea, L("门外 · 收笔", "OUTSIDE · END"), route[^1] + Vector2.down * 49, new Vector2(170, 30), 21, ivory);
             guidance = Text(transform, L("按住起点，沿光线移动至门外。", "Hold the starting point and follow the line outward."), new Vector2(0, -195), new Vector2(1000, 50), 24, ivory);
-            Button(L("请馆员引导 · Enter", "Guide the stroke · Enter"), new Vector2(0, -270), Guide);
+            Button(TrackedView.Active ? L("请馆员引导", "Guide the stroke") : L("请馆员引导 · Enter", "Guide the stroke · Enter"), new Vector2(0, -270), Guide);
         }
 
         private void Update()
         {
             if (!confirmed && Keyboard.current != null && (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.spaceKey.wasPressedThisFrame)) Guide();
+            if (confirmed || !TrackedView.Active || !traceArea) return;
+            var eye = GetComponent<Canvas>().worldCamera;
+            if (!eye) return;
+            var controls = TrackedView.Sample(eye);
+            if (!controls.Select)
+            {
+                if (dragging) ResetTrace();
+                return;
+            }
+            if (!PanelPointer.OnPaper(controls.Pointer,traceArea,out var hit)) return;
+            Vector2 local = traceArea.InverseTransformPoint(hit);
+            if (TrackedView.Selected) BeginTrace(local);
+            else if (dragging) Trace(local);
         }
 
         public void OnPointerDown(PointerEventData data)
         {
             if (confirmed || data.button != PointerEventData.InputButton.Left || !Local(data, out var point)) return;
+            BeginTrace(point);
+        }
+
+        private void BeginTrace(Vector2 point)
+        {
             ResetTrace();
             if (Vector2.Distance(point, route[0]) > 44)
             {
@@ -93,6 +113,11 @@ namespace ArcaneArchive.UI
         public void OnDrag(PointerEventData data)
         {
             if (!dragging || confirmed || !Local(data, out var point)) return;
+            Trace(point);
+        }
+
+        private void Trace(Vector2 point)
+        {
             if (Vector2.Distance(point, route[next]) < 42)
             {
                 traces[next - 1].color = gold;
@@ -137,11 +162,13 @@ namespace ArcaneArchive.UI
         }
         private IEnumerator Bells()
         {
+            ringing = true;
             foreach (var source in FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
                 if (source != audioSource && source.isPlaying) { source.Pause(); pausedSources.Add(source); }
             foreach (Transform child in transform) child.gameObject.SetActive(false);
             var background = DrawBackground();
             sanctuary = new Material(Resources.Load<Shader>("WorldMerge/SixthLight"));
+            if (TrackedView.Active) sanctuary.renderQueue=(int)UnityEngine.Rendering.RenderQueue.Transparent-1;
             background.material=sanctuary;
             background.color=Color.white;
             var caption = Text(transform, "", new Vector2(0,-281), new Vector2(780,46), 21, ivory);
@@ -196,13 +223,20 @@ namespace ArcaneArchive.UI
             gameObject.SetActive(false);
             var callback = onComplete;
             onComplete = null;
+            ResumeSources();
             active = null;
             callback?.Invoke();
             Destroy(gameObject);
         }
-        private void OnDestroy()
+        private void ResumeSources()
         {
             foreach (var source in pausedSources) if (source) source.UnPause();
+            pausedSources.Clear();
+            ringing = false;
+        }
+        private void OnDestroy()
+        {
+            ResumeSources();
             if (active == this) active = null;
             if (font) Destroy(font);
             if (sanctuary) Destroy(sanctuary);

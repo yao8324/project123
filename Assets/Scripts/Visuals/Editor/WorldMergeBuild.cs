@@ -13,6 +13,15 @@ namespace ArcaneArchive.Visuals.Editor
     // batchmode (-executeMethod) and from an editor that must stay open.
     public static class WorldMergeBuild
     {
+        const string Menu = "Arcane Archive/构建 Windows x64";
+
+        [MenuItem(Menu, true)]
+        static bool CanBuild() => !EditorApplication.isPlayingOrWillChangePlaymode &&
+            !EditorApplication.isCompiling && !EditorUtility.scriptCompilationFailed && !BuildPipeline.isBuildingPlayer;
+
+        [MenuItem(Menu)]
+        static void BuildFromMenu() => Build();
+
         public static string Build()
         {
             string root = "Builds/TheSixthChime";
@@ -43,6 +52,12 @@ namespace ArcaneArchive.Visuals.Editor
                 report.AppendLine("totalErrors=" + build.summary.totalErrors + " totalWarnings=" + build.summary.totalWarnings);
                 foreach (var step in build.steps)
                     report.AppendLine("step=" + step.name + " seconds=" + step.duration.TotalSeconds.ToString("F1"));
+                // Bee can flag its optional editor type database pass as failed on a
+                // non-ASCII path even when the player succeeds. Ask Unity to verify
+                // the editor assemblies again before returning to Play.
+                if (!Application.isBatchMode && build.summary.result == BuildResult.Succeeded &&
+                    EditorUtility.scriptCompilationFailed)
+                    UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation();
             }
             catch (Exception error)
             {
@@ -50,7 +65,9 @@ namespace ArcaneArchive.Visuals.Editor
                 report.AppendLine(error.ToString());
             }
             string text = report.ToString();
-            File.WriteAllText(Path.Combine(folder, "build_log.txt"), text);
+            string logPath = Path.Combine(folder, "build_log.txt");
+            File.WriteAllText(logPath, text);
+            Debug.Log("Windows x64 · " + logPath);
             return text;
         }
     }

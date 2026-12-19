@@ -8,7 +8,7 @@ namespace ArcaneArchive.UI
     internal sealed class CoverClock : MaskableGraphic
     {
         float clock;
-        Vector2 depth;
+        Vector2 parallaxOffset;
         void Update()
         {
             if(WorldMergeSettings.ReducedMotion)return;
@@ -17,7 +17,7 @@ namespace ArcaneArchive.UI
             {
                 Vector2 p=Mouse.current.position.ReadValue();
                 var parallax=new Vector2(p.x/Screen.width-.5f,.5f-p.y/Screen.height);
-                depth=Vector2.Lerp(depth,Vector2.ClampMagnitude(parallax,.63f)*9,Time.unscaledDeltaTime*4);
+                parallaxOffset=Vector2.Lerp(parallaxOffset,Vector2.ClampMagnitude(parallax,.63f)*9,Time.unscaledDeltaTime*4);
             }
             SetVerticesDirty();
         }
@@ -39,7 +39,7 @@ namespace ArcaneArchive.UI
                     vh.AddTriangle(start,start+1+j,start+1+(j+1)%count);
                 }
             }
-            Glow(new Vector2(199,269)+depth*.35f,52,new Color(1,.82f,.34f,.15f+.09f*Mathf.Sin(clock*1.8f)),36);
+            Glow(new Vector2(199,269)+parallaxOffset*.35f,52,new Color(1,.82f,.34f,.15f+.09f*Mathf.Sin(clock*1.8f)),36);
             var center=new Vector2(183,111);
             float theta=clock*Mathf.PI/30+.95f;
             var axis=new Vector2(Mathf.Sin(theta),-Mathf.Cos(theta));
@@ -59,7 +59,7 @@ namespace ArcaneArchive.UI
                 float x=69+Mathf.Repeat(i*.381f,1)*176+7*Mathf.Sin(6*u+i);
                 var tint=i%3==0?new Color(.39f,.66f,1):new Color(1,.84f,.39f);
                 tint.a=Mathf.Sin(u*Mathf.PI)*.87f;
-                Glow(new Vector2(x,348-298*u)+depth*(1+i%3),1.15f+i%4*.45f,tint,7);
+                Glow(new Vector2(x,348-298*u)+parallaxOffset*(1+i%3),1.15f+i%4*.45f,tint,7);
             }
         }
     }

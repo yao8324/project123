@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using ArcaneArchive.Core;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEngine;
 
 namespace ArcaneArchive.Visuals.Editor
@@ -50,10 +51,10 @@ namespace ArcaneArchive.Visuals.Editor
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/CloudMemoryLibrary/Resources/WorldMerge/TheSixthChimeIcon.png");
             if (icon)
             {
-                foreach (var target in new[] { BuildTargetGroup.Unknown, BuildTargetGroup.Standalone })
+                foreach (var target in new[] { NamedBuildTarget.Unknown, NamedBuildTarget.Standalone })
                 {
-                    var sizes = PlayerSettings.GetIconSizesForTargetGroup(target);
-                    if (sizes.Length > 0) PlayerSettings.SetIconsForTargetGroup(target, Enumerable.Repeat(icon, sizes.Length).ToArray());
+                    var sizes = PlayerSettings.GetIconSizes(target, IconKind.Any);
+                    if (sizes.Length > 0) PlayerSettings.SetIcons(target, Enumerable.Repeat(icon, sizes.Length).ToArray(), IconKind.Any);
                 }
             }
             AssetDatabase.SaveAssets();

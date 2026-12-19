@@ -1,0 +1,112 @@
+PASS  Main menu scene opens
+PASS  Fresh save starts at pollution 100
+PASS  Main menu exposes the single primary button 开始游戏
+PASS  Opening director owns the screen
+PASS  Opening handoff starts the sequential main line at chapter 1
+PASS  Main line starts with pollution 100
+PASS  Comic advanced to its second page
+PASS  Comic pause restores the same page
+PASS  m2_prologue page 1 has its imported panel texture
+PASS  m2_prologue page 2 has its imported panel texture
+PASS  m2_prologue page 3 has its imported panel texture
+PASS  m2_prologue has a visible, usable story button
+PASS  m3_archive lowers pollution to 100
+PASS  m4_archive_panel page 1 has its imported panel texture
+PASS  m4_archive_panel page 2 has its imported panel texture
+PASS  m4_archive_panel page 3 has its imported panel texture
+PASS  m4_archive_panel page 4 has its imported panel texture
+PASS  m4_archive_panel page 5 has its imported panel texture
+PASS  m4_archive_panel has a visible, usable story button
+PASS  m5_manual page 1 has its imported panel texture
+PASS  m5_manual page 2 has its imported panel texture
+PASS  m5_manual page 3 has its imported panel texture
+PASS  m5_manual has a visible, usable story button
+PASS  m5_well lowers pollution to 100
+PASS  m5b_briefing page 1 has its imported panel texture
+PASS  m5b_briefing page 2 has its imported panel texture
+PASS  m5b_briefing has a visible, usable story button
+victory-1-A | audio:
+victory-1-B | audio:
+victory-1-C | audio:
+PASS  Skipping the fight preserves the physical console interaction.
+PASS  Fixture approaches the physical north console
+PASS  Contract choice records exactly one future assistance entitlement
+PASS  m8b_ch1_aftermath_continue page 1 has its imported panel texture
+PASS  m8b_ch1_aftermath_continue page 2 has its imported panel texture
+PASS  m8b_ch1_aftermath_continue page 3 has its imported panel texture
+PASS  m8b_ch1_aftermath_continue has a visible, usable story button
+PASS  Chapter 1 aftermath opens archive exploration
+PASS  Fixture positions player at field-record circle
+PASS  Confirmation manifests a carried field record
+PASS  Fixture positions player at archive stand
+PASS  Field record sealed and ward awarded
+PASS  m10_repair1 lowers pollution to 70
+PASS  m10b_outer_relay page 1 has its imported panel texture
+PASS  m10b_outer_relay page 2 has its imported panel texture
+PASS  m10b_outer_relay page 3 has its imported panel texture
+PASS  m10b_outer_relay page 4 has its imported panel texture
+PASS  m10b_outer_relay has a visible, usable story button
+PASS  m11_ch2_briefing page 1 has its imported panel texture
+PASS  m11_ch2_briefing page 2 has its imported panel texture
+PASS  m11_ch2_briefing page 3 has its imported panel texture
+PASS  m11_ch2_briefing page 4 has its imported panel texture
+PASS  m11_ch2_briefing has a visible, usable story button
+PASS  F6 cannot bypass the battle from Settings
+victory-2-A | audio:
+victory-2-B | audio:
+victory-2-C | audio:
+PASS  Chapter 2 directly enters aftermath without results
+PASS  m14_ch2_aftermath page 1 has its imported panel texture
+PASS  m14_ch2_aftermath page 2 has its imported panel texture
+PASS  m14_ch2_aftermath has a visible, usable story button
+PASS  m15_repair2 lowers pollution to 40
+PASS  m15b_ch2_relay page 1 has its imported panel texture
+PASS  m15b_ch2_relay page 2 has its imported panel texture
+PASS  m15b_ch2_relay page 3 has its imported panel texture
+PASS  m15b_ch2_relay page 4 has its imported panel texture
+PASS  m15b_ch2_relay page 5 has its imported panel texture
+PASS  m15b_ch2_relay page 6 has its imported panel texture
+PASS  m15b_ch2_relay page 7 has its imported panel texture
+PASS  m15b_ch2_relay page 8 has its imported panel texture
+PASS  m15b_ch2_relay has a visible, usable story button
+PASS  m16_ch3_briefing page 1 has its imported panel texture
+PASS  m16_ch3_briefing page 2 has its imported panel texture
+PASS  m16_ch3_briefing page 3 has its imported panel texture
+PASS  m16_ch3_briefing page 4 has its imported panel texture
+PASS  m16_ch3_briefing page 5 has its imported panel texture
+PASS  m16_ch3_briefing has a visible, usable story button
+victory-3-A | audio:
+victory-3-B | audio:
+victory-3-C | audio:
+PASS  Chapter 3 directly enters aftermath without results
+PASS  m18_ch3_aftermath page 1 has its imported panel texture
+PASS  m18_ch3_aftermath page 2 has its imported panel texture
+PASS  m18_ch3_aftermath page 3 has its imported panel texture
+PASS  m18_ch3_aftermath page 4 has its imported panel texture
+PASS  m18_ch3_aftermath page 5 has its imported panel texture
+PASS  m18_ch3_aftermath has a visible, usable story button
+PASS  Third repair lowers pollution to 10
+PASS  m19b_repair3_relay page 1 has its imported panel texture
+PASS  m19b_repair3_relay page 2 has its imported panel texture
+PASS  m19b_repair3_relay page 3 has its imported panel texture
+PASS  m19b_repair3_relay page 4 has its imported panel texture
+PASS  m19b_repair3_relay page 5 has its imported panel texture
+PASS  m19b_repair3_relay page 6 has its imported panel texture
+PASS  m19b_repair3_relay has a visible, usable story button
+PASS  Ending has a visible, usable confirmation button
+PASS  Final seal lowers pollution to 0
+PASS  Recovered library waits for player invitation
+PASS  First visit leads straight to the reading corner
+PASS  Approached the lounge
+chair-turn | audio: dawn@198144 0.26, room@219648 0.06
+chair-settle | audio: dawn@208384 0.14, room@229888 0.05
+book-reach | audio: dawn@218112 0.14, room@239616 0.05
+book-lift | audio: dawn@230400 0.14, room@251904 0.05
+book-open | audio: dawn@241152 0.14, room@262656 0.05
+reading | audio: dawn@255488 0.14, room@276992 0.05
+book-close | audio: dawn@271360 0.14, room@4864 0.05
+book-lower | audio:
+PASS  Memory volumes available
+PASS  Recovered library shows the original entrance choices without clearing the collection
+PASS  Final pollution 0 is persisted on disk
+RESULT PASS

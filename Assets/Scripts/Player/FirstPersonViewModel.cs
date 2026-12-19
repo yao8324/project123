@@ -67,7 +67,7 @@ namespace ArcaneArchive.Player
                 return;
             }
             animator.speed = 1f;
-            if (presentationCamera != null)
+            if (presentationCamera != null && !ArcaneArchive.Core.TrackedView.Active)
             { presentationCamera.fieldOfView = viewCamera.fieldOfView; presentationCamera.aspect = viewCamera.aspect; }
             if (observedJump != movement.JumpSequence)
             {

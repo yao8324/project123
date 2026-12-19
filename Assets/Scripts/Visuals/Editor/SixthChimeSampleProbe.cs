@@ -34,7 +34,7 @@ namespace ArcaneArchive.Visuals.Editor
         private static int frameIndex, gameErrors, editorErrors;
         private static Vector2 pointer;
         private static bool skipFarewellOnce;
-        private static readonly bool English = Environment.GetEnvironmentVariable("CHIME_ENGLISH") == "1";
+        private static bool English => Environment.GetEnvironmentVariable("CHIME_ENGLISH") == "1";
         private static string B(string zh, string en) => English ? en : zh;
 
         static SixthChimeSampleProbe() => EditorApplication.playModeStateChanged += Changed;
@@ -61,7 +61,9 @@ namespace ArcaneArchive.Visuals.Editor
             if (Directory.Exists(output)) throw new InvalidOperationException("Use a fresh evidence directory for this run.");
             Directory.CreateDirectory(output);
             Directory.CreateDirectory(Path.Combine(output, "frames"));
-            File.WriteAllText(Path.Combine(output, "runtime.txt"), "Synthetic Unity Input System keyboard and mouse; no direct game callbacks.\n");
+            File.WriteAllText(Path.Combine(output, "runtime.txt"), requestedMode == "visitor-data"
+                ? "Synthetic UI input with fixture positions and file paths supplied directly to the import methods.\n"
+                : "Synthetic Unity Input System keyboard and mouse.\n");
             SessionState.SetString(ModeKey, requestedMode);
             SessionState.SetBool(SessionKey, true);
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity");
@@ -263,6 +265,16 @@ namespace ArcaneArchive.Visuals.Editor
             }
         }
 
+        private static IEnumerator ReachRegister()
+        {
+            // After the farewell, the four memory volumes open the catalogue terminal first.
+            string menu = B("馆藏菜单", "Library menu");
+            string register = B("我的馆藏", "My library");
+            yield return Until(() => Button(menu) || Button(register), "Terminal did not open");
+            if (Button(menu)) yield return Click(menu);
+            yield return Until(() => Button(register), "Registration page unavailable");
+        }
+
         private static IEnumerator ReviewVisitor()
         {
             yield return Until(() => Button(B("回到图书馆","Return to the Library")), "Completed slot title unavailable",25);
@@ -293,7 +305,7 @@ namespace ArcaneArchive.Visuals.Editor
                 var registrationTerminal = (Collider)VisitorField(screen,"terminal");
                 yield return PlaceFacing(player,camera,registrationTerminal);
                 yield return Press(Key.E);
-                yield return Until(() => Button(B("接续《纸桥》","Continue Paper Bridge")), "Registration unavailable via E at the terminal");
+                yield return ReachRegister();
                 Screenshot("03-register"); yield return Wait(.3);
                 yield return Click(B("接续《纸桥》","Continue Paper Bridge"));
                 // Current group build adds the authored fourth book immediately when choosing Continue Paper Bridge.
@@ -395,7 +407,8 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(()=>Button(B("合上书","Close")),"Could not read again");
             yield return Click(B("合上书","Close"));yield return Wait(1.5);
             Check(!Playing(),"No replay on reread");
-            yield return Press(Key.Escape);yield return Wait(.6);
+            yield return Press(Key.Escape);
+            yield return Until(()=>!(bool)VisitorField(screen,"seatMoving") && !(bool)VisitorField(screen,"seated"),"Stand up completed");
             Check(!(bool)VisitorField(screen,"seated"),"Can stand up");
             yield return Press(Key.Escape);yield return Click(B("返回主菜单","Main menu"));
             yield return Until(()=>Button(B("回到图书馆","Return to the Library")),"Missing completed title",16);
@@ -505,10 +518,11 @@ namespace ArcaneArchive.Visuals.Editor
             var terminal=(Collider)VisitorField(screen,"terminal");
             yield return PlaceFacing(player,camera,terminal);
             yield return Press(Key.E);
-            yield return Until(() => Button(B("我的馆藏","My library")), "Registration page unavailable");
+            yield return ReachRegister();
             string reportPath=LibraryDataPaths.ReadPath(StorySlots.SelectedReportPath);
             byte[] reportData=File.ReadAllBytes(reportPath);
-            yield return Click(B("查阅修复报告","Read the repair report"));
+            yield return Click(B("记忆档案 · 剧情回放","Memories & replays"));
+            yield return Click(B("查阅修复报告","Seal repair report"));
             var reportText=Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).FirstOrDefault(t=>t.name=="Repair report body");
             Check(reportText && reportText.text.Contains(B("外环锚点回路已恢复","Outer-ring anchor circuit restored")),"Completed slot report displays the localized authored text.");
             Screenshot("00-completed-report");yield return Wait(.3);
@@ -584,7 +598,9 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Wait(.8);
             screen=Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
             player=Object.FindFirstObjectByType<FirstPersonController>();camera=(Camera)VisitorField(screen,"view");terminal=(Collider)VisitorField(screen,"terminal");
-            yield return PlaceFacing(player,camera,terminal);yield return Press(Key.E);yield return Click(B("我的馆藏","My library"));
+            yield return PlaceFacing(player,camera,terminal);yield return Press(Key.E);
+            yield return ReachRegister();
+            yield return Click(B("我的馆藏","My library"));
             yield return PlaceFacing(player,camera,terminal);yield return Press(Key.E);
             yield return Click(B("打开上次的本地馆藏","Open my saved library"));
             yield return Until(()=>((Array)VisitorField(screen,"books")).Length==13,"Saved mixed catalogue did not reopen");

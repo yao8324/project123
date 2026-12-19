@@ -51,6 +51,7 @@ namespace ArcaneArchive.UI
         private TMP_Text LetterLine(RectTransform root, string text, float x, float y, int size, Color32 color,
             bool latin = false, float spacing = 3)
         {
+            if (spatial) size = Mathf.RoundToInt(size * 1.16f);
             var line = Label(root, "Letter", text, x, y, 1140, 256, size, color, false, TextAlignmentOptions.Center);
             var face = LetterFace(latin || IsEnglish, font);
             if (face.HasCharacters(text.Replace("\n", ""), out uint[] _, false, true)) line.font = face;
@@ -90,10 +91,13 @@ namespace ArcaneArchive.UI
 
         private void AddFarewellSkip(RectTransform root)
         {
-            var label = Label(root,"Skip",L("跳过演出","Skip"),-82,36,142,46,16,
-                new Color32(255,248,229,156),false,TextAlignmentOptions.Center);
+            var backing = Box(root,"Skip background",-82,36,142,46,new Color32(9,38,39,197),true);
+            backing.anchorMin = backing.anchorMax = new Vector2(1,0);
+            var label = Label(root,"Skip",L("跳过演出","Skip"),-82,36,142,46,spatial ? 21 : 16,
+                new Color32(255,248,229,244),false,TextAlignmentOptions.Center);
             label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(1,0);
             label.raycastTarget = true;
+            letterSkip = label.rectTransform;
             label.outlineColor = new Color32(24,19,15,165);
             label.outlineWidth = .14f;
             var button = label.gameObject.AddComponent<Button>();
@@ -104,6 +108,8 @@ namespace ArcaneArchive.UI
         private IEnumerator PlayFarewell()
         {
             farewellPlaying = true;
+            SetPrompt("");
+            if (spatial) PositionPanel(false);
             farewellSkip = false;
             farewellTime = 0;
             var eye = view.transform.position;
@@ -128,7 +134,21 @@ namespace ArcaneArchive.UI
                 Fill(shade);
                 var fade = shade.GetComponent<Image>();
                 var words = WriteFarewell(root);
+                // This line spans pale paper and then the guide's face.
+                var memory = words[^1].line;
+                Image captionPlate = null;
+                if (!string.IsNullOrEmpty(memory.text))
+                {
+                    var strip = Box(root,"Memory caption",0,-137,Mathf.Clamp(memory.preferredWidth+58,320,1130),
+                        54,Color.clear,true);
+                    strip.SetSiblingIndex(memory.transform.GetSiblingIndex());
+                    captionPlate = strip.GetComponent<Image>();
+                }
                 AddFarewellSkip(root);
+                if (spatial) BeginLetterFilm(root);
+                var lens = letterLens ? letterLens : view;
+                var origin = letterLens ? lounge.bounds.center + Vector3.up * (lounge.bounds.size.y * .47f) : eye;
+                var direction = letterLens ? benchFacing : facing;
                 score.playOnAwake = false;
                 score.spatialBlend = 0;
                 score.clip = Resources.Load<AudioClip>("WorldMerge/Audio/tomorrow");
@@ -142,15 +162,24 @@ namespace ArcaneArchive.UI
                     if (keys?.spaceKey.wasPressedThisFrame == true || keys?.enterKey.wasPressedThisFrame == true) break;
                     float t = farewellTime = (float)(Time.realtimeSinceStartupAsDouble - start);
                     if (t >= 58.75f) break;
-                    if (t < 20) FilmMorning(t, eye, facing, fov);
+                    bool signature = t >= 44.6f && t < 50.1f;
+                    if (letterLens)
+                    {
+                        // Don't render the room a second time behind text-only frames.
+                        letterLens.enabled = letterPicture.enabled = t < 20 || signature;
+                    }
+                    if (t < 20) FilmMorning(lens, t, origin, direction, letterLens ? 66f : fov);
                     else
                     {
                         bookCamera.enabled = false;
-                        view.transform.SetPositionAndRotation(eye, facing);
-                        view.fieldOfView = fov;
+                        if (!letterLens)
+                        {
+                            view.transform.SetPositionAndRotation(eye, facing);
+                            view.fieldOfView = fov;
+                        }
                         if (iris)
                         {
-                            iris.gameObject.SetActive(t > 57 && guided && !cleanShot);
+                            iris.gameObject.SetActive(!letterLens && t > 57 && guided && !cleanShot);
                             if (iris.gameObject.activeSelf) SitWithIris();
                         }
                     }
@@ -172,13 +201,14 @@ namespace ArcaneArchive.UI
                     float black = Exposure(t,18.85f,58.75f,1.15f);
                     foreach (var word in words)
                         word.line.alpha = Exposure(t,word.start,word.end,.49f);
+                    if (captionPlate) captionPlate.color = new Color(.017f,.038f,.043f,memory.alpha*.83f);
                     // Return to the clock behind the last signature.
-                    if (t >= 44.6f && t < 50.1f)
+                    if (signature)
                     {
-                        Shot(ClockCenter + new Vector3(0,0,-3.08f),ClockCenter + Vector3.down*.55f,42);
-                        black -= .23f * Exposure(t,44.6f,50.1f,.85f);
+                        Shot(lens,ClockCenter + new Vector3(0,0,-3.08f),ClockCenter + Vector3.down*.55f,42);
+                        black -= (spatial ? .12f : .23f) * Exposure(t,44.6f,50.1f,.85f);
                     }
-                    fade.color = new Color(0,0,0,black);
+                    fade.color = spatial ? new Color(.021f,.048f,.05f,black*.91f) : new Color(0,0,0,black);
                     yield return null;
                 }
             }
@@ -186,8 +216,9 @@ namespace ArcaneArchive.UI
             {
                 if (voice) voice.Stop();
                 if (score) score.Stop();
+                EndLetterFilm();
                 if (root) { root.gameObject.SetActive(false); Destroy(root.gameObject); }
-                if (view) { view.transform.SetPositionAndRotation(eye, facing); view.fieldOfView = fov; }
+                if (view && !TrackedView.Active) { view.transform.SetPositionAndRotation(eye, facing); view.fieldOfView = fov; }
                 if (daylight) daylight.SetFloat("_Morning",15);
                 if (shelfBookInHand) shelfBookInHand.SetActive(true);
                 if (iris)
@@ -197,9 +228,8 @@ namespace ArcaneArchive.UI
                     eastArm.localRotation = eastRest;
                     westArm.localRotation = westRest;
                 }
-                if (heldBook) Destroy(heldBook);
-                if (bookCamera) bookCamera.enabled = false;
-                heldBook = shelfBookInHand = null;
+                ReleaseHeldVolume();
+                shelfBookInHand = null;
                 handlingBook = farewellPlaying = false;
                 destination = guided ? Stop.Terminal : Stop.None;
                 noticeUntil = 0;
@@ -218,7 +248,7 @@ namespace ArcaneArchive.UI
                 registrationAvailable=true;
                 OpenVolumes(false);
                 if(!seated)LeadTo(Stop.Terminal,false);
-                Announce(L("图书馆已开放 · Esc 起身后再次按 Esc 打开馆藏","Library open · Esc to stand, then Esc for your collection"));
+                Announce(spatial ? L("图书馆已开放 · 右手次键起身，左手主键查看书单","Library open · Right secondary to stand, left primary for books") : L("图书馆已开放 · Esc 起身后再次按 Esc 打开馆藏","Library open · Esc to stand, then Esc for your collection"));
             }
             try { StorySlots.MarkFarewellSeen(farewellSlot); }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException)
@@ -229,71 +259,85 @@ namespace ArcaneArchive.UI
         }
 
         // All shots use the live hall, its restored lights, the reading rig and the guide's joints.
-        private void FilmMorning(float t, Vector3 eye, Quaternion facing, float fov)
+        private void FilmMorning(Camera lens, float t, Vector3 eye, Quaternion facing, float fov)
         {
             var pose = heldBook.transform;
             var clock = ClockCenter;
             var companion = FriendPosition;
             if (daylight) daylight.SetFloat("_Morning",12 + Mathf.Clamp(Mathf.Floor(t)-6,0,3));
-            bookCamera.enabled = t < 1.75f || (t >= 14 && t < 16.55f);
+            bool showBook = t < 1.75f || (t >= 14 && t < 16.55f);
+            if (letterLens) heldBook.SetActive(showBook);
+            else bookCamera.enabled = showBook;
             if (iris) iris.gameObject.SetActive(t < 5.9f || t >= 16.55f);
             if (t < 5.9f)
             {
                 float rise = Progress(t,0,1.7f);
-                pose.localPosition = ReadingPosition + new Vector3(0,-.56f,.09f)*rise;
+                // First close the book in the player's hands, then set it down.
+                pose.localPosition = ReadingPosition + Vector3.Lerp(Tucked,
+                    new Vector3(-.07f,-.56f,.09f),rise);
                 pose.localRotation = ReadingRotation * Quaternion.Euler(-23*rise,0,0);
                 float tilt = Progress(t,.28f,5.9f);
                 var cameraEye = eye + new Vector3(-.43f,.34f,.21f)*(reducedMotion ? 1 : tilt);
                 var aim = Quaternion.LookRotation(clock - cameraEye + Vector3.left*.36f);
-                view.transform.SetPositionAndRotation(cameraEye, reducedMotion ? aim : Quaternion.Slerp(facing,aim,tilt));
-                view.fieldOfView = Mathf.Lerp(fov,49,reducedMotion ? 0 : tilt);
+                lens.transform.SetPositionAndRotation(cameraEye, reducedMotion ? aim : Quaternion.Slerp(facing,aim,tilt));
+                lens.fieldOfView = Mathf.Lerp(fov,49,reducedMotion ? 0 : tilt);
                 PoseFriend(companion,clock,t,0);
             }
             else if (t < 10)
             {
                 float move = reducedMotion ? .5f : Progress(t,5.9f,10);
-                Shot(clock + new Vector3(-.16f,.015f,-3.22f + .41f*move),clock,42);
+                Shot(lens,clock + new Vector3(-.16f,.015f,-3.22f + .41f*move),clock,42);
             }
             else if (t < 12)
             {
                 float move = reducedMotion ? .5f : Progress(t,10,12);
-                Shot(new Vector3(2.56f+.39f*move,1.85f,-.61f),new Vector3(3.81f,1.74f,1.04f),40);
+                Shot(lens,new Vector3(2.56f+.39f*move,1.85f,-.61f),new Vector3(3.81f,1.74f,1.04f),40);
             }
             else if (t < 14)
             {
                 var lamps = arrival.position + new Vector3(-1.525f,1.11f,2.91f);
                 float move = reducedMotion ? .5f : Progress(t,12,14);
-                Shot(lamps + new Vector3(.66f-.17f*move,.58f,-1.19f),lamps,39);
+                Shot(lens,lamps + new Vector3(.66f-.17f*move,.58f,-1.19f),lamps,39);
             }
             else if (t < 16.55f)
             {
-                Shot(eye,eye+benchFacing*Vector3.forward,55);
+                Shot(lens,eye,eye+benchFacing*Vector3.forward,55);
+                SetCover(CoverOpen);
+                UpdateGrip(1);
                 float a = Progress(t,14.48f,15.86f);
                 float lift = Mathf.Sin(a*Mathf.PI);
                 pose.localPosition = ReadingPosition + new Vector3(0,-.024f,.07f);
                 pose.localRotation = Quaternion.Euler(-12,6,-3);
                 turningLeaf.gameObject.SetActive(a > 0 && a < 1);
-                turningLeaf.localRotation = Quaternion.Euler(0, Mathf.Lerp(1,172,a),0);
+                if (turningLeaf.gameObject.activeSelf)
+                {
+                    if (turningLeaf.Find("Leaf").GetComponent<MeshFilter>().sharedMesh != sheet) PrepareSheet();
+                    CurlPage(a,true,false);
+                    Flex(1,lift,0,lift);
+                }
                 rightHand.localPosition = RightGrip + new Vector3(.036f,-.019f,-.045f)*lift;
                 rightHand.localRotation = Quaternion.Euler(0,-14*lift,-7*lift);
             }
             else
             {
-                Shot(eye,companion,48);
+                Shot(lens,eye,companion,48);
                 PoseFriend(companion,clock,t,Progress(t,16.55f,17.65f));
             }
         }
 
-        private void Shot(Vector3 position, Vector3 target, float angle)
+        private static void Shot(Camera lens, Vector3 position, Vector3 target, float angle)
         {
-            view.transform.SetPositionAndRotation(position,Quaternion.LookRotation(target-position));
-            view.fieldOfView = angle;
+            lens.transform.SetPositionAndRotation(position,Quaternion.LookRotation(target-position));
+            lens.fieldOfView = angle;
         }
 
         private void SitWithIris()
         {
-            iris.gameObject.SetActive(true);
+            float clearance = spatial ? Mathf.InverseLerp(.55f,1.1f,Vector3.Distance(view.transform.position,FriendPosition)) : 1;
+            iris.gameObject.SetActive(clearance > 0);
+            if (clearance <= 0) return;
             PoseFriend(FriendPosition,ClockCenter,Time.unscaledTime,1, false);
+            iris.localScale *= clearance;
         }
 
         private void PoseFriend(Vector3 at, Vector3 clock, float t, float turn, bool waveGoodbye = true)
@@ -302,7 +346,8 @@ namespace ArcaneArchive.UI
             iris.localScale = Vector3.one*.88f;
             iris.position = at + Vector3.up*(reducedMotion ? 0 : Mathf.Sin(t*2.3f)*.019f);
             Quaternion LookAway(Vector3 p) => Quaternion.LookRotation(Vector3.ProjectOnPlane(at-p,Vector3.up));
-            iris.rotation = Quaternion.Slerp(LookAway(clock),LookAway(view.transform.position),turn);
+            var audience = letterLens ? letterLens : view;
+            iris.rotation = Quaternion.Slerp(LookAway(clock),LookAway(audience.transform.position),turn);
             visor.localRotation = Quaternion.Euler(-18*(1-turn),0,turn*10)*headRest;
             float wave = waveGoodbye ? Exposure(t,17.5f,19.88f,.46f) : 0;
             eastArm.localRotation = Quaternion.Euler(12,0,4+wave*(106+Mathf.Sin(t*8)*15))*eastRest;

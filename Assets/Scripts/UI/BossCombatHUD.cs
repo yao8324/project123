@@ -33,6 +33,7 @@ namespace ArcaneArchive.UI
             var canvas = root.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 300;
             var scaler = root.GetComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = .5f;
+            TrackedSurface.Attach(canvas,owner.View);
             bossName = Text("", new Vector2(.5f, 1), new Vector2(0, -38), new Vector2(700, 34), 24, Gold);
             bossFill = Bar(new Vector2(.5f, 1), new Vector2(0, -68), new Vector2(660, 9), Gold);
             playerFill = Bar(new Vector2(0, 0), new Vector2(154, 91), new Vector2(230, 9), new Color(.64f, .25f, .25f));
@@ -59,12 +60,52 @@ namespace ArcaneArchive.UI
                 skillBadges[i]=slot.GetComponent<SkillCooldownBadge>();
                 if(melee && melee.loadout)skillBadges[i].Initialize(melee.loadout.skills[i],i+1,font,melee.loadout.skillTimerRing);
             }
+            if (TrackedView.Active) TrackedLayout();
             hurt = Box("HurtEdge", new Vector2(.5f, 0), new Vector2(0, 4), new Vector2(1280, 8), Color.clear);
             hurtLeft=Box("Injury left",new Vector2(0,.5f),new Vector2(4,0),new Vector2(8,2000),Color.clear);
             hurtRight=Box("Injury right",new Vector2(1,.5f),new Vector2(-4,0),new Vector2(8,2000),Color.clear);
             entryFade=Box("EntryFade",new Vector2(.5f,.5f),Vector2.zero,Vector2.zero,Color.black);
             var fadeRect=entryFade.rectTransform;fadeRect.anchorMin=Vector2.zero;fadeRect.anchorMax=Vector2.one;fadeRect.offsetMin=fadeRect.offsetMax=Vector2.zero;
         }
+        // Keep vitals in the gap between the left sword and raised right shield.
+        // The four badges mirror the stick directions used to trigger each skill.
+        void TrackedLayout()
+        {
+            void Move(RectTransform rect,float x,float y)
+            {
+                rect.anchorMin=rect.anchorMax=Vector2.one*.5f;
+                rect.anchoredPosition=new Vector2(x,y);
+            }
+            void MoveBar(Image fill,float y)
+            {
+                int i=fill.transform.GetSiblingIndex();
+                Move((RectTransform)root.transform.GetChild(i-1),-300,y);
+                Move(fill.rectTransform,-300,y);
+            }
+            MoveBar(playerFill,-222);
+            Move(life.rectTransform,-300,-197);
+            MoveBar(staminaFill,-284);
+            Move(staminaText.rectTransform,-300,-259);
+            Move(staminaStatus.rectTransform,-300,-318);
+            Move(power.rectTransform,-300,-138);
+            Move(instruction.rectTransform,0,120);
+            Move(narrativeBackdrop.rectTransform,0,68);
+            Move(narrative.rectTransform,0,68);
+            narrativeBackdrop.rectTransform.sizeDelta=new Vector2(660,66);
+            narrative.rectTransform.sizeDelta=new Vector2(638,60);
+            narrative.enableAutoSizing=true;
+            narrative.fontSizeMin=14;
+            narrative.fontSizeMax=19;
+            life.fontSize=staminaText.fontSize=21;
+            staminaStatus.fontSize=16;
+            instruction.fontSize=19;
+            message.rectTransform.sizeDelta=new Vector2(678,54);
+            Move((RectTransform)skillBadges[0].transform,494,282);
+            Move((RectTransform)skillBadges[1].transform,565,158);
+            Move((RectTransform)skillBadges[2].transform,494,34);
+            Move((RectTransform)skillBadges[3].transform,423,158);
+        }
+
         public void Refresh()
         {
             if (!root || encounter==null || !combat) return;
@@ -80,7 +121,9 @@ namespace ArcaneArchive.UI
             string fire = b ? b.Display("Attack") : T("左键");
             power.text = T("封印力量  ") + Mathf.RoundToInt(combat.Power) + T("%\n吞印  ") +
                 (combat.AbsorbCooldown > 0 ? combat.AbsorbCooldown.ToString("F1") + "s" : T("就绪"));
-            instruction.text = (b ? b.Display("Sprint") : "Shift") + T(" 突进    ") + fire + T(" 连斩    ") + absorb + T(" 举盾    I 装备    Esc 暂停");
+            instruction.text = TrackedView.Active
+                ? LibraryLanguage.L("左扳机挥剑    右握把格挡    左握把与右摇杆施放技能","Left trigger · attack     Right grip · guard     Left grip + right stick · skills")
+                : (b ? b.Display("Sprint") : "Shift") + T(" 突进    ") + fire + T(" 连斩    ") + absorb + T(" 举盾    I 装备    Esc 暂停");
             if(melee && melee.loadout)
             {
                 staminaFill.fillAmount=melee.Stamina/melee.loadout.maxStamina;

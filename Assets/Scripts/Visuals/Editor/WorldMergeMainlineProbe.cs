@@ -32,7 +32,7 @@ namespace ArcaneArchive.Visuals.Editor
         private static string Output => Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), "mainline-probe" + (Cold == null ? "" : "-" + int.Parse(Cold)));
         private static string LogFile => Path.Combine(Output, "mainline_log.txt");
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
-        private static readonly bool English = Environment.GetEnvironmentVariable("CHIME_ENGLISH") == "1";
+        private static bool English => Environment.GetEnvironmentVariable("CHIME_ENGLISH") == "1";
         private static string B(string zh, string en) => English ? en : zh;
         private static readonly List<string> Lines = new();
         private static readonly List<string> Errors = new();
@@ -41,7 +41,50 @@ namespace ArcaneArchive.Visuals.Editor
         private static BossTestInputScope inputScope;
         private static double deadline;
         private static bool subscribed;
+        private static int listenerWarnings;
         static WorldMergeMainlineProbe() { EditorApplication.playModeStateChanged += OnPlayMode; subscribed = true; }
+
+        private const string TrackingKey=KeyName+"Tracked";
+        private static bool tracked;
+        private static TrackedControls simulated;
+
+        // Opt-in, display-only simulation. No hardware or XR loader is required.
+        public static void RunTracked()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || TrackedView.Active)
+                throw new InvalidOperationException("Start the tracked probe from Edit Mode without a connected XR session.");
+            SessionState.SetBool(TrackingKey,true);
+            try { Run(); }
+            catch { SessionState.EraseBool(TrackingKey); throw; }
+        }
+
+        private static IEnumerator Choose(Button button)
+        {
+            if (!tracked)
+            {
+                button.onClick.Invoke();
+                yield break;
+            }
+            if (!button) throw new InvalidOperationException("Expected a tracked choice.");
+            string label=button.name;
+            yield return WaitReal(.12f);
+            var plane=button.GetComponentInParent<Canvas>().rootCanvas;
+            if (plane.renderMode!=RenderMode.WorldSpace || !plane.worldCamera || !plane.worldCamera.enabled)
+                throw new InvalidOperationException("No world-space surface for "+label);
+            var rect=(RectTransform)button.transform;
+            bool selected=false;
+            void Activated()=>selected=true;
+            button.onClick.AddListener(Activated);
+            Vector3 origin=plane.worldCamera.transform.position;
+            simulated.Pointer=new Ray(origin,rect.TransformPoint(rect.rect.center)-origin);
+            for(int frame=Time.frameCount+2;Time.frameCount<frame;) yield return null;
+            simulated.Select=true;
+            for(int frame=Time.frameCount+3;Time.frameCount<frame;) yield return null;
+            simulated=default;
+            if (button) button.onClick.RemoveListener(Activated);
+            Check(selected,"Tracked pointer selected "+label);
+            for(int frame=Time.frameCount+2;Time.frameCount<frame;) yield return null;
+        }
 
         public static void Run()
         {
@@ -53,7 +96,7 @@ namespace ArcaneArchive.Visuals.Editor
             if (Directory.Exists(Output))
                 throw new InvalidOperationException("Mainline probe evidence already exists; prepare a new isolated profile.");
             Directory.CreateDirectory(Output);
-            File.WriteAllText(LogFile, "Partial F6 integration probe with position fixtures and UI callbacks, english=" + English + ", isolated profile: " + LibraryDataPaths.RequireIsolatedTestRoot() + "\n");
+            File.WriteAllText(LogFile, "Partial F6 integration probe with position fixtures, UI=" + (SessionState.GetBool(TrackingKey,false) ? "simulated tracked ray" : "callbacks") + ", english=" + English + ", isolated profile: " + LibraryDataPaths.RequireIsolatedTestRoot() + "\n");
             SessionState.SetBool(KeyName, true);
             if (!subscribed)
             {
@@ -68,8 +111,16 @@ namespace ArcaneArchive.Visuals.Editor
         private static void OnPlayMode(PlayModeStateChange state)
         {
             if (!SessionState.GetBool(KeyName, false) || state != PlayModeStateChange.EnteredPlayMode) return;
+            tracked=SessionState.GetBool(TrackingKey,false);
+            if (tracked)
+            {
+                simulated=default;
+                TrackedView.UseTracking=true;
+                TrackedView.ReadControls=_=>simulated;
+            }
             Lines.Clear();
             Errors.Clear();
+            listenerWarnings = 0;
             deadline = EditorApplication.timeSinceStartup + 390;
             Stack.Clear();
             Stack.Push(Cold == null || Cold == "0" ? Review() : CheckCold());
@@ -90,6 +141,8 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static void OnLog(string message, string stack, LogType type)
         {
+            if (message.IndexOf("audio listeners in the scene", StringComparison.OrdinalIgnoreCase) >= 0)
+                listenerWarnings++;
             if ((type == LogType.Error || type == LogType.Exception || type == LogType.Assert) &&
                 !stack.Contains("UnityEditor.Search.SearchDatabase"))
                 Errors.Add(message + "\n" + stack);
@@ -128,6 +181,13 @@ namespace ArcaneArchive.Visuals.Editor
             if (keyboard != null && keyboard.added) InputSystem.RemoveDevice(keyboard);
             inputScope?.Dispose();
             SessionState.EraseBool(KeyName);
+            SessionState.EraseBool(TrackingKey);
+            if (tracked)
+            {
+                TrackedView.ReadControls=null;
+                TrackedView.UseTracking=false;
+                tracked=false;
+            }
             EditorSceneManager.playModeStartScene = null;
             bool passed = failure == null && Errors.Count == 0;
             var tail = new List<string>();
@@ -178,8 +238,11 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator Press(Key key, int holdFrames = 4)
         {
-            Keys(key);
+            if (tracked && key==Key.E) simulated.Select=true;
+            else if (tracked && (key==Key.Escape || key==Key.Space)) simulated.Back=true;
+            else Keys(key);
             for (int untilFrame = Time.frameCount + holdFrames; Time.frameCount < untilFrame;) yield return null;
+            simulated=default;
             Keys();
             for (int untilFrame = Time.frameCount + 2; Time.frameCount < untilFrame;) yield return null;
         }
@@ -250,7 +313,7 @@ namespace ArcaneArchive.Visuals.Editor
                 }
                 Button next=FindButton(B("下一格","Next"));
                 if (!next) break;
-                next.onClick.Invoke();
+                yield return Choose(next);
                 yield return WaitReal(.15f);
             }
             string label = live.ContinueLabel;
@@ -261,7 +324,7 @@ namespace ArcaneArchive.Visuals.Editor
             Log(tag + ": story=[" + title + "] continue=[" + label + "] button=[" + clickedText + "]");
             yield return Shot(tag + "_story", 0.3f);
             Check(button && button.isActiveAndEnabled && button.interactable, tag + " has a visible, usable story button");
-            button.onClick.Invoke();
+            yield return Choose(button);
             yield return null;
             yield return null;
             var after = Object.FindFirstObjectByType<BookCampaign>();
@@ -277,7 +340,7 @@ namespace ArcaneArchive.Visuals.Editor
                 encounter.Finish(false);
                 yield return Until(()=>FindButton(B("重试本关","Retry chapter")),"retry button",10);
                 Check(!FindButton(B("返回书页","Back to book")) && !FindButton(B("跳过本场战斗","Skip this battle")),"No chapter menu or skip on defeat");
-                FindButton(B("重试本关","Retry chapter")).onClick.Invoke();
+                yield return Choose(FindButton(B("重试本关","Retry chapter")));
                 yield return WaitReal(.6f);
                 Check(encounter.IsActive && !encounter.IsFinished,"Retry reactivates battle "+chapter);
             }
@@ -320,14 +383,25 @@ namespace ArcaneArchive.Visuals.Editor
             Vector3 before=level.player.transform.position;
             Keys(Key.W);yield return WaitReal(.5f);Keys();yield return WaitReal(.2f);
             Check(Vector3.Distance(before,level.player.transform.position)>.4f,"W moves the player in the live arena");
-            // Place next to the active boss for a repeatable real sword-contact test.
-            Vector3 feet=level.boss.position+Vector3.back*2.45f+Vector3.up*.1f;
-            Check(level.player.TryReturnToSpawn(feet,Quaternion.identity),"Combat contact fixture is on free floor");
-            yield return WaitReal(.4f);
+            // The nearest target wins each slash. Approach from the side most
+            // clear of the five live adds, preserving their AI and hit boxes.
+            Vector3 bossPosition = level.boss.position;
+            float Clearance(Vector3 candidate) => level.Actors.Where(a => a)
+                .Select(a => (candidate-a.transform.position).sqrMagnitude).DefaultIfEmpty(100f).Min();
+            var approaches = Enumerable.Range(0,8)
+                .Select(i => bossPosition + Quaternion.Euler(0,45*i,0)*Vector3.forward*2.15f)
+                .OrderByDescending(Clearance);
+            bool placed = approaches.Any(feet => level.player.TryReturnToSpawn(feet + Vector3.up*.1f,
+                Quaternion.LookRotation(bossPosition - feet)));
+            Check(placed,"Combat contact fixture is on free floor");
+            yield return Until(()=> level.player.CursorIsLocked && level.player.GameplayInputEnabled, "combat input ready",5);
+            var blade=level.player.GetComponent<PlayerMelee>();
+            uint swings=blade.SwingSequence, hits=blade.HitSequence;
             float health=level.Model.BossHealth;
             var mouse=InputSystem.AddDevice<Mouse>("NormalCombatProbeMouse");
             try
             {
+                yield return WaitReal(.16f);
                 for(int attack=0;attack<3 && level.Model.BossHealth>=health;attack++)
                 {
                     InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left,true));
@@ -335,6 +409,9 @@ namespace ArcaneArchive.Visuals.Editor
                     InputSystem.QueueStateEvent(mouse,new MouseState());
                     yield return WaitReal(.65f);
                 }
+                Log("Live trial: swings="+(blade.SwingSequence-swings)+" hits="+(blade.HitSequence-hits)+
+                    " distance="+Vector3.Distance(level.player.transform.position, level.boss.position).ToString("F2"));
+                Check(blade.SwingSequence>swings && blade.HitSequence>hits,"Mouse input swings the sword and registers contact");
                 Check(level.Model.BossHealth<health,"Actual left mouse sword input reduces boss HP from "+health+" to "+level.Model.BossHealth);
                 yield return Shot("normal-first-hit");
                 yield return Press(Key.Escape);
@@ -378,7 +455,7 @@ namespace ArcaneArchive.Visuals.Editor
             keyboard = InputSystem.AddDevice<Keyboard>("ColdProbeKeyboard");
             yield return null;
             yield return Until(()=>FindButton(B("继续","Continue")),"cold title",25);
-            FindButton(B("继续","Continue")).onClick.Invoke();
+            yield return Choose(FindButton(B("继续","Continue")));
             yield return Until(()=>Object.FindFirstObjectByType<BookCampaign>() != null,"campaign",25);
             var campaign=Object.FindFirstObjectByType<BookCampaign>();
             if(Cold=="3"){
@@ -397,12 +474,14 @@ namespace ArcaneArchive.Visuals.Editor
             Check(SoulbinderCampaignBridge.SequentialStory && !level.boss.gameObject.activeSelf,"restored story console without reviving the boss");
             if(Cold=="1"){
                 Check(level.Record.decision=="Pending","pending decision preserved");
-                level.Choose("Contract");
+                if (tracked) yield return Choose(FindButton(B("缔结契约","Form a pact")));
+                else level.Choose("Contract");
                 Check(level.Record.assistTokens==1 && level.SaveError==null,"contract saved once");
                 yield break;
             }
             Check(level.Record.decision=="Contract" && level.Record.assistTokens==1,"contract restored once");
-            level.ExitDemo();
+            if (tracked) yield return Choose(FindButton(B("发送安全信号","Send the safety signal")));
+            else level.ExitDemo();
             yield return Until(()=>campaign.ShowingStory && campaign.Victories==1,"aftermath",25);
             yield return AdvanceStory(campaign,"cold-after");
             yield return Until(()=>campaign.FilingArchive,"archive",15);
@@ -414,7 +493,7 @@ namespace ArcaneArchive.Visuals.Editor
             yield return WaitReal(.6f);
             yield return Press(Key.E);
             yield return Until(()=>FindButton(B("确认现场记录","Confirm Field Record")),"field record",12);
-            FindButton(B("确认现场记录","Confirm Field Record")).onClick.Invoke();
+            yield return Choose(FindButton(B("确认现场记录","Confirm Field Record")));
             yield return WaitReal(.6f);
             var stand=(Component)typeof(RecoveryMenu).GetField("archiveShelf",Private).GetValue(recovery);
             Check((bool)stand.GetType().GetProperty("IsPending").GetValue(stand),"book in hand before exit");
@@ -438,7 +517,7 @@ namespace ArcaneArchive.Visuals.Editor
 
             var startButton = FindButton(B("开始游戏","Start Game"));
             Check(startButton, "Main menu exposes the single primary button 开始游戏");
-            startButton.onClick.Invoke();
+            yield return Choose(startButton);
             yield return Until(() => WorldMergeDirector.Busy, "opening sequence starts", 10f);
             yield return WaitReal(English ? 6.2f : 1.4f);
             yield return Shot("m1_opening");
@@ -478,12 +557,12 @@ namespace ArcaneArchive.Visuals.Editor
                 " chapter=" + campaign.ChapterIndex + " story=" + campaign.StoryTitle + " pollution=" + WorldMergeProgress.Pollution);
             yield return WaitReal(0.8f);
             yield return Until(()=>!campaign.CinematicPlaying && FindButton(B("下一格","Next")),"First comic ready",25);
-            FindButton(B("下一格","Next")).onClick.Invoke();yield return WaitReal(.25f);
+            yield return Choose(FindButton(B("下一格","Next")));yield return WaitReal(.25f);
             Check(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text=="2 / 4"),"Comic advanced to its second page");
             yield return Press(Key.Escape);yield return Until(()=>FindButton(B("设置","Settings")),"Comic pause available");
-            FindButton(B("设置","Settings")).onClick.Invoke();yield return WaitReal(.35f);yield return Press(Key.Escape);
+            yield return Choose(FindButton(B("设置","Settings")));yield return WaitReal(.35f);yield return Press(Key.Escape);
             yield return Until(()=>FindButton(B("继续","Continue")),"Settings returns to story pause");
-            FindButton(B("继续","Continue")).onClick.Invoke();yield return WaitReal(.25f);
+            yield return Choose(FindButton(B("继续","Continue")));yield return WaitReal(.25f);
             Check(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text=="2 / 4"),"Comic pause restores the same page");
             yield return Shot("m2a-comic-restored");
             yield return AdvanceStory(campaign, "m2_prologue");
@@ -541,10 +620,12 @@ namespace ArcaneArchive.Visuals.Editor
                 Check(level.Record.decision=="Pending" && level.SaveError==null,"pending victory persisted");
                 yield break;
             }
-            level.Choose("Contract");
+            if (tracked) yield return Choose(FindButton(B("缔结契约","Form a pact")));
+            else level.Choose("Contract");
             Check(level.Record.decision == "Contract" && level.Record.assistTokens == 1, "Contract choice records exactly one future assistance entitlement");
             yield return Shot("m7b_contract_selected");
-            level.ExitDemo();
+            if (tracked) yield return Choose(FindButton(B("发送安全信号","Send the safety signal")));
+            else level.ExitDemo();
             yield return Until(() => !SoulbinderCampaignBridge.Active, "Soulbinder bridge returns to the library", 20f);
             yield return Until(() => campaign && campaign.ShowingStory && campaign.Victories == 1, "chapter 1 aftermath", 15f);
             Log("chapter 1 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
@@ -564,7 +645,7 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Press(Key.E);
             yield return Until(() => FindButton(B("确认现场记录","Confirm Field Record")), "field-record confirmation page", 10f);
             yield return Shot("m9b_field_record");
-            FindButton(B("确认现场记录","Confirm Field Record")).onClick.Invoke();
+            yield return Choose(FindButton(B("确认现场记录","Confirm Field Record")));
             yield return WaitReal(.4f);
             var shelf = (Component)typeof(RecoveryMenu).GetField("archiveShelf", Private).GetValue(menu);
             var shelfType = shelf.GetType();
@@ -587,7 +668,7 @@ namespace ArcaneArchive.Visuals.Editor
             yield return WaitReal(1.4f);
             yield return Shot("m12_ch2_combat");
             yield return Press(Key.Escape);yield return Until(()=>FindButton(B("设置","Settings")),"Combat pause menu");
-            FindButton(B("设置","Settings")).onClick.Invoke();yield return WaitReal(.35f);
+            yield return Choose(FindButton(B("设置","Settings")));yield return WaitReal(.35f);
             yield return Press(Key.F6);Check(!encounter.FightSkipped && !encounter.IsFinished,"F6 cannot bypass the battle from Settings");
             yield return Press(Key.Escape);yield return WaitReal(.3f);
             yield return Press(Key.Escape);yield return WaitReal(.35f);
@@ -630,25 +711,40 @@ namespace ArcaneArchive.Visuals.Editor
             Log("repair 3: pollution=" + WorldMergeProgress.Pollution + " repairs=" + WorldMergeProgress.IsNodeSatisfied("repair3"));
             Check(WorldMergeProgress.Pollution == 10, "Third repair lowers pollution to 10");
             yield return AdvanceStory(campaign, "m19b_repair3_relay"); // RelayComic -> AdvanceChapter -> Ending cinematic
-            yield return Until(() => FindButton(B("请馆员引导 · Enter","Guide the stroke · Enter")), "final trace becomes available", 10f);
+            yield return Until(() => FindButtonContaining(B("请馆员引导","Guide the stroke")), "final trace becomes available", 10f);
             yield return Shot("m20a_trace");
-            yield return Press(Key.Enter);
-            yield return WaitReal(6.4f);
+            if (tracked) yield return Choose(FindButton(B("请馆员引导","Guide the stroke")));
+            else yield return Press(Key.Enter);
+            // Wait on the visible clock. The guide's five strokes can take
+            // longer than their nominal duration on a slow editor frame.
+            var seal = Object.FindFirstObjectByType<CoreSealSequence>();
+            var faceField = typeof(CoreSealSequence).GetField("sanctuary", Private);
+            Material clockFace = null;
+            yield return Until(() => seal && (clockFace = faceField.GetValue(seal) as Material),
+                "seal clock appears", 10f);
+            yield return Until(() => clockFace && clockFace.GetFloat("_Beat") == 5f, "fifth chime", 10f);
             yield return Shot("m20b_fifth_chime");
-            yield return WaitReal(2.4f);
+            var score = GameObject.Find("Sixth Chime · Score");
+            Check(score && !score.GetComponents<AudioSource>().Any(x => x.loop && x.isPlaying),
+                "Library music and room tone stay paused through the fifth chime");
+            yield return Until(() => clockFace && clockFace.GetFloat("_Beat") == 6f, "sixth chime", 6f);
             yield return Shot("m20c_sixth_chime");
-            yield return WaitReal(2.3f);
+            Check(score && !score.GetComponents<AudioSource>().Any(x => x.loop && x.isPlaying),
+                "Library music and room tone stay paused through the sixth chime");
+            yield return Until(() => clockFace && clockFace.GetFloat("_Minute") >= 61f, "clock reaches 06:01", 6f);
             yield return Shot("m20d_0601");
             yield return Until(() => campaign.Complete && !campaign.CinematicPlaying, "ending cinematic ends", 25f);
             yield return WaitReal(0.8f);
             yield return Shot("m20_ending");
+            Check(score && score.GetComponents<AudioSource>().Count(x => x.loop && x.isPlaying && x.volume > 0f) >= 2,
+                "Music and room tone resume after the seal");
             Log("ending panel: story=[" + campaign.StoryTitle + "] complete=" + campaign.Complete + " pollution=" + WorldMergeProgress.Pollution);
 
-            for (int page = 0; page < 20 && FindButton(B("下一格","Next")); page++) { FindButton(B("下一格","Next")).onClick.Invoke(); yield return WaitReal(.2f); }
+            for (int page = 0; page < 20 && FindButton(B("下一格","Next")); page++) { yield return Choose(FindButton(B("下一格","Next"))); yield return WaitReal(.2f); }
             var endingButton = FindButton(campaign.ContinueLabel) ?? FindButtonContaining(campaign.ContinueLabel);
             Log("ending: continueLabel=[" + campaign.ContinueLabel + "] button=" + (endingButton != null));
             Check(endingButton && endingButton.isActiveAndEnabled && endingButton.interactable, "Ending has a visible, usable confirmation button");
-            endingButton.onClick.Invoke();
+            yield return Choose(endingButton);
             yield return null;
             yield return Until(() => WorldMergeDirector.Busy, "rebirth sequence starts", 10f);
             Log("rebirth started: pollution=" + WorldMergeProgress.Pollution + " finalSeal=" + WorldMergeProgress.IsNodeSatisfied("finalSeal") + " complete=" + campaign.Complete);
@@ -674,11 +770,32 @@ namespace ArcaneArchive.Visuals.Editor
             Check(visitor.TryReturnToSpawn(feet,Quaternion.LookRotation(Vector3.ProjectOnPlane(table-feet,Vector3.up))),"Approached the lounge");
             yield return WaitReal(.55f);
             yield return Press(Key.E);
+            yield return Shot("chair-turn",.42f);
+            yield return Shot("chair-settle",.12f);
+            yield return Until(()=>(bool)Field("handlingBook") || (int)Field("readingIndex")>=0,"Book pickup begins",5);
+            yield return Shot("book-reach",.51f);
+            yield return Shot("book-lift",.43f);
+            yield return Shot("book-open",.10f);
             yield return Until(()=>FindButton(B("合上书","Close")),"Book opens when seated",9);
             yield return Shot("reading");
-            FindButton(B("合上书","Close")).onClick.Invoke();
+            yield return Choose(FindButton(B("合上书","Close")));
+            yield return WaitReal(.2f);
+            yield return Shot("book-close",.18f);
             yield return Until(()=>(bool)Field("farewellPlaying"),"Letter starts",6);
-            foreach(float time in new[]{21f,27f,35f,43f,47f,52f,56f})
+            yield return Shot("book-lower",.15f);
+            if (tracked)
+            {
+                var lens = (Camera)Field("letterLens");
+                var head = (Camera)Field("view");
+                var guide = (Transform)Field("iris");
+                var image = (RawImage)Field("letterPicture");
+                Check(lens && head && head != lens && head.enabled && lens.targetTexture && image.texture == lens.targetTexture,
+                    "A separate camera renders the farewell, leaving the head active");
+                Check((head.cullingMask & (1 << guide.gameObject.layer)) == 0 &&
+                      (lens.cullingMask & (1 << image.canvas.rootCanvas.gameObject.layer)) == 0,
+                    "Guide cannot block the letter and the film cannot include its own screen");
+            }
+            foreach(float time in new[]{3f,13f,15f,18f,21f,27f,35f,43f,47f,52f,56f})
             {
                 yield return Until(()=>(float)Field("farewellTime")>time,"Letter "+time,32);
                 var voice=GameObject.Find("Tomorrow").GetComponents<AudioSource>()[1];
@@ -687,9 +804,11 @@ namespace ArcaneArchive.Visuals.Editor
             }
             yield return Until(()=>StorySlots.Selected.farewellSeen,"Farewell saved",8);
             yield return WaitReal(.45f);
+            if (tracked) Check(!(Camera)Field("letterLens") && !(RenderTexture)Field("letterFrame"),
+                "Natural ending releases the second camera and render texture");
             Check(((Array)Field("books")).Length>=4,"Memory volumes available");
             yield return Press(Key.Escape);
-            yield return WaitReal(.45f);
+            yield return Until(()=>!(bool)Field("seatMoving") && !(bool)Field("seated"),"Standing after farewell",4);
             yield return Press(Key.Escape);
             yield return Until(()=>FindButton(B("接续《纸桥》","Continue Paper Bridge")),"Visitor menu after farewell",6);
             yield return Shot("m25_recovered_menu");
@@ -697,25 +816,29 @@ namespace ArcaneArchive.Visuals.Editor
                 .Select(b => b.GetComponentInChildren<TMP_Text>()?.text ?? b.name).Where(t => !string.IsNullOrEmpty(t)).Distinct().Take(14)));
             Check(FindButton(B("我的馆藏","My library")) && FindButton(B("浏览示例","Browse samples")) && FindButton(B("返回主菜单","Main menu")),
                 "Recovered library shows the original entrance choices without clearing the collection");
-            FindButton(B("记忆档案 · 剧情回放","Memories & replays")).onClick.Invoke();
+            yield return Choose(FindButton(B("记忆档案 · 剧情回放","Memories & replays")));
             yield return Shot("memories");
-            FindButton(B("章节漫画","Illustrated chapters")).onClick.Invoke();
+            yield return Choose(FindButton(B("章节漫画","Illustrated chapters")));
             yield return WaitReal(.3f);
-            FindButton(B("序章","Prologue")).onClick.Invoke();
+            yield return Choose(FindButton(B("序章","Prologue")));
             yield return Shot("comic-replay");
-            FindButton(B("返回章节","Chapters")).onClick.Invoke();
+            yield return Choose(FindButton(B("返回章节","Chapters")));
             yield return WaitReal(.25f);
-            FindButton(B("返回档案","Back")).onClick.Invoke();
+            yield return Choose(FindButton(B("返回档案","Back")));
             yield return WaitReal(.25f);
-            FindButton(B("重温《明天见》","Replay See You Tomorrow")).onClick.Invoke();
+            yield return Choose(FindButton(B("重温《明天见》","Replay See You Tomorrow")));
             yield return WaitReal(1.5f);
-            yield return Press(Key.Space);
+            if (tracked) yield return Choose(FindButton(B("跳过演出","Skip")));
+            else yield return Press(Key.Space);
             yield return Until(()=>FindButton(B("四本记忆之书","Four memory volumes")),"Letter replay returns to archive",6);
-            FindButton(B("四本记忆之书","Four memory volumes")).onClick.Invoke();
+            if (tracked) Check(!(Camera)Field("letterLens") && !(RenderTexture)Field("letterFrame"),
+                "Skipping the replay releases the second camera and render texture");
+            yield return Choose(FindButton(B("四本记忆之书","Four memory volumes")));
             yield return WaitReal(.6f);
             yield return Shot("memory-shelf");
             Check(WorldMergeProgress.Pollution == 0 && File.Exists(WorldMergeProgress.SaveFilePath),
                 "Final pollution 0 is persisted on disk");
+            Check(listenerWarnings == 0, "No missing or duplicate listener warnings across scene changes (" + listenerWarnings + ")");
             Log("final: pollution=" + WorldMergeProgress.Pollution + " save=" + File.ReadAllText(WorldMergeProgress.SaveFilePath).Replace("\n", " ").Replace("\r", ""));
         }
     }

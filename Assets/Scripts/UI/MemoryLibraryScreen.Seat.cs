@@ -12,6 +12,62 @@ namespace ArcaneArchive.UI
         private bool seated;
         private bool seatMoving;
 
+        private bool trackedSeat;
+        private bool ReleaseTrackedSeat()
+        {
+            if(!trackedSeat && !ArcaneArchive.Core.TrackedView.Active)return false;
+            trackedSeat=false;
+            ArcaneArchive.Core.TrackedView.Seat(null);
+            player.SetPoseOverride(false);
+            seatMoving=seated=false;
+            CloseCard();
+            return true;
+        }
+
+        // Transfer weight before lowering the eyes. Keep the horizon level throughout.
+        private IEnumerator SeatTransition(Vector3 from,Quaternion facing,Vector3 to,Quaternion end,bool down)
+        {
+            if(ArcaneArchive.Core.TrackedView.Active)
+            {
+                trackedSeat=down;
+                ArcaneArchive.Core.TrackedView.Seat(down ? new Pose(to,end) : null);
+                yield break;
+            }
+            float duration=down ? .91f : .69f;
+            Vector3 forward=Vector3.ProjectOnPlane((down?end:facing)*Vector3.forward,Vector3.up).normalized;
+            bool still=mode==Mode.Visitor ? reducedMotion : ArcaneArchive.Core.WorldMergeSettings.ReducedMotion;
+            for(float t=0;!still && t<1;t+=Time.unscaledDeltaTime/duration)
+            {
+                float u=down?t:1-t;
+                float slide=Ease(Mathf.InverseLerp(.02f,.89f,u));
+                float sink=Ease(Mathf.InverseLerp(.27f,.91f,u));
+                float turn=Ease(Mathf.InverseLerp(0,.82f,u));
+                float lean=Mathf.Sin(Mathf.PI*Ease(Mathf.InverseLerp(.12f,.86f,u)));
+                float settle=Mathf.Sin(Mathf.PI*Ease(Mathf.InverseLerp(.78f,1,u)));
+                var eye=Vector3.Lerp(from,to,down?slide:1-slide)+forward*(.084f*lean);
+                eye.y=Mathf.Lerp(from.y,to.y,down?sink:1-sink)-.021f*settle;
+                var rotation=Quaternion.Slerp(facing,end,down?turn:1-turn)*Quaternion.Euler(6*lean,0,0);
+                view.transform.SetPositionAndRotation(eye,rotation);
+                yield return null;
+            }
+            view.transform.SetPositionAndRotation(to,end);
+        }
+
+        private IEnumerator RiseFromSeat(Vector3 from,Quaternion facing)
+        {
+            // TryReturnToSpawn has already validated the actual standing location.
+            var to=view.transform.position;
+            var end=view.transform.rotation;
+            seatMoving=true;
+            FreezeSelection();
+            player.SetPoseOverride(true);
+            if(!ArcaneArchive.Core.TrackedView.Active)view.transform.SetPositionAndRotation(from,facing);
+            yield return SeatTransition(from,facing,to,end,false);
+            player.SetPoseOverride(false);
+            seatMoving=seated=false;
+            CloseCard();
+        }
+
         private IEnumerator SitDown(bool openDesktop)
         {
             seatMoving = true;
@@ -20,13 +76,7 @@ namespace ArcaneArchive.UI
             Vector3 from = view.transform.position;
             Quaternion facing = view.transform.rotation;
             Quaternion to = Quaternion.LookRotation(computerScreen.bounds.center - chairEye.position);
-            for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .46f)
-            {
-                float blend = Ease(t);
-                view.transform.SetPositionAndRotation(Vector3.Lerp(from, chairEye.position, blend), Quaternion.Slerp(facing, to, blend));
-                yield return null;
-            }
-            view.transform.SetPositionAndRotation(chairEye.position, to);
+            yield return SeatTransition(from,facing,chairEye.position,to,true);
             seated = true;
             seatMoving = false;
             modal = false;
@@ -35,6 +85,9 @@ namespace ArcaneArchive.UI
 
         private void StandUp()
         {
+            if(ReleaseTrackedSeat())return;
+            var from=view.transform.position;
+            var facing=view.transform.rotation;
             Vector3 direction = computerScreen.bounds.center - chairStand.position;
             direction.y = 0;
             player.SetPoseOverride(false);
@@ -44,8 +97,7 @@ namespace ArcaneArchive.UI
                 SetPrompt(L("旁边没有足够空间起身。", "No room to stand here."));
                 return;
             }
-            seated = false;
-            CloseCard();
+            StartCoroutine(RiseFromSeat(from,facing));
         }
 
         private void UpdateBedroom(bool interact, string key, Collider target)

@@ -68,23 +68,13 @@ namespace ArcaneArchive.UI
                 return;
             }
 
-            bool prepareRelics = false;
-            if (prepareRelics || archiveShelf.IsOutside(player.transform.position))
+            if (archiveShelf.IsOutside(player.transform.position) && !EnterArchiveFloor(MemoryCircleCenter))
             {
-                Vector3 firstGoal = prepareRelics ? archiveStoryPoints[1].position : MemoryCircleCenter;
-                if (!EnterArchiveFloor(firstGoal))
-                {
-                    SetArchiveStatus(T("守藏院入口暂时被挡住。"));
-                    return;
-                }
+                SetArchiveStatus(T("守藏院入口暂时被挡住。"));
+                return;
             }
             archiveExploration = true;
             archiveShelf.EnableNavigation();
-            if (prepareRelics)
-            {
-                PrepareStoryProps(1, 3);
-                archiveRelicsPrepared = true;
-            }
             // The scene-specific archive belongs to this story ID. A filed record already
             // exists on disk before the player approaches the shelf.
             if (StoryArchive && !Campaign.ArchiveWardUnlocked && !IsCarryingArchiveBook)

@@ -64,6 +64,8 @@ namespace ArcaneArchive.UI
             var canvas=canvasObject.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceOverlay;canvas.sortingOrder=400;canvas.pixelPerfect=true;
             var scaler=canvasObject.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=.5f;
+            TrackedSurface.Attach(canvas,player.GetComponentInChildren<Camera>(),
+                () => (IsOpen || soulPanel) && !CoreSealSequence.IsActive && !WorldMergePurifier.BlocksGameMenu);
             overlay=Panel(canvasObject.transform,"ModalOverlay",Vector2.zero,Vector2.zero,new Color(0,0,0,.62f));
             var rect=(RectTransform)overlay.transform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
             crosshair=Label(canvasObject.transform,"·",Vector2.zero,new Vector2(20,30),28,paper).gameObject;
@@ -89,13 +91,14 @@ namespace ArcaneArchive.UI
         private void Update()
         {
             if(soulbinder || (Encounter && Encounter.DefeatPlaying))return;
+            if (TrackedView.Active) TrackedView.Sample(canvasObject.GetComponent<Canvas>().worldCamera);
             if (ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu) { if (promptObject) promptObject.SetActive(false); return; }
             UpdateForbiddenArchiveObjective();
             if(Campaign && Campaign.ShowingStory)
             {
                 if (CoreSealSequence.IsActive) return;
                 var keys=Keyboard.current;
-                if(keys?.escapeKey.wasPressedThisFrame==true && (!player.Bindings || !player.Bindings.SuppressInputThisFrame)) { HandleEscape(); return; }
+                if((keys?.escapeKey.wasPressedThisFrame==true || TrackedView.Cancelled) && (!player.Bindings || !player.Bindings.SuppressInputThisFrame)) { HandleEscape(); return; }
                 if(CurrentPage==Page.CampaignStory && Campaign.CinematicPlaying && keys?.spaceKey.wasPressedThisFrame==true) { Campaign.SkipCurrentCinematic(); return; }
                 if(cinematicTitleGroup && Campaign.CinematicPlaying)
                 {
@@ -108,7 +111,7 @@ namespace ArcaneArchive.UI
             }
             var controls=player.Bindings;
             if(controls && !controls.SuppressInputThisFrame &&
-                (controls.MenuAction.WasPressedThisFrame() || Keyboard.current?.escapeKey.wasPressedThisFrame==true))HandleEscape();
+                (TrackedView.Cancelled || controls.MenuAction.WasPressedThisFrame() || Keyboard.current?.escapeKey.wasPressedThisFrame==true))HandleEscape();
             if(controls && !controls.SuppressInputThisFrame && controls.EquipmentAction.WasPressedThisFrame())ToggleEquipment();
             if(qualityHintObject)qualityHintObject.SetActive(!IsOpen && Time.unscaledTime<qualityHintUntil);
             if(CurrentPage==Page.Settings && displayedQuality!=QualitySettings.GetQualityLevel())RefreshQualitySelection();
@@ -146,7 +149,7 @@ namespace ArcaneArchive.UI
         void UpdateFightShortcut()
         {
             bool canSkip=soulbinder ? soulbinder.CanSkipFight : Encounter && Encounter.CanSkipFight;
-            bool active=canSkip && !IsOpen &&
+            bool active=canSkip && !TrackedView.Active && !IsOpen &&
                 (soulbinder ? soulbinder.CanFight || soulbinder.Paused : Encounter.CanFight || CurrentPage==Page.Menu);
             if (!active)
             {
@@ -212,7 +215,12 @@ namespace ArcaneArchive.UI
             if(IsOpen)player.SetCursorLocked(false);
             else if(syncCursor){syncCursor=false;player.SetCursorLocked(true);}
             if(ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu){UpdateWorldGuidance();return;}
-            if(soulbinder){if(crosshair)crosshair.SetActive(!IsOpen && soulbinder.Started && !soulbinder.IsPaused);return;}
+            if(soulbinder)
+            {
+                if (TrackedView.Active || soulPanel || soulHint) PresentSoulbinder();
+                if(crosshair)crosshair.SetActive(!IsOpen && soulbinder.Started && !soulbinder.IsPaused && !soulPanel);
+                return;
+            }
             UpdateWorldGuidance();
         }
         public void HandleEscape()
@@ -360,7 +368,7 @@ namespace ArcaneArchive.UI
             else
             {
                 Label(content,"ARCANE ARCHIVE",new Vector2(-270,246),new Vector2(350,42),25,brass);
-                Label(content,T("魔法图书馆  /  UI 展示版"),new Vector2(245,246),new Vector2(350,36),17,paper);
+                Label(content,page==Page.Equipment ? LibraryLanguage.L("第六声钟响  /  属性与装备","The Sixth Chime  /  Equipment") : T("魔法图书馆  /  UI 展示版"),new Vector2(245,246),new Vector2(350,36),17,paper);
                 Panel(content,"Rule",new Vector2(0,211),new Vector2(880,1),brass);
             }
             footer=Label(inner.transform,Campaign?"":T("界面演示 · 资料功能待接入"),new Vector2(0,-256),new Vector2(800,28),15,new Color(.7f,.66f,.57f));

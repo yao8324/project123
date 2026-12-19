@@ -15,7 +15,7 @@ namespace ArcaneArchive.Visuals
         readonly Transform[] repairers = new Transform[2];
         readonly Transform[] arms = new Transform[2];
         readonly Transform[] tools = new Transform[2];
-        Material stone, brass, cloth, hood, light, sparks, unlitGlyph, fractureLight;
+        Material stone, brass, cloth, hood, litGlyph, sparks, unlitGlyph, fractureLight;
         LineRenderer crack;
         bool repair;
 
@@ -27,7 +27,7 @@ namespace ArcaneArchive.Visuals
             brass = Lit(new Color(.43f,.30f,.15f),.32f);
             cloth = Lit(new Color(.175f,.14f,.115f),.1f);
             hood = Lit(new Color(.31f,.25f,.18f),.12f);
-            light = Paint(Cyan);
+            litGlyph = Paint(Cyan);
             sparks = Paint(Cyan);
             unlitGlyph = Paint(new Color(.19f, .31f, .39f));
             fractureLight = Paint(Amber);
@@ -88,7 +88,7 @@ namespace ArcaneArchive.Visuals
 
                 float stroke = repair ? Mathf.Clamp01(time * 10 - i) : 1;
                 bool lit = repair ? stroke > 0 : time < .31f + (i * 3 % 8) * .072f;
-                glyphs[i].sharedMaterial = lit ? light : unlitGlyph;
+                glyphs[i].sharedMaterial = lit ? litGlyph : unlitGlyph;
                 var points = glyphPoints[i];
                 float written = stroke * (points.Length - 1);
                 int full = Mathf.Min(points.Length - 2, Mathf.FloorToInt(written));
@@ -166,7 +166,7 @@ namespace ArcaneArchive.Visuals
             var trace = new GameObject("Runic trace", typeof(LineRenderer)).GetComponent<LineRenderer>();
             trace.transform.SetParent(parent, false);
             trace.useWorldSpace = false;
-            trace.sharedMaterial = light;
+            trace.sharedMaterial = litGlyph;
             trace.widthMultiplier = width;
             trace.numCapVertices = 4;
             trace.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -195,7 +195,7 @@ namespace ArcaneArchive.Visuals
             Destroy(brass);
             Destroy(cloth);
             Destroy(hood);
-            Destroy(light);
+            Destroy(litGlyph);
             Destroy(sparks);
             Destroy(unlitGlyph);
             Destroy(fractureLight);

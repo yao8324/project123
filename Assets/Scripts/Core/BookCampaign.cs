@@ -310,7 +310,7 @@ namespace ArcaneArchive.Core
             if (seal)
             {
                 seal.Sample(progress);
-                seal.SampleCamera(progress,encounter.View);
+                if(!TrackedView.Active)seal.SampleCamera(progress,encounter.View);
                 float impactTime=step==StoryStep.Prologue?.46f:.84f;
                 if(!cinematicImpactPlayed && progress>=impactTime)
                 {
@@ -319,7 +319,7 @@ namespace ArcaneArchive.Core
                 }
                 return;
             }
-            if (cinematicCamera)
+            if (cinematicCamera && !TrackedView.Active)
             {
                 float glide = Mathf.SmoothStep(-.8f, .8f, progress);
                 float tremor = step == StoryStep.Prologue
@@ -419,7 +419,7 @@ namespace ArcaneArchive.Core
                         staging.transform.localScale=Vector3.one*3.2f;
                         seal=staging.AddComponent<SealRepairCinematic>();
                         seal.Initialize(step==StoryStep.Ending,definition.sealStone);
-                        seal.SampleCamera(0,encounter.View);
+                        if(!TrackedView.Active)seal.SampleCamera(0,encounter.View);
                     }
                 }
                 cinematicElapsed = 0;
@@ -430,7 +430,7 @@ namespace ArcaneArchive.Core
 
         void StopCinematic()
         {
-            if(cinematicCamera)
+            if(cinematicCamera && !TrackedView.Active)
             {
                 cinematicCamera.SetLocalPositionAndRotation(cameraPosition,cameraRotation);
                 encounter.View.fieldOfView=cameraFov;

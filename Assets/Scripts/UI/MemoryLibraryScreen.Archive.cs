@@ -82,7 +82,7 @@ namespace ArcaneArchive.UI
                 if (root.name is "Side boundary" or "End boundary" or "Continuous deck") root.SetActive(false);
             shelfSlots = slots;
             arrival = entry;
-            view.fieldOfView = 66;
+            if(!ArcaneArchive.Core.TrackedView.Active)view.fieldOfView = 66;
             view.backgroundColor = new Color32(228, 234, 236, 255);
             Physics.SyncTransforms();
             player.TryReturnToSpawn(arrival.position, Quaternion.identity);
@@ -185,8 +185,8 @@ namespace ArcaneArchive.UI
                 new Vector3(9,5,10),new Color(1,.8f,.39f,.61f),.048f,23);
             if(readingTable)
             {
-                var top=readingTable.bounds;
-                air.Motes(new Vector3(top.center.x-.146f,top.max.y+.088f,top.center.z-.062f),
+                var cup = readingTable.transform.parent.TransformPoint(Saucer);
+                air.Motes(cup + Vector3.up*.153f,
                     Quaternion.identity,new Vector3(.04f,.022f,.035f),new Color(.96f,.92f,.8f,.20f),.09f,17,true);
             }
         }
@@ -201,15 +201,31 @@ namespace ArcaneArchive.UI
             var size=target.transform.localScale;
             var clip=Resources.Load<AudioClip>("WorldMerge/Audio/sfx_pageflip");
             if(clip)AudioSource.PlayClipAtPoint(clip,start,.36f);
-            for(float u=0;u<1 && target && target.activeSelf && !handlingBook;u+=Time.unscaledDeltaTime/1.3f)
+            var originals=target.GetComponentsInChildren<Renderer>();
+            foreach(var part in originals)part.forceRenderingOff=true;
+            try
             {
-                float t=Ease(Mathf.Clamp01((u-.17f)/.83f));
-                copy.transform.position=Vector3.Lerp(start,target.transform.position,t)+Vector3.up*(Mathf.Sin(Mathf.PI*t)*.76f);
-                copy.transform.rotation=Quaternion.Slerp(facing,target.transform.rotation,t);
-                copy.transform.localScale=size*Mathf.Lerp(.06f,.84f,Ease(Mathf.Clamp01(u*6)))*(1-Ease(Mathf.Clamp01((u-.83f)/.17f)));
-                yield return null;
+                // Show the cover, approach from the aisle, then lower it behind the brass stops.
+                var rest=target.transform.position;
+                var approach=rest+Vector3.back*.24f+Vector3.up*.054f;
+                for(float u=0;u<1 && target && target.activeSelf && !handlingBook;u+=Time.unscaledDeltaTime/1.55f)
+                {
+                    float flight=Ease(Mathf.InverseLerp(.22f,.8f,u));
+                    float slide=Ease(Mathf.InverseLerp(.8f,.93f,u));
+                    float lower=Ease(Mathf.InverseLerp(.93f,1,u));
+                    var arc=Vector3.up*(Mathf.Sin(Mathf.PI*flight)*.46f);
+                    copy.transform.position=Vector3.Lerp(start,approach,flight)+arc
+                        +Vector3.forward*(.24f*slide)-Vector3.up*(.054f*lower);
+                    copy.transform.rotation=Quaternion.Slerp(facing,target.transform.rotation,flight);
+                    copy.transform.localScale=size*Mathf.Lerp(.08f,1,Ease(Mathf.InverseLerp(0,.16f,u)));
+                    yield return null;
+                }
             }
-            if(copy)Destroy(copy);
+            finally
+            {
+                foreach(var part in originals)if(part)part.forceRenderingOff=false;
+                if(copy)Destroy(copy);
+            }
         }
 
         private void PlaceFiles(bool append)
@@ -224,6 +240,7 @@ namespace ArcaneArchive.UI
                 int slot = places[i];
                 var point = points[slot];
                 addresses[i] = arrival ? ArchivePlacement.Address(slot) : (IsEnglish ? $"Slot {slot + 1:00}" : $"书位 {slot + 1:00}");
+                if (arrival && daylight) PlaceBookStand(point.position, slot < ArchivePlacement.LobbySize);
                 var item = arrival ? MakeFile(i, point.position) : Instantiate(bookPrefab, point.position, point.rotation);
                 item.name = $"馆藏 {i+1:00}";
                 bookObjects.Add(item);
@@ -241,6 +258,7 @@ namespace ArcaneArchive.UI
             float depth = Mathf.Lerp(.066f, .152f, Mathf.Log(1 + Encoding.UTF8.GetByteCount(book.text), 2) / 18f);
             t.localScale = new Vector3(.387f, .589f, depth);
             item.GetComponent<MeshRenderer>().sharedMaterial = filePaper;
+            if (daylight) item.GetComponent<MeshFilter>().sharedMesh = BoundVolume();
 
             var detail = new GameObject("Document cover").transform;
             detail.SetParent(t, false);
@@ -287,6 +305,12 @@ namespace ArcaneArchive.UI
             return item;
         }
 
+        static Color32 BindingDye(int index) => (index % 4) switch
+        {
+            0 => new Color32(34,75,93,255), 1 => new Color32(118,49,38,255),
+            2 => new Color32(46,87,70,255), _ => new Color32(41,54,97,255)
+        };
+
         private void TintFile(int i)
         {
             if (i < 0 || i >= bookObjects.Count) return;
@@ -295,12 +319,10 @@ namespace ArcaneArchive.UI
             bool pointed = !cleanShot && i == hovered;
             if (arrival && daylight)
             {
-                Color32 binding = (i % 4) switch {
-                    0 => new Color32(34,75,93,255), 1 => new Color32(118,49,38,255),
-                    2 => new Color32(46,87,70,255), _ => new Color32(41,54,97,255)
-                };
+                Color32 binding = BindingDye(i);
                 if (pointed && !marked) binding = new Color32(27,116,123,255);
                 props.SetColor("_BaseColor", binding);
+                props.SetFloat("_Bound", 1);
                 var face=bookObjects[i].transform.GetChild(0).Find("Binding "+(i%4));
                 if(face){
                     var foil=face.GetComponent<MeshRenderer>();
@@ -336,6 +358,8 @@ namespace ArcaneArchive.UI
 
         private string VisitHint()
         {
+            if (spatial) return L("左摇杆移动    扳机交互    左主键书单    右次键返回",
+                "Left stick to move    Trigger to use    Left primary for list    Right secondary to go back");
             if (Registering) return L("前往登记桌 · G 开关导览 · Esc 菜单", "Go to registration · G Guide on/off · Esc Menu");
             if (highlightedBook < 0 && Time.unscaledTime < summaryUntil)
                 return (practice ? L("扩建演示    ·    ", "Demo  ·  ") : "") + CollectionSummary + L("     ·     WASD 移动    鼠标环视", "   ·   WASD move    Mouse look");

@@ -18,7 +18,9 @@ namespace ArcaneArchive.Player
         Renderer[] renderers;
         Transform rightGripHand;
         BladeRibbon ribbon;
-        float bobClock,guardWeight,recoil,wallRetraction;
+        float bobClock,guardWeight,recoil,wallRetraction,guardAge,guardPulse;
+        float strideWeight,breath,landing;
+        uint lastLand;
         Vector3 swordPosition,shieldPosition,shieldAngles;
         Quaternion swordRotation;
         const int PoseCount=7;
@@ -48,6 +50,7 @@ namespace ArcaneArchive.Player
             menu=melee.GetComponent<RecoveryMenu>();
             var go=new GameObject("Left sword blade light");go.transform.SetParent(transform,false);go.layer=gameObject.layer;
             ribbon=go.AddComponent<BladeRibbon>();ribbon.Initialize(melee.loadout.goldEffect);
+            VeiledEyeLiner.Fit(shieldPivot);
             renderers=GetComponentsInChildren<Renderer>(true);
             if(shieldPivot)rightGripHand=shieldPivot.Find("Right shield gripping hand");
             BindArms();ResetPose();lastLook=viewCamera.transform.rotation;
@@ -69,7 +72,10 @@ namespace ArcaneArchive.Player
         public void ResetPose()
         {
             swordPosition=SwordRest;shieldPosition=ShieldRest;swordRotation=SwordRestRotation;shieldAngles=ShieldRestAngles;
-            guardWeight=recoil=wallRetraction=0;lookLag=Vector2.zero;
+            guardWeight=recoil=wallRetraction=guardPulse=0;lookLag=Vector2.zero;
+            strideWeight=landing=bobClock=breath=0;
+            lastLand=movement ? movement.LandSequence : 0;
+            if(viewCamera)lastLook=viewCamera.transform.rotation;
             if(ribbon)ribbon.ResetTrail();ApplyPose();
         }
         public void BeginSwing()
@@ -80,39 +86,106 @@ namespace ArcaneArchive.Player
             BuildKeys(melee.Action,melee.Combo);
         }
         public void EndTrail(){if(ribbon)ribbon.ResetTrail();}
-        public void Interrupt(){recoil=.65f;EndTrail();}
+        public void Interrupt(){guardPulse=0;recoil=.65f;EndTrail();}
+        public void BladeContact()
+        {
+            recoil=.3f;
+            guardPulse=0;
+        }
+
         public void Impact(bool parry)
         {
-            recoil=parry?1:.30f;
+            recoil=parry?.55f:.38f;
+            guardAge=0;
+            guardPulse=WorldMergeSettings.ReducedMotion?0:parry?1:.57f;
             if(parry && melee && melee.loadout)MeleeEffects.Burst(transform,shieldPivot.position+viewCamera.transform.forward*.14f,-viewCamera.transform.forward,melee.loadout.goldEffect,encounter,true);
         }
+        static void Grip(Transform pivot, Transform anchor, Vector3 position, Quaternion rotation)
+        {
+            if (!pivot) return;
+            if (TrackedView.Active && anchor) pivot.SetPositionAndRotation(anchor.position,anchor.rotation);
+            else pivot.SetLocalPositionAndRotation(position,rotation);
+        }
+
         void ApplyPose()
         {
-            if(swordPivot)swordPivot.SetLocalPositionAndRotation(swordPosition,swordRotation);
-            if(shieldPivot)shieldPivot.SetLocalPositionAndRotation(shieldPosition,Quaternion.Euler(shieldAngles));
-            if(arms!=null && viewCamera)foreach(var arm in arms)
+            Grip(swordPivot,TrackedView.SwordGrip,swordPosition,swordRotation);
+            Grip(shieldPivot,TrackedView.ShieldGrip,shieldPosition,Quaternion.Euler(shieldAngles));
+            if (arms==null || !viewCamera || (TrackedView.Active && TrackedView.HideCombatHands)) return;
+            Transform eye=viewCamera.transform;
+            float bottom=Mathf.Tan(viewCamera.fieldOfView * Mathf.Deg2Rad * .5f);
+            foreach(var arm in arms)
             {
-                // The grip follows the blade; the sleeve stays connected below the screen.
-                Vector3 wrist=arm.root.TransformPoint(arm.wrist);
-                Vector3 elbow=viewCamera.transform.TransformPoint(new Vector3(arm.side*.35f,-.44f,.10f));
-                Quaternion rotation=Quaternion.FromToRotation(viewCamera.transform.rotation*arm.bindDirection,wrist-elbow)*viewCamera.transform.rotation;
-                arm.elbow.SetPositionAndRotation(elbow,rotation);
-                arm.elbow.localScale=Vector3.one*(Vector3.Distance(wrist,elbow)/(arm.bindLength*arm.root.lossyScale.x));
+                // Solve the elbow from the actual wrist instead of scaling the
+                // entire cuff to span the distance to a fixed point.
+                Vector3 wrist=eye.InverseTransformPoint(arm.root.TransformPoint(arm.wrist));
+                float length=arm.bindLength*arm.root.lossyScale.x;
+                Vector3 resting=new Vector3(arm.side*.35f,-.44f,.10f);
+                Vector3 reach=resting-wrist;
+                float span=Mathf.Clamp(reach.magnitude,length*.96f,length*1.04f);
+                Vector3 elbow=wrist+reach.normalized*span;
+                if (!TrackedView.Active)
+                    elbow.y=Mathf.Min(elbow.y,-Mathf.Max(0,elbow.z+.065f)*bottom-.092f);
+                Quaternion rotation=eye.rotation*Quaternion.FromToRotation(arm.bindDirection,wrist-elbow);
+                arm.elbow.SetPositionAndRotation(eye.TransformPoint(elbow),rotation);
+                arm.elbow.localScale=Vector3.one*Mathf.Clamp(Vector3.Distance(wrist,elbow)/length,.96f,1.09f);
             }
+        }
+
+        Vector3 HandMotion(float dt, out Vector3 shield)
+        {
+            shield=Vector3.zero;
+            Quaternion now=viewCamera.transform.rotation;
+            Quaternion delta=Quaternion.Inverse(lastLook)*now;
+            lastLook=now;
+            if (TrackedView.Active || WorldMergeSettings.ReducedMotion)
+            {
+                lastLand=movement.LandSequence;
+                lookLag=Vector2.zero;
+                strideWeight=landing=0;
+                return Vector3.zero;
+            }
+            float speed=Mathf.Min(movement.PlanarSpeed,6f);
+            bool stepping=movement.IsGrounded && !(movement.Dash && movement.Dash.MotionWeight>.01f);
+            strideWeight=Mathf.Lerp(strideWeight,stepping ? Mathf.Clamp01(speed/4f) : 0,1-Mathf.Exp(-11*dt));
+            if (stepping) bobClock=Mathf.Repeat(bobClock+dt*speed*2.18f,2*Mathf.PI);
+            breath=Mathf.Repeat(breath+dt*1.48f,2*Mathf.PI);
+            // Express angular lag in degrees per 60 Hz frame at any render rate.
+            Vector3 angles=delta.eulerAngles;
+            Vector2 rate=new Vector2(Mathf.DeltaAngle(0,angles.y),Mathf.DeltaAngle(0,angles.x));
+            rate/=Mathf.Max(.25f,dt*60);
+            lookLag=Vector2.Lerp(lookLag,Vector2.ClampMagnitude(rate,4),1-Mathf.Exp(-12*dt));
+            if (lastLand!=movement.LandSequence)
+            {
+                lastLand=movement.LandSequence;
+                landing=1;
+            }
+            float t=1-landing;
+            float sink=.032f*Mathf.Sin(t*2*Mathf.PI)*landing*landing;
+            landing=Mathf.MoveTowards(landing,0,dt/.36f);
+            float lift=Mathf.Sin(breath)*.0024f-sink;
+            Vector3 lag=new Vector3(-lookLag.x*.0025f,lift+lookLag.y*.002f,sink*.36f);
+            float wave=Mathf.Sin(bobClock);
+            float roll=Mathf.Cos(bobClock*2);
+            float weight=melee.Busy ? .16f : 1;
+            shield=(lag*.72f+new Vector3(-wave*.006f,roll*.004f,-wave*.01f)*strideWeight)
+                *weight*(1-.75f*guardWeight);
+            return (lag+new Vector3(wave*.009f,roll*.006f,wave*.013f)*strideWeight)*weight;
         }
         void LateUpdate()
         {
             if(!movement || !melee.loadout)return;
-            bool visible=(!menu || !menu.IsOpen) && (encounter?.IsFinished!=true);
+            bool visible=(!menu || (!menu.IsOpen && !menu.SoulChoiceVisible)) && (encounter?.IsFinished!=true);
             bool archive=menu && menu.ArchiveGuidanceActive;
             bool bookHand=archive && menu.IsCarryingArchiveBook && rightGripHand;
             foreach(var renderer in renderers)if(renderer)
-                renderer.enabled=visible && (!archive || (bookHand && renderer.transform.IsChildOf(rightGripHand)));
+                renderer.enabled=visible && (!archive || (bookHand && renderer.transform.IsChildOf(rightGripHand)))
+                    && !(TrackedView.Active && TrackedView.HideCombatHands && renderer is SkinnedMeshRenderer);
             if(archive)
             {
                 if(bookHand && shieldPivot)
                 {
-                    float bob=movement.IsMoving ? Mathf.Sin(Time.time*8)*.007f : 0;
+                    float bob=movement.IsMoving && !TrackedView.Active && !WorldMergeSettings.ReducedMotion ? Mathf.Sin(Time.time*8)*.007f : 0;
                     shieldPosition=new Vector3(.28f,-.28f+bob,.51f);
                     shieldAngles=new Vector3(-5,-10,12);
                     ApplyPose();
@@ -122,15 +195,11 @@ namespace ArcaneArchive.Player
                 return;
             }
             if(!visible || movement.SimulationPaused){lastLook=viewCamera.transform.rotation;return;}
-            float dt=Mathf.Min(movement.PlayerDeltaTime,.05f);bobClock+=dt*(movement.IsMoving?8.5f:1.7f);recoil=Mathf.Max(0,recoil-dt*5);
-            if(presentationCamera && viewCamera){presentationCamera.fieldOfView=viewCamera.fieldOfView;presentationCamera.aspect=viewCamera.aspect;}
-            Quaternion delta=Quaternion.Inverse(lastLook)*viewCamera.transform.rotation;lastLook=viewCamera.transform.rotation;
-            Vector2 targetLag=new Vector2(Mathf.DeltaAngle(0,delta.eulerAngles.y),Mathf.DeltaAngle(0,delta.eulerAngles.x));
-            lookLag=Vector2.Lerp(lookLag,Vector2.ClampMagnitude(targetLag,4),1-Mathf.Exp(-12*dt));
-            guardWeight=Mathf.Lerp(guardWeight,(combat.Guarding || melee.PracticeGuarding)?1:0,1-Mathf.Exp(-23*dt));
-            float movementWeight=Mathf.Clamp01(movement.PlanarSpeed/4)*(melee.Busy?.24f:1);
-            Vector3 sway=new Vector3(Mathf.Sin(bobClock)*.008f-lookLag.x*.0025f,Mathf.Cos(bobClock*2)*.005f+lookLag.y*.002f,0)*movementWeight;
-            sway.y+=Mathf.Sin(bobClock*.7f)*.002f;
+            float dt=Mathf.Min(movement.PlayerDeltaTime,.05f);recoil=Mathf.Max(0,recoil-dt*5);
+            if(presentationCamera && viewCamera && !TrackedView.Active){presentationCamera.fieldOfView=viewCamera.fieldOfView;presentationCamera.aspect=viewCamera.aspect;}
+            bool guarding=(combat && combat.Guarding) || melee.PracticeGuarding;
+            guardWeight=Mathf.Lerp(guardWeight,guarding ? 1 : 0,1-Mathf.Exp(-(guarding ? 24 : 15)*dt));
+            Vector3 sway=HandMotion(dt,out var shieldSway);
             Vector3 p=SwordRest,s=ShieldRest,sr=ShieldRestAngles;
             Quaternion r=SwordRestRotation;
             if(melee.Busy)
@@ -151,8 +220,18 @@ namespace ArcaneArchive.Player
                 obstruction=(1-wall.distance/.7f)*.09f;
             wallRetraction=Mathf.Lerp(wallRetraction,obstruction,1-Mathf.Exp(-14*dt));
             p.z-=wallRetraction;s.z-=wallRetraction;s.z-=recoil*.055f;p.z-=recoil*.018f;
+            if(guardPulse>0)
+            {
+                guardAge+=dt;
+                float u=Mathf.Clamp01(guardAge/.31f);
+                float impact=guardPulse*Mathf.Sin(u*2*Mathf.PI)*(1-u);
+                sr+=new Vector3(-12,19,14)*impact;
+                s+=new Vector3(.034f,.022f,-.043f)*impact;
+                if(!melee.Busy)r=Quaternion.Euler(4*impact,-6*impact,0)*r;
+                if(u>=1)guardPulse=0;
+            }
             float blend=melee.Busy?1:1-Mathf.Exp(-19*dt);
-            swordPosition=Vector3.Lerp(swordPosition,p+sway,blend);shieldPosition=Vector3.Lerp(shieldPosition,s+sway*.65f,blend);
+            swordPosition=Vector3.Lerp(swordPosition,p+sway,blend);shieldPosition=Vector3.Lerp(shieldPosition,s+shieldSway,blend);
             swordRotation=Quaternion.Slerp(swordRotation,r,blend);shieldAngles=Vector3.Lerp(shieldAngles,sr,blend);ApplyPose();
             bool trail=melee.Busy && melee.Action!=2 && melee.ActionAge>melee.ImpactTime*.70f && melee.ActionAge<melee.ImpactTime+.12f;
             if(bladeBase && bladeTip)ribbon.Tick(melee.InHitStop?0:dt,trail,bladeBase.position,bladeTip.position);

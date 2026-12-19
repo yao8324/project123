@@ -14,15 +14,22 @@ Shader "CloudMemory/WorldMerge/ShardOutline"
             Cull Front ZWrite On
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float4 _Color;
             float _Pulse, _Highlight;
             CBUFFER_END
-            struct A { float4 pos:POSITION; };
-            struct V { float4 pos:SV_POSITION; };
-            V vert(A a) { V o; o.pos = TransformObjectToHClip(a.pos.xyz); return o; }
+            struct A { float4 pos:POSITION; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct V { float4 pos:SV_POSITION; UNITY_VERTEX_OUTPUT_STEREO };
+            V vert(A a)
+            {
+                V o;
+                UNITY_SETUP_INSTANCE_ID(a);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.pos = TransformObjectToHClip(a.pos.xyz); return o;
+            }
             half4 frag(V i) : SV_Target
             {
                 float glow = 0.72 + 0.28 * sin(_Time.y * 2.8 + _Pulse * 6.2832);

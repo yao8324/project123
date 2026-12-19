@@ -66,7 +66,7 @@ namespace ArcaneArchive.Player
             }
             float dt=Mathf.Min(player.PlayerDeltaTime,.1f);practiceClock+=dt;Advance(dt);
             var b=player.Bindings;
-            PracticeGuarding=b!=null && player.GameplayInputEnabled && player.CursorIsLocked && !b.SuppressInputThisFrame && b.AbsorbAction.IsPressed() && CanGuard;
+            PracticeGuarding=b!=null && player.GameplayInputEnabled && player.CursorIsLocked && !b.SuppressInputThisFrame && (b.AbsorbAction.IsPressed() || TrackedView.GuardHeld) && CanGuard;
             if(PracticeGuarding)CancelRecoveryForGuard();ReadInput();
         }
         public void SuppressUntilReleased() { waitForRelease=true;bufferedAction=-1;bufferRemaining=0;PracticeGuarding=false; }
@@ -131,15 +131,15 @@ namespace ArcaneArchive.Player
             if(!player.GameplayInputEnabled || !player.CursorIsLocked || b.SuppressInputThisFrame){SuppressUntilReleased();return;}
             if(waitForRelease)
             {
-                bool held=b.AttackAction.IsPressed() || b.AbsorbAction.IsPressed();
+                bool held=TrackedView.SkillHeld || b.AttackAction.IsPressed() || TrackedView.AttackHeld || (b.AbsorbAction.IsPressed() || TrackedView.GuardHeld);
                 foreach(var skill in b.MeleeSkillActions)held|=skill.IsPressed();
                 if(!held)waitForRelease=false;return;
             }
-            for(int i=0;i<4;i++)if(b.MeleeSkillActions[i].WasPressedThisFrame())
+            for(int i=0;i<4;i++)if(b.MeleeSkillActions[i].WasPressedThisFrame() || TrackedView.SkillPressed(i))
             {
                 if(Busy)Buffer(i+1);else TrySkill(i);return;
             }
-            if(b.AttackAction.WasPressedThisFrame() || b.AttackAction.IsPressed())
+            if(b.AttackAction.WasPressedThisFrame() || b.AttackAction.IsPressed() || TrackedView.AttackHeld)
             {
                 if(Busy && Action==0){if(bufferedAction<=0)Buffer(0);}
                 else if(!Busy)TryLightAttack();
@@ -193,7 +193,7 @@ namespace ArcaneArchive.Player
             bool empowered=combat.Power>=100;if(empowered)damage*=1.65f;
             if(!combatEncounter.TryMeleeHit(reach,arc,damage,poise,Action==2))return false;
             HitSequence++;if(empowered)combat.ConsumePower();if(Action==2)RestoreStamina(6);
-            feedback.Contact(Action==1 || combo==2,false);if(view)view.Impact(false);return true;
+            feedback.Contact(Action==1 || combo==2,false);if(view)view.BladeContact();return true;
         }
         public void Parried()
         {

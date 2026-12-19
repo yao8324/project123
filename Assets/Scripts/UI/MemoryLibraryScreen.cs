@@ -123,18 +123,42 @@ namespace ArcaneArchive.UI
 
         private void Update()
         {
-            if (farewellPlaying || replayOpening) return;
+            if (spatial != TrackedView.Active) SetSpatialMode(TrackedView.Active);
+            var input = spatial ? TrackedView.Sample(view) : default;
+            bool back = spatial && TrackedView.Cancelled;
+            if (farewellPlaying || replayOpening || handlingBook || pageMotion!=null || seatMoving)
+            {
+                if (spatial && farewellPlaying && letterSkip)
+                {
+                    if (TrackedView.Centered) PositionPanel(false);
+                    pointer.PointAt(letterSkip, input, true);
+                }
+                else if (spatial) pointer.ClearPoint();
+                if (farewellPlaying && back) farewellSkip = true;
+                if (pageMotion != null && (back || player.Bindings.MenuAction.WasPressedThisFrame() ||
+                    Mouse.current?.rightButton.wasPressedThisFrame == true)) StartCoroutine(PutBookBack());
+                return;
+            }
+            if (spatial && modal && card && !back && PointAtPanel(input)) return;
+            if (readingIndex>=0)
+            {
+                var keys = Keyboard.current;
+                if (keys?.pageDownKey.wasPressedThisFrame == true || keys?.rightArrowKey.wasPressedThisFrame == true)
+                    ChangeLeaf(1);
+                else if (keys?.pageUpKey.wasPressedThisFrame == true || keys?.leftArrowKey.wasPressedThisFrame == true)
+                    ChangeLeaf(-1);
+            }
             if(mode==Mode.Visitor && daylight)daylight.SetFloat("_Reading",Mathf.MoveTowards(daylight.GetFloat("_Reading"),seated || readingIndex>=0?1:0,Time.unscaledDeltaTime*1.45f));
             if (settingsBindings && settingsBindings.IsRebinding) return;
-            if (controlsSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true) { ShowLanguageSettings(); return; }
-            if (languageSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            if (controlsSettings && (back || Keyboard.current?.escapeKey.wasPressedThisFrame == true)) { ShowLanguageSettings(); return; }
+            if (languageSettings && (back || Keyboard.current?.escapeKey.wasPressedThisFrame == true))
             {
                 ReturnFromLanguageSettings();
                 return;
             }
-            if (handlingBook || seatMoving || !player || !player.Bindings || player.Bindings.SuppressInputThisFrame) return;
+            if (!player || !player.Bindings || player.Bindings.SuppressInputThisFrame) return;
             bool rightClick = mode == Mode.Visitor && Mouse.current?.rightButton.wasPressedThisFrame == true;
-            if (player.Bindings.MenuAction.WasPressedThisFrame() || rightClick)
+            if (back || player.Bindings.MenuAction.WasPressedThisFrame() || rightClick)
             {
                 if (readingIndex >= 0) StartCoroutine(PutBookBack());
                 else if (languageSettings) ReturnFromLanguageSettings();
@@ -151,9 +175,14 @@ namespace ArcaneArchive.UI
             {
                 return;
             }
-            var ray = view.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+            var ray = spatial ? input.Pointer : view.ViewportPointToRay(new Vector3(.5f, .5f, 0));
             bool canSee = Physics.Raycast(ray, out var hit, 3.1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            bool interact = player.Bindings.InteractAction.WasPressedThisFrame();
+            if (spatial)
+            {
+                if (seated || cleanShot) pointer.ClearPoint();
+                else pointer.DrawPoint(canSee ? hit.point : ray.GetPoint(1.5f),canSee && bookTargets.ContainsKey(hit.collider));
+            }
+            bool interact = player.Bindings.InteractAction.WasPressedThisFrame() || (spatial && TrackedView.Selected);
             if (mode == Mode.Visitor)
             {
                 interact |= Mouse.current?.leftButton.wasPressedThisFrame == true;
@@ -376,7 +405,8 @@ namespace ArcaneArchive.UI
             modal = false;
             desktopOpen = false;
             RemoveCard();
-            reticle.SetActive(!seated && !cleanShot);
+            if (spatial) pointer.ClearPoint();
+            reticle.SetActive(!spatial && !seated && !cleanShot);
             if (!player) return;
             player.WaitForReleasedControls();
             player.SetGameplayInputEnabled(!seated);
@@ -385,6 +415,9 @@ namespace ArcaneArchive.UI
 
         private void OnDestroy()
         {
+            EndLetterFilm();
+            if(trackedSeat)TrackedView.Seat(null);
+            if(bookSpace)Destroy(bookSpace.gameObject);
             DisposeDirections();
             if (settingsBindings && settingsRefresh != null) settingsBindings.Changed -= settingsRefresh;
             if (titleActions) Destroy(titleActions);
@@ -392,6 +425,7 @@ namespace ArcaneArchive.UI
             ReleaseMask(shadow);
             if (stationery) Destroy(stationery);
             if (filePaper) Destroy(filePaper);
+            if (sheet) Destroy(sheet);
             if (roomPaper) Destroy(roomPaper);
             ReleaseFinishes();
             if (wallpaper) Destroy(wallpaper);

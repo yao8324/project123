@@ -73,6 +73,43 @@ namespace ArcaneArchive.Visuals
             return director;
         }
 
+        // Show authored camera moves as a film on a stationary surface. The
+        // tracked camera continues to receive poses throughout the sequence.
+        internal const int ProjectionLayer = 27;
+        Camera projector;
+        int previousMask;
+        CameraClearFlags previousClear;
+        Color previousBackground;
+
+        void BeginProjection()
+        {
+            if (!TrackedView.Active) return;
+            projector = Camera.main;
+            if (!projector)
+            {
+                foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                    if (cam.isActiveAndEnabled && !cam.targetTexture) { projector=cam; break; }
+            }
+            if (!projector) return;
+            previousMask = projector.cullingMask;
+            previousClear = projector.clearFlags;
+            previousBackground = projector.backgroundColor;
+            projector.cullingMask = 1 << ProjectionLayer;
+            projector.clearFlags = CameraClearFlags.SolidColor;
+            projector.backgroundColor = Color.black;
+        }
+
+        void RestoreProjection()
+        {
+            if (!projector) return;
+            projector.cullingMask = previousMask;
+            projector.clearFlags = previousClear;
+            projector.backgroundColor = previousBackground;
+            projector = null;
+        }
+
+        void OnDestroy() => RestoreProjection();
+
         private void Begin()
         {
             config = WorldMergeConfig.Load();
@@ -80,6 +117,7 @@ namespace ArcaneArchive.Visuals
             english = LibraryLanguage.IsEnglish;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            BeginProjection();
             SuspendScenePresentation();
             // The two stage cameras only feed RenderTextures. Keep an actual display
             // camera beneath the overlay, even while both stage cameras are off.
@@ -88,12 +126,14 @@ namespace ArcaneArchive.Visuals
             output.clearFlags = CameraClearFlags.SolidColor;
             output.backgroundColor = Color.black;
             output.cullingMask = 0;
+            output.enabled = !projector;
             output.depth = -100;
             output.targetDisplay = 0;
             EnsureEventSystem();
 
             int width = Screen.width > 0 ? Screen.width : 1280;
             int height = Screen.height > 0 ? Screen.height : 720;
+            if (projector) { width=1600; height=900; }
             var stageGo = new GameObject("World Merge Stage");
             stageGo.transform.SetParent(transform, false);
             stage = stageGo.AddComponent<WorldMergeStage>();
@@ -107,6 +147,7 @@ namespace ArcaneArchive.Visuals
             overlayGo.transform.SetParent(transform, false);
             overlay = overlayGo.AddComponent<WorldMergeOverlay>();
             overlay.Build(stage);
+            if (projector) overlay.Project(projector,ProjectionLayer);
             overlay.SkipClicked += RequestSkip;
             CreateAudio();
             ResetSequenceEvents();
@@ -118,7 +159,7 @@ namespace ArcaneArchive.Visuals
         private void SuspendScenePresentation()
         {
             foreach (var cam in FindObjectsByType<Camera>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
-                if (cam.enabled) { suspendedCameras.Add(cam); cam.enabled = false; }
+                if (cam.enabled && cam != projector) { suspendedCameras.Add(cam); cam.enabled = false; }
             foreach (var listener in FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
                 if (listener.enabled) { suspendedListeners.Add(listener); listener.enabled = false; }
             foreach (var es in FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
@@ -130,8 +171,8 @@ namespace ArcaneArchive.Visuals
 
         private void RestoreScenePresentation()
         {
+            RestoreProjection();
             foreach (var cam in suspendedCameras) if (cam) cam.enabled = true;
-            foreach (var listener in suspendedListeners) if (listener) listener.enabled = true;
             foreach (var system in suspendedEventSystems) if (system) system.SetActive(true);
         }
 
@@ -198,6 +239,12 @@ namespace ArcaneArchive.Visuals
         private void Update()
         {
             if (!ready || handingOff) return;
+            if (projector)
+            {
+                TrackedView.Sample(projector);
+                if (TrackedView.Centered) overlay.CenterScreen(projector);
+                if (TrackedView.Cancelled) { RequestSkip(); return; }
+            }
             if (Keyboard.current != null && (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.enterKey.wasPressedThisFrame))
             {
                 RequestSkip();
@@ -245,9 +292,12 @@ namespace ArcaneArchive.Visuals
             if (stage) { stage.Dispose(); stage = null; }
             if (ownEventSystemGo) { ownEventSystemGo.SetActive(false); Destroy(ownEventSystemGo); ownEventSystemGo = null; }
             if (TryGetComponent<AudioListener>(out var ownListener)) ownListener.enabled = false;
-            if (running == this) running = null;
+            // The old scene still owns the next black frame. Its listener will
+            // be unloaded with that scene, just as the new listener comes online.
+            foreach (var listener in suspendedListeners) if (listener) listener.enabled = true;
             if (replayComplete != null)
             {
+                if (running == this) running = null;
                 RestoreScenePresentation();
                 Destroy(gameObject);
                 replayComplete();
@@ -265,6 +315,8 @@ namespace ArcaneArchive.Visuals
             catch { RestoreScenePresentation(); Destroy(gameObject); throw; }
             for (int n = 0; n < 120 && prior == UnityEngine.SceneManagement.SceneManager.GetActiveScene(); n++)
                 yield return null;
+            // Keep the film score in control until the destination is active.
+            if (running == this) running = null;
             if (prior == UnityEngine.SceneManagement.SceneManager.GetActiveScene())
                 RestoreScenePresentation();
             yield return null;

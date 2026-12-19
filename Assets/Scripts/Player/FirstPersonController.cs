@@ -58,6 +58,8 @@ namespace ArcaneArchive.Player
         private float standingHeight;
         private Vector3 standingCenter;
         private Vector3 standingCameraLocalPosition;
+        private Camera trackedCamera;
+        private bool trackedLock;
         private bool isOnGroundSurface;
         private bool wasOnGroundSurface;
         private bool jumpConsumed;
@@ -90,7 +92,7 @@ namespace ArcaneArchive.Player
 #if UNITY_EDITOR
                 if(Application.isBatchMode)return batchCursorLocked;
 #endif
-                return Cursor.lockState==CursorLockMode.Locked;
+                return ArcaneArchive.Core.TrackedView.Active ? trackedLock : Cursor.lockState==CursorLockMode.Locked;
             }
         }
 
@@ -135,6 +137,11 @@ namespace ArcaneArchive.Player
 
         private void Update()
         {
+            if (ArcaneArchive.Core.TrackedView.Active)
+            {
+                if (!trackedCamera && cameraPivot) trackedCamera = cameraPivot.GetComponentInChildren<Camera>();
+                ArcaneArchive.Core.TrackedView.Sample(trackedCamera);
+            }
             if (poseOverride) return;
             // Preserve position, gravity velocity, crouch and jump/landing state during a pause.
             // Input suppression alone must not allow gravity to advance behind the menu.
@@ -147,7 +154,7 @@ namespace ArcaneArchive.Player
             if (inputReleaseFrames > 0) inputReleaseFrames--;
             else if (waitForInputRelease && moveAction.ReadValue<Vector2>().sqrMagnitude < .001f &&
                 !sprintAction.IsPressed() && !jumpAction.IsPressed() && !crouchAction.IsPressed() &&
-                Mouse.current?.leftButton.isPressed != true) waitForInputRelease = false;
+                Mouse.current?.leftButton.isPressed != true && TrackedMovement().sqrMagnitude < .001f) waitForInputRelease = false;
             Vector3 previousPosition = transform.position;
             frameCollisionFlags = CollisionFlags.None;
             UpdateGroundState();
@@ -195,6 +202,13 @@ namespace ArcaneArchive.Player
             // Batch acceptance uses a virtual lock; never capture the user's desktop mouse.
             if(Application.isBatchMode){batchCursorLocked=locked;return;}
 #endif
+            trackedLock = locked;
+            if (ArcaneArchive.Core.TrackedView.Active)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = false;
+                return;
+            }
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }
@@ -227,7 +241,7 @@ namespace ArcaneArchive.Player
                     transform.SetPositionAndRotation(feet,facing);
                     characterController.height=standingHeight;characterController.center=standingCenter;
                     pitch=0f;
-                    if(cameraPivot){cameraPivot.localPosition=standingCameraLocalPosition;cameraPivot.localRotation=Quaternion.identity;}
+                    if(cameraPivot && !ArcaneArchive.Core.TrackedView.Active){cameraPivot.localPosition=standingCameraLocalPosition;cameraPivot.localRotation=Quaternion.identity;}
                     verticalVelocity=0f;jumpConsumed=false;isOnGroundSurface=false;wasOnGroundSurface=false;
                     groundSampleInitialized=false;IsGrounded=false;frameCollisionFlags=CollisionFlags.None;
                     ActualVelocity=Vector3.zero;PlanarSpeed=0f;IsSprinting=false;waitForInputRelease=true;inputReleaseFrames=2;
@@ -332,7 +346,7 @@ namespace ArcaneArchive.Player
 
         private void UpdateLook()
         {
-            if (cameraPivot == null || !CursorIsLocked)
+            if (cameraPivot == null || !CursorIsLocked || ArcaneArchive.Core.TrackedView.Active)
             {
                 return;
             }
@@ -365,7 +379,7 @@ namespace ArcaneArchive.Player
             characterController.center = standingCenter -
                 Vector3.up * ((standingHeight - characterController.height) * 0.5f);
 
-            if (cameraPivot != null)
+            if (cameraPivot != null && !ArcaneArchive.Core.TrackedView.Active)
             {
                 cameraPivot.localPosition = Vector3.MoveTowards(
                     cameraPivot.localPosition,
@@ -404,6 +418,13 @@ namespace ArcaneArchive.Player
             return true;
         }
 
+        private Vector2 TrackedMovement()
+        {
+            if (!ArcaneArchive.Core.TrackedView.Active || !trackedCamera) return Vector2.zero;
+            Vector2 stick = ArcaneArchive.Core.TrackedView.Sample(trackedCamera).Move;
+            return stick.normalized * Mathf.InverseLerp(.19f,1,stick.magnitude);
+        }
+
         private void UpdateMovement()
         {
             if(Dash && Dash.Move(out CollisionFlags dashFlags)){frameCollisionFlags |= dashFlags;return;}
@@ -413,6 +434,14 @@ namespace ArcaneArchive.Player
             // Keep each collision sweep short enough to traverse ramps and steps
             // consistently at low render frame rates, including while sprinting.
             Vector3 velocity = movement.normalized * speed;
+            Vector2 stick = TrackedMovement();
+            if (stick.sqrMagnitude > 0)
+            {
+                Vector3 forward = Vector3.ProjectOnPlane(trackedCamera.transform.forward,Vector3.up);
+                if (forward.sqrMagnitude < .01f) forward = transform.forward;
+                forward.Normalize();
+                velocity = (Vector3.Cross(Vector3.up,forward)*stick.x + forward*stick.y) * Mathf.Min(1.65f,walkSpeed);
+            }
             float remaining = PlayerDeltaTime;
             while (remaining > 0f)
             {

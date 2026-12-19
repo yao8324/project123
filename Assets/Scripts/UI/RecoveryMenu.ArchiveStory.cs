@@ -21,7 +21,6 @@ namespace ArcaneArchive.UI
 
         private int archiveStoryIndex = -1;
         private ArchiveStoryProp[] archiveStoryProps;
-        private bool archiveRelicsPrepared;
 
         private bool HasStoryTarget => archiveStoryIndex >= 0 && archiveStoryProps != null &&
             archiveStoryProps[archiveStoryIndex];
@@ -81,7 +80,6 @@ namespace ArcaneArchive.UI
                 }
             archiveStoryProps = null;
             archiveStoryIndex = -1;
-            archiveRelicsPrepared = false;
         }
 
         internal bool TryUseArchiveStoryProp(Camera view, bool pressed)

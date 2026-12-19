@@ -197,6 +197,28 @@ namespace ArcaneArchive.UI
 
         private void ShowControlsSettings()
         {
+            if (spatial)
+            {
+                OpenPanel(new Vector2(800,590));
+                controlsSettings=true;
+                Label(card,"Control title",L("手柄操作","Controller guide"),0,242,710,52,30,Ink);
+                void Row(int i, string action, string control)
+                {
+                    float y = 176-i*48;
+                    Label(card,"Action",action,-187,y,252,40,18,Teal,true);
+                    Label(card,"Control",control,112,y,408,40,18,Ink);
+                }
+                Row(0,L("走动","Move"),L("左摇杆，跟随视线方向","Left stick, relative to your view"));
+                Row(1,L("选取与交互","Use or select"),L("右手指向，扣动右扳机","Point and press the right trigger"));
+                Row(2,L("滚动与翻页","Scroll or turn pages"),L("右摇杆上下滚动，左右翻页","Right stick up/down or left/right"));
+                Row(3,L("书单与记忆背包","Books or backpack"),L("左手主键","Left primary button"));
+                Row(4,L("移到面前","Bring panel closer"),L("右手主键让书或面板回到正前方","Right primary to re-centre"));
+                Row(5,L("返回与暂停","Back or pause"),L("右手次键，演出中可跳过","Right secondary, also skips films"));
+                Row(6,L("挥剑与格挡","Strike or guard"),L("左扳机挥剑，右握把举盾","Left trigger or right grip"));
+                Row(7,L("技能 1 至 4","Skills 1 to 4"),L("按住左握把，右摇杆上、右、下、左","Hold left grip, flick right stick ↑ → ↓ ←"));
+                ActionButton(card,L("返回","Back"),0,-237,228,48,ShowLanguageSettings,Tone.Main,Symbol.Left,18);
+                return;
+            }
             if (!settingsBindings)
             {
                 if (player && player.Bindings) settingsBindings = player.Bindings;

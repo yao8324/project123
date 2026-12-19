@@ -22,12 +22,7 @@ namespace ArcaneArchive.UI
             var turn = view.transform.rotation;
             benchFacing = Quaternion.LookRotation(Vector3.ProjectOnPlane(terminal.bounds.center - eye, Vector3.up));
             seatYaw = seatPitch = 0;
-            for (float t = 0; !reducedMotion && t < 1; t += Time.unscaledDeltaTime/.48f)
-            {
-                view.transform.SetPositionAndRotation(Vector3.Lerp(from,eye,Ease(t)),Quaternion.Slerp(turn,benchFacing,Ease(t)));
-                yield return null;
-            }
-            view.transform.SetPositionAndRotation(eye,benchFacing);
+            yield return SeatTransition(from,turn,eye,benchFacing,true);
             seated = true;
             modal = seatMoving = false;
             if (destination == Stop.Lounge) destination = Stop.None;
@@ -40,8 +35,9 @@ namespace ArcaneArchive.UI
             var delta = Mouse.current?.delta.ReadValue() ?? Vector2.zero;
             seatYaw = Mathf.Clamp(seatYaw+delta.x*.092f,-102,102);
             seatPitch = Mathf.Clamp(seatPitch-delta.y*.092f,-55,62);
-            view.transform.rotation = benchFacing * Quaternion.Euler(seatPitch,seatYaw,0);
-            if (farewellDone)
+            if(!ArcaneArchive.Core.TrackedView.Active)view.transform.rotation = benchFacing * Quaternion.Euler(seatPitch,seatYaw,0);
+            if (spatial) SetPrompt(L("扳机阅读    左主键书单    右次键起身", "Trigger to read    Left primary for list    Right secondary to stand"));
+            else if (farewellDone)
                 SetPrompt(Time.unscaledTime < farewellRestUntil ? "" : L("左键续读    ·    Esc 起身", "Click to read    ·    Esc to stand"));
             else SetPrompt(lastRead < 0 ? L("阅读角     ·     B  书单      鼠标环视      Esc  起身", "Lounge   ·   B  List     Mouse  Look     Esc  Get up")
                 : (IsEnglish ? $"Click to read {BookTitle(lastRead)}     B  List     Esc  Get up" : $"左键续读《{BookTitle(lastRead)}》     B  书单      Esc  起身"));
@@ -51,6 +47,7 @@ namespace ArcaneArchive.UI
 
         private void LeaveLounge()
         {
+            if(ReleaseTrackedSeat())return;
             var facing = Quaternion.Euler(0,view.transform.eulerAngles.y,0);
             var eye = view.transform.position;
             var rotation = view.transform.rotation;
@@ -65,8 +62,7 @@ namespace ArcaneArchive.UI
                 SetPrompt(L("起身空间不足，请重试", "No room to stand. Try again."));
                 return;
             }
-            seated = false;
-            CloseCard();
+            StartCoroutine(RiseFromSeat(eye,rotation));
         }
     }
 }

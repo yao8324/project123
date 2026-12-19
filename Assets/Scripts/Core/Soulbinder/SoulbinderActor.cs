@@ -69,7 +69,19 @@ namespace ArcaneArchive.Soulbinder {
     }
    }
    Health-=damage;level.Ring(transform.position+Vector3.up*.06f,.55f,empowered?level.gold:level.cyan,.15f);
-   if(Health<=0){CancelAttack();level.Model.Remove(Index);gameObject.SetActive(false);}
+   if(Health<=0)
+   {
+    level.Model.Remove(Index);
+    if(attackWarning)attackWarning.enabled=false;
+    level.Release(Index);
+    gameObject.SetActive(false);
+    if(!ArcaneArchive.Core.WorldMergeSettings.ReducedMotion && level.Model.Phase==EncounterPhase.Combat)
+    {
+     foreach(var c in visual.GetComponentsInChildren<Collider>(true))c.enabled=false;
+     visual.SetParent(level.transform,true);
+     visual.gameObject.AddComponent<SoulRemnant>().Begin(level,Index,source);
+    }
+   }
   }
   internal void Interrupt(){if(Health<=0)return;CancelAttack();recovery=Mathf.Max(recovery,.5f);}
   void CancelAttack(){attacking=false;recoveringAttack=false;if(attackWarning)attackWarning.enabled=false;motion.Walk(0,0);level.Release(Index);if(agent&&agent.isOnNavMesh){agent.isStopped=true;agent.updatePosition=true;agent.updateRotation=true;}}

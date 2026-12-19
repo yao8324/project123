@@ -71,22 +71,18 @@ namespace ArcaneArchive.UI
             player.SetPoseOverride(true);
             var eye=lounge.bounds.center+Vector3.up*(lounge.bounds.size.y*.47f);
             benchFacing=Quaternion.LookRotation(Vector3.ProjectOnPlane(terminal.bounds.center-eye,Vector3.up));
-            view.transform.SetPositionAndRotation(eye,benchFacing);
-            heldBook=Instantiate(heldBookPrefab,view.transform);
+            if(!ArcaneArchive.Core.TrackedView.Active)view.transform.SetPositionAndRotation(eye,benchFacing);
+            CreateHeldVolume();
             var pose=heldBook.transform;
             pose.localScale=Vector3.one;
-            movingCover=pose.Find("Moving cover");
-            turningLeaf=pose.Find("Turning leaf");
-            leftHand=pose.Find("Left hand");
-            rightHand=pose.Find("Right hand");
-            movingCover.localRotation=Quaternion.Euler(0,CoverOpen,0);
-            UpdateGrip(1);
+            BindReadingRig(pose, -1);
+            SpreadVolume(pose,0);
             FitReadingView();
             yield return PlayFarewell();
             revisiting=false;
             destination=route;
             player.SetPoseOverride(false);
-            view.transform.SetPositionAndRotation(position,rotation);
+            if(!ArcaneArchive.Core.TrackedView.Active)view.transform.SetPositionAndRotation(position,rotation);
             ShowMemories();
         }
 

@@ -19,6 +19,7 @@ Shader "CloudMemory/Sunlit Archive"
    HLSLPROGRAM
    #pragma target 3.5
    #pragma vertex vert
+   #pragma multi_compile_instancing
    #pragma fragment frag
    #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
    TEXTURE2D(_Daylight); SAMPLER(sampler_Daylight);
@@ -27,10 +28,13 @@ Shader "CloudMemory/Sunlit Archive"
    CBUFFER_START(UnityPerMaterial)
     float _Part,_Origin,_Wing,_Chosen,_Morning,_Drift,_Reading;
    CBUFFER_END
-   struct A {float3 pos:POSITION;float3 n:NORMAL;float4 col:COLOR;};
-   struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 col:TEXCOORD2;};
+   struct A {float3 pos:POSITION;float3 n:NORMAL;float4 col:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+   struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 col:TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
    V vert(A a){
-    V o;o.p=TransformObjectToWorld(a.pos);o.pos=TransformWorldToHClip(o.p);
+    V o;
+    UNITY_SETUP_INSTANCE_ID(a);
+    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+    o.p=TransformObjectToWorld(a.pos);o.pos=TransformWorldToHClip(o.p);
     o.n=TransformObjectToWorldNormal(a.n);o.col=a.col.rgb;return o;
    }
    float rand2(float2 p){float3 v=frac(p.xyx*float3(.1031,.1030,.0973));v+=dot(v,v.yzx+33.33);return frac((v.x+v.y)*v.z);}
@@ -96,6 +100,7 @@ Shader "CloudMemory/Sunlit Archive"
     return lerp(face,ink,1-smoothstep(.036-aa,.036+aa,radius));
    }
    half4 frag(V i):SV_Target{
+    UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
     float3 p=i.p;p.z-=_Origin;
     float3 n=normalize(i.n),d=normalize(i.p-_WorldSpaceCameraPos),v=i.col;
     float lum=dot(v,float3(.26,.63,.11));
@@ -262,9 +267,27 @@ Shader "CloudMemory/Sunlit Archive"
     }
     if(k==4 && p.y>.93 && p.y<1.7) col=lerp(col,float3(.585,.38,.212)*grain(uv.yx),.72);
     if(k==8){
-     float stitch=abs(frac((p.y+.03)*7.5)-.5);
+     // Slub, edge piping and three shallow tufts in the chair's own frame.
+     // Filter stitch-level details out at a distance to avoid stereo shimmer.
+     float2 xz=p.xz-float2(3.34,-3);
+     float x=abs(dot(xz,float2(-.4713,.882))), z=dot(xz,float2(.882,.4713));
      float velvet=noise2(uv*86);
-     col*=.84+.18*velvet;
+     float aa=max(.0006,fwidth(p.y));
+     float seam=x>.4?.813:.587;
+     float piping=abs(p.y-seam);
+     float trim=(1-smoothstep(.003,.005+aa,piping))*(1-smoothstep(.006,.026,aa));
+     float around=x+z;
+     float dash=smoothstep(.22,.32,abs(frac(around*49)-.5))*(1-saturate(fwidth(around)*58));
+     float thread=1-smoothstep(.001,.002+aa,abs(p.y-seam+.012));
+     col*=.86+.14*velvet;
+     col*=1-.32*trim-.18*thread;
+     col+=float3(.068,.032,.009)*thread*dash;
+     float distanceToButton=length(float2(min(x,abs(x-.202)),p.y-1.084));
+     float front=(1-smoothstep(.27,.32,z))*(1-smoothstep(.31,.35,x));
+     float tuft=1-smoothstep(.013,.059,distanceToButton);
+     float button=1-smoothstep(.011,.014+aa,distanceToButton);
+     col*=1-front*(tuft*.42+button*.31);
+     col+=front*(1-smoothstep(.001,.003+aa,abs(distanceToButton-.014)))*float3(.25,.068,.012);
      emit+=float3(.103,.052,.015)*saturate(1-abs(dot(-d,n)))*velvet;
      if(p.y<.39)col=float3(.17,.08,.025);
     }

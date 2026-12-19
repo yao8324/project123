@@ -11,19 +11,23 @@ Shader "CloudMemory/WorldMerge/AnchorGlass"
             Cull Back
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float _Shell;
             CBUFFER_END
-            struct V { float4 pos:SV_POSITION; float3 normal:TEXCOORD0; float3 view:TEXCOORD1; float3 local:TEXCOORD2; };
-            V vert(float3 p:POSITION,float3 n:NORMAL)
+            struct V { float4 pos:SV_POSITION; float3 normal:TEXCOORD0; float3 view:TEXCOORD1; float3 local:TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
+            struct A { float3 p:POSITION; float3 n:NORMAL; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            V vert(A a)
             {
                 V o;
-                o.pos=TransformObjectToHClip(p);
-                o.normal=TransformObjectToWorldNormal(n);
-                o.view=GetWorldSpaceViewDir(TransformObjectToWorld(p));
-                o.local=p*2;
+                UNITY_SETUP_INSTANCE_ID(a);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.pos=TransformObjectToHClip(a.p);
+                o.normal=TransformObjectToWorldNormal(a.n);
+                o.view=GetWorldSpaceViewDir(TransformObjectToWorld(a.p));
+                o.local=a.p*2;
                 return o;
             }
             half4 frag(V i):SV_Target

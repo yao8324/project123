@@ -21,6 +21,8 @@ namespace ArcaneArchive.UI
             visor=iris.Find("Head");
             westArm=iris.Find("WestArm");
             eastArm=iris.Find("EastArm");
+            facePanel=visor.GetComponent<MeshRenderer>();
+            facePose=new MaterialPropertyBlock();
             headRest=visor.localRotation;
             westRest=westArm.localRotation;
             eastRest=eastArm.localRotation;
@@ -83,9 +85,74 @@ namespace ArcaneArchive.UI
             guideAim=goalDistance<3 ? focal : feet+tangent*2+Vector3.up*1.2f;
         }
 
+        MeshRenderer facePanel;
+        MaterialPropertyBlock facePose;
+        float lastBlink;
+        static readonly int Lids = Shader.PropertyToID("_Lids");
+
+        void AnimateEyes()
+        {
+            if (!facePanel || !iris.gameObject.activeInHierarchy) return;
+            float t = Mathf.Repeat(Time.unscaledTime, 11.7f);
+            float Blink(float start) => Ease(Mathf.InverseLerp(start,start+.073f,t))
+                * (1-Ease(Mathf.InverseLerp(start+.088f,start+.206f,t)));
+            float blink = reducedMotion ? 0 : Blink(2.91f)+Blink(6.38f)+Blink(6.73f)+Blink(10.86f);
+            if (Mathf.Approximately(blink,lastBlink)) return;
+            lastBlink = blink;
+            facePose.SetFloat(Lids, blink);
+            facePanel.SetPropertyBlock(facePose);
+        }
+
+        // Aim the imported rigid mitt from its shoulder pivot. The measured palm
+        // centre is offset from the wrist along both the forearm and the thumb.
+        static Quaternion SupportJournal(int side, Transform shoulder, Quaternion rest, Vector3 target)
+        {
+            var palm = new Vector3(.064f*side,-.324f,-.053f);
+            return Quaternion.FromToRotation(palm,target-shoulder.localPosition) * rest;
+        }
+
+        private Transform guideBook, guideLeaf;
+        private float glance, gesture;
+        private void BrowseShelf(Transform target, Vector3 spot)
+        {
+            if (!guideBook && daylight)
+            {
+                guideBook=Detail(iris,"IRIS field journal",17,false,b=>DrawBook(b,false));
+                guideBook.localScale=Vector3.one*.147f;
+                guideLeaf=Detail(guideBook,"Journal leaf",17,false,b=>
+                    b.Beam(new Vector3(.38f,0,0),new Vector3(.76f,.014f,1.09f),new Color(1,.89f,.68f)));
+                guideLeaf.localPosition=new Vector3(0,.17f,0);
+            }
+            iris.gameObject.SetActive(true);
+            float time=Time.unscaledTime;
+            float turn=Ease(Mathf.InverseLerp(2.1f,2.89f,time%5.6f));
+            float flick=Mathf.Sin(turn*Mathf.PI);
+            float glanceUp=Ease(Mathf.InverseLerp(.5f,.94f,Mathf.Sin(time*1.12f)));
+            iris.position=spot+Vector3.up*Mathf.Sin(time*1.7f)*.021f;
+            iris.rotation=Quaternion.LookRotation(Vector3.ProjectOnPlane(iris.position-target.position,Vector3.up));
+            iris.localScale=Vector3.one*.74f;
+            visor.localRotation=Quaternion.Euler(-26+24*glanceUp-4*flick,8*Mathf.Sin(time*1.5f),3*flick)*headRest;
+            if (!guideBook) return;
+            guideBook.gameObject.SetActive(true);
+            guideBook.localPosition = new Vector3(0, -.132f+.007f*flick, -.276f);
+            guideBook.localRotation = Quaternion.Euler(-13,0,2*flick);
+            Vector3 Support(int side) => guideBook.localPosition
+                + guideBook.localRotation * new Vector3(side*.121f, .012f, -.025f);
+            westArm.localRotation = SupportJournal(-1,westArm,westRest,Support(-1));
+            // Hold the lower corner, lift at the outer edge and let go before
+            // the sheet reaches the left hand.
+            float reach = Mathf.Sin(Mathf.PI*Ease(Mathf.InverseLerp(0,.78f,turn)));
+            var contact = Support(1)+new Vector3(.018f,.093f,-.032f)*reach;
+            eastArm.localRotation = SupportJournal(1,eastArm,eastRest,contact);
+            guideLeaf.localRotation=Quaternion.Euler(0,0,Mathf.Lerp(43,137,turn));
+            guideLeaf.gameObject.SetActive(turn>0 && turn<1);
+        }
+
         private void AnimateDocent(bool visible)
         {
             if(!iris) return;
+            if(guideBook && guideBook.gameObject.activeSelf && (visible || modal || seated || seatMoving || handlingBook || !guided || cleanShot || reducedMotion))
+                guideBook.gameObject.SetActive(false);
             visible=visible && guided && destination!=Stop.None && trail.Count>=2;
             if(!visible)
             {
@@ -93,14 +160,12 @@ namespace ArcaneArchive.UI
                     destination==Stop.None && bookObjects.Count>0 && !reducedMotion)
                 {
                     var target=bookObjects[Mathf.Clamp(lastRead,0,bookObjects.Count-1)].transform;
-                    var spot=target.position+(-target.forward)*.68f+Vector3.up*.23f;
+                    var spot=target.position-target.forward*.68f+Vector3.up*.23f
+                        +Vector3.right*(target.position.x<0?.49f:-.49f);
                     float distance=Vector3.Distance(view.transform.position,spot);
                     if(distance>1.25f && distance<6 && !Physics.CheckSphere(spot,.14f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                     {
-                        iris.gameObject.SetActive(true);
-                        iris.position=spot+Vector3.up*Mathf.Sin(Time.unscaledTime*1.7f)*.026f;
-                        iris.rotation=Quaternion.LookRotation(target.position-iris.position);
-                        iris.localScale=Vector3.one*.74f;
+                        BrowseShelf(target,spot);
                         return;
                     }
                 }
@@ -139,14 +204,22 @@ namespace ArcaneArchive.UI
                 iris.rotation=Quaternion.Slerp(iris.rotation,Quaternion.LookRotation(-look),1-Mathf.Exp(-dt*6.4f));
             float beat=reducedMotion ? 0:Mathf.Sin(now*2.7f);
             float pitch=Mathf.Clamp(toPlayer.y*8,-12,12);
-            visor.localRotation=Quaternion.Euler(pitch+beat*2,beat*5,beat*2)*headRest;
+            float turnToPlayer=Mathf.Clamp(Vector3.SignedAngle(-iris.forward,Vector3.ProjectOnPlane(toPlayer,Vector3.up),Vector3.up),-36,36);
+            float lookBack=moveGuide && !reducedMotion ? Ease(Mathf.InverseLerp(.47f,.93f,Mathf.Sin((now-departure)*1.86f))) : 0;
+            glance=Mathf.Lerp(glance,turnToPlayer*lookBack,1-Mathf.Exp(-dt*7));
+            visor.localRotation=Quaternion.Euler(pitch+beat*2-5*gesture,glance+beat*4,beat*2)*headRest;
             float side=Vector3.Dot(iris.right,guideAim-iris.position);
-            float wave=!reducedMotion && now-waveTime<1.55f ? 110+Mathf.Sin((now-waveTime)*9)*17 : 0;
+            float greeting = now-waveTime;
+            float wave = reducedMotion ? 0 : (110+Mathf.Sin(greeting*9)*17)
+                * Ease(greeting/.28f) * (1-Ease(Mathf.InverseLerp(1.19f,1.67f,greeting)));
             bool point=goalDistance<3.6f && !moveGuide;
-            float left=point && side<0 ? 72 : 4;
-            float right=point && side>=0 ? 72 : 4;
-            westArm.localRotation=Quaternion.Slerp(westArm.localRotation,Quaternion.Euler(12+beat*4,0,-left)*westRest,dt*8);
-            eastArm.localRotation=Quaternion.Slerp(eastArm.localRotation,Quaternion.Euler(16-beat*4,0,Mathf.Max(right,wave))*eastRest,dt*8);
+            gesture=Mathf.MoveTowards(gesture,point?1:0,dt*3.8f);
+            float lift=68+Mathf.Clamp((guideAim.y-iris.position.y)*22,-22,20);
+            float left=4+(side<0 ? lift*Ease(gesture) : 0);
+            float right=4+(side>=0 ? lift*Ease(gesture) : 0);
+            float follow=1-Mathf.Exp(-dt*9);
+            westArm.localRotation=Quaternion.Slerp(westArm.localRotation,Quaternion.Euler(12+beat*4,0,-left)*westRest,follow);
+            eastArm.localRotation=Quaternion.Slerp(eastArm.localRotation,Quaternion.Euler(16-beat*4,0,Mathf.Max(right,wave))*eastRest,follow);
         }
     }
 }

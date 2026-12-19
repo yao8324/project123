@@ -55,24 +55,25 @@ namespace ArcaneArchive.Player
             Guarding=false;
             var bindings=player.Bindings;
             if(!bindings || !player.GameplayInputEnabled || !player.CursorIsLocked || bindings.SuppressInputThisFrame)return;
-            var fire=bindings.AttackAction;var absorb=bindings.AbsorbAction;
-            if(!absorb.IsPressed())guardReleaseRequired=false;
-            if(waitForRelease){if(!fire.IsPressed() && !absorb.IsPressed())waitForRelease=false;return;}
-            if(melee && absorb.IsPressed() && melee.CanGuard)melee.CancelRecoveryForGuard();
-            if(absorb.WasPressedThisFrame() && (!melee || melee.CanGuard))
+            bool attacking=bindings.AttackAction.IsPressed() || TrackedView.AttackHeld;
+            bool blocking=bindings.AbsorbAction.IsPressed() || TrackedView.GuardHeld;
+            if(!blocking)guardReleaseRequired=false;
+            if(waitForRelease){if(!attacking && !blocking)waitForRelease=false;return;}
+            if(melee && blocking && melee.CanGuard)melee.CancelRecoveryForGuard();
+            if((bindings.AbsorbAction.WasPressedThisFrame() || TrackedView.GuardStarted) && (!melee || melee.CanGuard))
             {
                 TryAbsorb();
                 if(melee && encounter.CanFight && !GuardBroken && !guardReleaseRequired && Guard>0 && parryCooldown<=0)
                 {parryRemaining=melee.loadout.parryWindow;parryCooldown=.65f;}
             }
-            if(absorb.IsPressed() && !GuardBroken && !guardReleaseRequired && Guard<=0)BreakGuard();
-            Guarding=encounter.CanFight && melee && melee.CanGuard && absorb.IsPressed() && !GuardBroken && !guardReleaseRequired && Guard>0;
+            if(blocking && !GuardBroken && !guardReleaseRequired && Guard<=0)BreakGuard();
+            Guarding=encounter.CanFight && melee && melee.CanGuard && blocking && !GuardBroken && !guardReleaseRequired && Guard>0;
             if(Guarding)
             {
                 melee.DrainStamina(encounter.Definition.guardHoldDrain*dt);
                 if(Guard<=0)BreakGuard();
             }
-            if(melee)melee.ReadInput();else if(fire.IsPressed() && !Guarding)TryFire();
+            if(melee)melee.ReadInput();else if(attacking && !Guarding)TryFire();
         }
         public bool TryFire()
         {

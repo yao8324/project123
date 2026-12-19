@@ -8,12 +8,13 @@ Shader "CloudMemory/Archive mist"
      Cull Off ZWrite Off
      HLSLPROGRAM
      #pragma vertex vert
+     #pragma multi_compile_instancing
      #pragma fragment frag
      #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
      float _Open,_Motion;
-     struct App {float3 pos:POSITION;float2 uv:TEXCOORD0;};
-     struct Vary {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;};
-     Vary vert(App v){ Vary o;o.pos=TransformObjectToHClip(v.pos);o.uv=v.uv;return o; }
+     struct App {float3 pos:POSITION;float2 uv:TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
+     struct Vary {float4 pos:SV_POSITION;float2 uv:TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
+     Vary vert(App v){ Vary o; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);o.pos=TransformObjectToHClip(v.pos);o.uv=v.uv;return o; }
      float hash21(float2 p) {
          float3 q=frac(float3(p.xyx)*float3(.1021,.1137,.0973));
          q+=dot(q,q.yzx+33.33);

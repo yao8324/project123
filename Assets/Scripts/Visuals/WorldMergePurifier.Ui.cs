@@ -63,6 +63,7 @@ namespace ArcaneArchive.Visuals
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.matchWidthOrHeight = 0.5f;
+            ArcaneArchive.UI.TrackedSurface.Attach(canvas,view,()=>inspectOpen || backpackOpen);
             uiCanvas = canvasGo;
             var cv = (RectTransform)canvasGo.transform;
 
@@ -149,15 +150,15 @@ namespace ArcaneArchive.Visuals
             inspectImage.color = Color.white;
 
             var well = MakePanel(frame.transform, "Well caption", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-240, -256), new Vector2(420, 26), new Color(0, 0, 0, 0), false);
-            MakeText(well.transform, "Well hint", WorldMergePurifyConfig.Pick("拖动旋转  ·  滚轮缩放  ·  查看正背面细节", "Drag to rotate  ·  Scroll to zoom  ·  View front and back"), 15, Muted, false, TextAlignmentOptions.Center, Vector2.zero, new Vector2(420, 26));
+            MakeText(well.transform, "Well hint", TrackedView.Active ? WorldMergePurifyConfig.Pick("右摇杆旋转，查看正背面","Rotate with right stick to see both sides") : WorldMergePurifyConfig.Pick("拖动旋转  ·  滚轮缩放  ·  查看正背面细节", "Drag to rotate  ·  Scroll to zoom  ·  View front and back"), 15, Muted, false, TextAlignmentOptions.Center, Vector2.zero, new Vector2(420, 26));
 
             MakeText(frame.transform, "Memory caption", WorldMergePurifyConfig.Pick("一段被污染夺走的记忆", "A memory taken by the corruption"), 16, Brass, false, TextAlignmentOptions.MidlineLeft, new Vector2(238, 178), new Vector2(430, 24));
             inspectMemory = MakeText(frame.transform, "Memory line", "", 22, Paper, false, TextAlignmentOptions.TopLeft, new Vector2(238, 108), new Vector2(430, 114));
             inspectHint = MakeText(frame.transform, "Inspect hint", "", 16, Muted, false, TextAlignmentOptions.TopLeft, new Vector2(238, -46), new Vector2(430, 78));
 
-            MakeButton(frame.transform, "Collect", WorldMergePurifyConfig.Pick("收进记忆背包  F", "Store in backpack  F"), new Vector2(122, -176), new Vector2(222, 50),
+            MakeButton(frame.transform, "Collect", TrackedView.Active ? WorldMergePurifyConfig.Pick("收进记忆背包","Store in backpack") : WorldMergePurifyConfig.Pick("收进记忆背包  F", "Store in backpack  F"), new Vector2(122, -176), new Vector2(222, 50),
                 new Color(0.72f, 0.56f, 0.32f, 1f), new Color(0.86f, 0.7f, 0.44f, 1f), Ink, true, CollectInspect);
-            MakeButton(frame.transform, "Cancel", WorldMergePurifyConfig.Pick("取消  Esc", "Cancel  Esc"), new Vector2(356, -176), new Vector2(222, 50),
+            MakeButton(frame.transform, "Cancel", TrackedView.Active ? WorldMergePurifyConfig.Pick("取消","Cancel") : WorldMergePurifyConfig.Pick("取消  Esc", "Cancel  Esc"), new Vector2(356, -176), new Vector2(222, 50),
                 new Color(0.2f, 0.17f, 0.14f, 1f), new Color(0.3f, 0.25f, 0.19f, 1f), Paper, false, () => CloseInspect());
 
             inspectPanel.SetActive(false);
@@ -183,9 +184,9 @@ namespace ArcaneArchive.Visuals
             backpackRows.sizeDelta = new Vector2(700, 320);
 
             MakeText(frame.transform, "Backpack hint",
-                WorldMergePurifyConfig.Pick("点击碎片设为「已选」。关闭后靠近对应书架并瞄准，按 E 净化。", "Click a shard to select it. Close this panel, aim at the matching shelf and press E to purify."),
+                TrackedView.Active ? WorldMergePurifyConfig.Pick("用扳机选中碎片。关闭背包，靠近对应书架，瞄准后扣动扳机净化。","Select a shard with the trigger. Close the backpack, approach its shelf, aim and press the trigger.") : WorldMergePurifyConfig.Pick("点击碎片设为「已选」。关闭后靠近对应书架并瞄准，按 E 净化。", "Click a shard to select it. Close this panel, aim at the matching shelf and press E to purify."),
                 17, Muted, false, TextAlignmentOptions.Top, new Vector2(0, -180), new Vector2(700, 60));
-            MakeButton(frame.transform, "Backpack close", WorldMergePurifyConfig.Pick("关闭  Tab", "Close  Tab"), new Vector2(0, -238), new Vector2(220, 42),
+            MakeButton(frame.transform, "Backpack close", TrackedView.Active ? WorldMergePurifyConfig.Pick("关闭","Close") : WorldMergePurifyConfig.Pick("关闭  Tab", "Close  Tab"), new Vector2(0, -238), new Vector2(220, 42),
                 new Color(0.2f, 0.17f, 0.14f, 1f), new Color(0.3f, 0.25f, 0.19f, 1f), Paper, false, () => CloseBackpack());
 
             backpackPanel.SetActive(false);
@@ -207,7 +208,7 @@ namespace ArcaneArchive.Visuals
             }
             if (hudBackpack)
             {
-                hudBackpack.text = WorldMergePurifyConfig.Pick("记忆背包  [Tab]", "Backpack  [Tab]");
+                hudBackpack.text = TrackedView.Active ? WorldMergePurifyConfig.Pick("背包  [左主键]","Bag [Left primary]") : WorldMergePurifyConfig.Pick("记忆背包  [Tab]", "Backpack  [Tab]");
                 hudBackpackIcon.text = "×" + WorldMergeProgress.CollectedCount;
             }
             if (hudBackpackIconImage)
@@ -461,6 +462,8 @@ namespace ArcaneArchive.Visuals
             camGo.transform.localPosition = new Vector3(0f, 0f, -InspectDistance);
             camGo.transform.localRotation = Quaternion.identity;
             inspectCam = camGo.AddComponent<Camera>();
+            inspectCam.stereoTargetEye = StereoTargetEyeMask.None;
+            inspectCam.GetUniversalAdditionalCameraData().allowXRRendering=false;
             inspectCam.clearFlags = CameraClearFlags.SolidColor;
             inspectCam.backgroundColor = new Color(0.03f, 0.037f, 0.07f, 1f);
             inspectCam.cullingMask = 1 << InspectLayer;

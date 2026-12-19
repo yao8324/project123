@@ -44,7 +44,7 @@ namespace ArcaneArchive.Visuals.Editor
                 var existing=GameObject.Find("R3_Atmosphere");if(existing)Object.DestroyImmediate(existing);
                 var root=new GameObject("R3_Atmosphere");
                 var source=AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Art/MilanLibraryV6/Settings/MilanV6_URP.asset");
-                var pipe=Object.Instantiate(source);pipe.name="R3 Sanctuary URP";pipe.renderScale=1;pipe.msaaSampleCount=4;pipe.shadowDistance=80;pipe.supportsHDR=true;
+                var pipe=Object.Instantiate(source);pipe.name="R3URP";pipe.renderScale=1;pipe.msaaSampleCount=4;pipe.shadowDistance=80;pipe.supportsHDR=true;
                 var settings=new SerializedObject(pipe);settings.FindProperty("m_ReflectionProbeBlending").boolValue=true;settings.FindProperty("m_ReflectionProbeBoxProjection").boolValue=true;settings.FindProperty("m_AdditionalLightsPerObjectLimit").intValue=8;settings.ApplyModifiedPropertiesWithoutUndo();pipe=Save(pipe,Root+"/Lighting/R3URP.asset");
                 GraphicsSettings.defaultRenderPipeline=pipe;QualitySettings.renderPipeline=pipe;
                 var owner=root.AddComponent<KnightSanctuaryLighting>();owner.pipeline=pipe;

@@ -21,8 +21,9 @@ namespace ArcaneArchive.Visuals
         Subject subject;
         Action<float> pose;
         Action finished;
-        Vector3 cameraPosition, bossPosition, bossScale, approach;
-        Quaternion cameraRotation, bossRotation;
+        Vector3 cameraPosition, bossPosition, approach;
+        SoulVeil veil;
+        Quaternion cameraRotation;
         float fieldOfView, elapsed;
         LineRenderer[] traces;
         bool cameraMoved;
@@ -44,8 +45,6 @@ namespace ArcaneArchive.Visuals
             cameraRotation = view.transform.localRotation;
             fieldOfView = view.fieldOfView;
             bossPosition = boss.position;
-            bossRotation = boss.rotation;
-            bossScale = boss.localScale;
             approach = Vector3.ProjectOnPlane(view.transform.position - bossPosition, Vector3.up).normalized;
             if (approach.sqrMagnitude < .01f) approach = -Vector3.forward;
 
@@ -93,7 +92,7 @@ namespace ArcaneArchive.Visuals
             pose?.Invoke(dt * Mathf.SmoothStep(.02f, 1, elapsed / .42f));
             SampleFinale(progress);
             SampleBoss(progress);
-            SampleCamera(progress);
+            if(!ArcaneArchive.Core.TrackedView.Active)SampleCamera(progress);
             SampleTraces(progress);
             if (progress >= 1) Complete();
         }
@@ -102,11 +101,18 @@ namespace ArcaneArchive.Visuals
         {
             if (subject == Subject.Soulbinder)
             {
-                float release = Ease(progress, .34f, .74f);
-                float recoil = Mathf.Sin(Mathf.Clamp01(progress / .28f) * Mathf.PI);
-                boss.SetPositionAndRotation(bossPosition + Vector3.up * (.2f * recoil + 1.6f * release),
-                    bossRotation * Quaternion.Euler(-19 * recoil, 28 * release, 15 * release));
-                boss.localScale = bossScale * Mathf.Lerp(1, .02f, release);
+                float fall=Ease(progress,.24f,.63f);
+                float recoil=Mathf.Sin(Ease(progress,0,.28f)*Mathf.PI);
+                Tilt("Chest",-16*recoil+31*fall,boss.right);
+                Tilt("Head",-12*recoil+24*Ease(progress,.32f,.56f),boss.right);
+                Tilt("FrontCloth",-18*fall,boss.right);
+                Tilt("BackCloth",22*Ease(progress,.34f,.65f),boss.right);
+                boss.position=bossPosition+Vector3.up*(.12f*recoil-.28f*fall);
+                if(progress>.36f)
+                {
+                    veil ??= new SoulVeil(boss);
+                    veil.Sample(Ease(progress,.36f,.82f));
+                }
             }
         }
 
@@ -135,8 +141,8 @@ namespace ArcaneArchive.Visuals
                     break;
                 default:
                     height=2.18f-.68f*Ease(progress,.2f,.75f);
-                    yaw=Mathf.Lerp(-14,9,move);
-                    distance=7.25f+2.5f*move;
+                    yaw=Mathf.Lerp(-10,32,move);
+                    distance=7.25f+1.52f*move;
                     lift=-1.24f+1.58f*move;
                     fov=51-6*move;
                     break;
@@ -193,6 +199,7 @@ namespace ArcaneArchive.Visuals
 
         void OnGUI()
         {
+            if(ArcaneArchive.Core.TrackedView.Active)return;
             var matrix = GUI.matrix;
             var color = GUI.color;
             GUI.matrix = Matrix4x4.identity;
@@ -221,9 +228,12 @@ namespace ArcaneArchive.Visuals
 
         void RestoreCamera()
         {
+            if(subject==Subject.Soulbinder && boss && elapsed>0)boss.position=bossPosition;
+            elapsed=0;
+            veil?.Release();veil=null;
             RestoreFinale();
             if(weapon){weapon.SetActive(true);weapon=null;}
-            if (!cameraMoved || !view) return;
+            if (!cameraMoved || !view || ArcaneArchive.Core.TrackedView.Active) return;
             view.transform.SetLocalPositionAndRotation(cameraPosition, cameraRotation);
             view.fieldOfView = fieldOfView;
             cameraMoved = false;

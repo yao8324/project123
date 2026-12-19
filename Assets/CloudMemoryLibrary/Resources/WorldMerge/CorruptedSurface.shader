@@ -17,14 +17,15 @@ Shader "CloudMemory/WorldMerge/CorruptedSurface"
             Cull Off
             HLSLPROGRAM
             #pragma vertex vert
+            #pragma multi_compile_instancing
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
             float4 _BaseColor, _BaseColor2, _VeinColor;
             float _Corruption, _Emission, _GoldVein;
             CBUFFER_END
-            struct A { float4 pos:POSITION; float3 normal:NORMAL; float4 color:COLOR; };
-            struct V { float4 pos:SV_POSITION; float3 wpos:TEXCOORD0; float3 n:TEXCOORD1; float3 col:TEXCOORD2; };
+            struct A { float4 pos:POSITION; float3 normal:NORMAL; float4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct V { float4 pos:SV_POSITION; float3 wpos:TEXCOORD0; float3 n:TEXCOORD1; float3 col:TEXCOORD2; UNITY_VERTEX_OUTPUT_STEREO };
 
             float hash31(float3 p) { p = frac(p * 0.1031); p += dot(p, p.yzx + 33.33); return frac((p.x + p.y) * p.z); }
             float noise3(float3 p)
@@ -52,6 +53,8 @@ Shader "CloudMemory/WorldMerge/CorruptedSurface"
             V vert(A a)
             {
                 V o;
+                UNITY_SETUP_INSTANCE_ID(a);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
                 o.wpos = TransformObjectToWorld(a.pos.xyz);
                 o.pos = TransformWorldToHClip(o.wpos);
                 o.n = TransformObjectToWorldNormal(a.normal);
@@ -61,6 +64,7 @@ Shader "CloudMemory/WorldMerge/CorruptedSurface"
 
             half4 frag(V i) : SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 n = normalize(i.n);
                 float3 V = normalize(_WorldSpaceCameraPos - i.wpos);
                 float up = saturate(n.y * 0.5 + 0.5);

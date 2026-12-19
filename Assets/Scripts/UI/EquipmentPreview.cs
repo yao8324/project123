@@ -20,7 +20,7 @@ namespace ArcaneArchive.UI
             studio=new GameObject("Equipment display studio");studio.transform.position=new Vector3(0,-500,0);
             turntable=new GameObject("Sword and shield display").transform;turntable.SetParent(studio.transform,false);
             var sword=Instantiate(data.swordPrefab,turntable);sword.transform.localPosition=new Vector3(-.25f,-.36f,0);
-            var shield=Instantiate(data.shieldPrefab,turntable);shield.transform.localPosition=new Vector3(.29f,-.02f,0);
+            var shield=Instantiate(data.shieldPrefab,turntable);ArcaneArchive.Visuals.VeiledEyeLiner.Fit(shield.transform);shield.transform.localPosition=new Vector3(.29f,-.02f,0);
             foreach(var t in studio.GetComponentsInChildren<Transform>())t.gameObject.layer=layer;
             foreach(var r in studio.GetComponentsInChildren<Renderer>())
             {
@@ -37,6 +37,7 @@ namespace ArcaneArchive.UI
             cameraObject.transform.localPosition=new Vector3(0,.18f,-2.45f);cameraObject.transform.LookAt(studio.transform.position+Vector3.up*.16f);
             var camera=cameraObject.AddComponent<Camera>();camera.fieldOfView=32;camera.nearClipPlane=.1f;camera.farClipPlane=5;
             camera.cullingMask=1<<layer;camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.085f,.071f,.080f);
+            camera.GetUniversalAdditionalCameraData().allowXRRendering=false;
             camera.GetUniversalAdditionalCameraData().renderPostProcessing=false;
             texture=new RenderTexture(640,720,24,RenderTextureFormat.ARGB32){name="Live equipment preview"};texture.Create();camera.targetTexture=texture;
             GetComponent<RawImage>().texture=texture;
@@ -50,6 +51,16 @@ namespace ArcaneArchive.UI
             var light=go.AddComponent<Light>();light.type=LightType.Point;light.color=color;light.intensity=intensity;light.range=4;light.cullingMask=1<<layer;light.shadows=LightShadows.None;
         }
         public void OnDrag(PointerEventData data){yaw-=data.delta.x*.45f;if(turntable)turntable.localRotation=Quaternion.Euler(0,yaw,0);}
+        void Update()
+        {
+            if (!TrackedView.Active || !turntable) return;
+            var owner=GetComponentInParent<Canvas>();
+            if (!owner || !owner.worldCamera) return;
+            float turn=TrackedView.Sample(owner.worldCamera).Navigate.x;
+            if (Mathf.Abs(turn)<.2f) return;
+            yaw-=turn*140*Mathf.Min(Time.unscaledDeltaTime,.05f);
+            turntable.localRotation=Quaternion.Euler(0,yaw,0);
+        }
         void OnDisable(){if(studio)studio.SetActive(false);}
         void OnDestroy(){foreach(var material in displayMaterials)if(material)Destroy(material);if(studio)Destroy(studio);if(texture){texture.Release();Destroy(texture);}}
     }

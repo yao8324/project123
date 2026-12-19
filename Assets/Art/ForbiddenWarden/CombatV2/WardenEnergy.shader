@@ -17,14 +17,15 @@ Shader "Arcane Archive/Warden Energy"
             Cull Off
             HLSLPROGRAM
             #pragma vertex Vert
+            #pragma multi_compile_instancing
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 half4 _VeilColor, _RimColor;
                 float _Strength, _Clock;
             CBUFFER_END
-            struct Attributes { float4 positionOS:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; };
-            struct Varyings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; };
+            struct Attributes { float4 positionOS:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_OUTPUT_STEREO };
             float Hash(float2 p) { return frac(sin(dot(p,float2(127.1,311.7)))*43758.5453); }
             float Noise(float2 p)
             {
@@ -33,10 +34,14 @@ Shader "Arcane Archive/Warden Energy"
             }
             Varyings Vert(Attributes v)
             {
-                Varyings o;o.positionCS=TransformObjectToHClip(v.positionOS.xyz);o.uv=v.uv;o.color=v.color;return o;
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionCS=TransformObjectToHClip(v.positionOS.xyz);o.uv=v.uv;o.color=v.color;return o;
             }
             half4 Frag(Varyings i):SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float u=i.uv.x,v=i.uv.y;
                 float n=Noise(float2(u*64-_Clock*2,v*9));
                 float fine=Noise(float2(u*190+_Clock*3,v*22));

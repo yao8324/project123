@@ -24,21 +24,26 @@ Shader "Arcane Archive/Rift Filament"
             Cull Off
             HLSLPROGRAM
             #pragma vertex Vert
+            #pragma multi_compile_instancing
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            struct Attributes { float4 positionOS:POSITION; float2 uv:TEXCOORD0; float4 color:COLOR; };
-            struct Varyings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; };
+            struct Attributes { float4 positionOS:POSITION; float2 uv:TEXCOORD0; float4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Varyings { float4 positionCS:SV_POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; UNITY_VERTEX_OUTPUT_STEREO };
             CBUFFER_START(UnityPerMaterial)
                 half4 _Tint, _Core;
                 float _Strength, _Reveal, _Fade, _Phase, _Mode, _DstBlend;
             CBUFFER_END
             Varyings Vert(Attributes v)
             {
-                Varyings o;o.positionCS=TransformObjectToHClip(v.positionOS.xyz);
+                Varyings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                o.positionCS=TransformObjectToHClip(v.positionOS.xyz);
                 o.uv=v.uv;o.color=v.color;return o;
             }
             half4 Frag(Varyings i):SV_Target
             {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float edge=saturate(1-abs(i.uv.y*2-1));
                 float growth=1-smoothstep(_Reveal-.12,_Reveal+.02,i.uv.x);
                 float flow=.82+.18*sin(i.uv.x*28-_Phase*7+i.color.r*9);

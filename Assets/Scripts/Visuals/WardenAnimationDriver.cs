@@ -29,6 +29,10 @@ namespace ArcaneArchive.Visuals
         int current=-1;
         float clock,deathTime,blendAge,blendDuration,moveHold,hitRecoil;
         Transform chest,head;
+        readonly Transform[] hems=new Transform[8];
+        readonly Quaternion[] hemPose=new Quaternion[8];
+        bool hemApplied;
+        Vector3 clothLag;
         public void ReactToHit(){hitRecoil=.12f;}
         Vector3 lastPosition,meleeCenter;
         float meleeReach;
@@ -68,12 +72,22 @@ namespace ArcaneArchive.Visuals
                 meleeVfx=go.AddComponent<WardenMeleeVfx>();
                 meleeVfx.Initialize(meleeSurfaceMaterial?meleeSurfaceMaterial:meleeTrailMaterial,meleeTrailMaterial,meleeParticleMaterial);
             }
-            foreach(var bone in animator.GetComponentsInChildren<Transform>()){if(bone.name=="chest")chest=bone;if(bone.name=="head")head=bone;}
+            foreach(var bone in animator.GetComponentsInChildren<Transform>())
+            {
+                if(bone.name=="chest")chest=bone;
+                if(bone.name=="head")head=bone;
+                if(bone.name.StartsWith("hem0",StringComparison.Ordinal) && bone.name.Length==5)
+                {
+                    int i=bone.name[4]-'0';
+                    if(i>=0 && i<hems.Length)hems[i]=bone;
+                }
+            }
         }
         public void ResetPose()
         {
             Initialize();current=-1;clock=deathTime=blendAge=moveHold=hitRecoil=0;lastState=BossEncounter.State.Inactive;lastPosition=transform.position;
             if(!graph.IsValid())return;
+            clothLag=Vector3.zero;
             if(meleeVfx)meleeVfx.ResetEffect();
             Array.Clear(weights,0,weights.Length);Array.Clear(times,0,times.Length);
             Present(0,1,0,BossEncounter.State.Intro,0,1);
@@ -82,7 +96,12 @@ namespace ArcaneArchive.Visuals
         {
             Initialize();if(!graph.IsValid())return;
             clock+=dt;
-            float speed=dt>0?(transform.position-lastPosition).magnitude/dt:0;
+            Vector3 displacement=transform.position-lastPosition;
+            float speed=dt>0?displacement.magnitude/dt:0;
+            // A blink is a cut. Only continuous translation can pull the skirt behind the body.
+            if(displacement.sqrMagnitude>2.25f)clothLag=Vector3.zero;
+            else if(dt>0)
+                clothLag=Vector3.Lerp(clothLag,Vector3.ClampMagnitude(-displacement/dt,6),1-Mathf.Exp(-8*dt));
             lastPosition=transform.position;
             moveHold=speed>.08f?.16f:Mathf.Max(0,moveHold-dt);
             if(state==BossEncounter.State.Won){if(lastState!=state)deathTime=0;deathTime+=dt;}
@@ -121,7 +140,23 @@ namespace ArcaneArchive.Visuals
             float blend=blendDuration<=0?1:Mathf.SmoothStep(0,1,Mathf.Clamp01(blendAge/blendDuration));
             for(int i=0;i<clips.Length;i++)
             {weights[i]=Mathf.Lerp(origins[i],i==current?1:0,blend);mixer.SetInputWeight(i,weights[i]);}
+            if(hemApplied)
+                for(int i=0;i<hems.Length;i++)if(hems[i])hems[i].localRotation=hemPose[i];
             graph.Evaluate(0);lastState=state;
+            hemApplied=!WorldMergeSettings.ReducedMotion;
+            if(hemApplied)
+            {
+                for(int i=0;i<hems.Length;i++)
+                {
+                    var hem=hems[i];
+                    if(!hem)continue;
+                    hemPose[i]=hem.localRotation;
+                    var axis=Vector3.Cross(Vector3.down,clothLag);
+                    float ripple=Mathf.Sin(clock*2.35f+i*.7854f)*(state==BossEncounter.State.Won?.28f:1.4f);
+                    hem.rotation=Quaternion.AngleAxis(axis.magnitude*1.8f,axis)*hem.rotation;
+                    hem.localRotation*=Quaternion.Euler(ripple,0,ripple*.4f);
+                }
+            }
             // The graph restores the skeletal pose before this small additive response.
             // It never moves the gameplay root or changes the weapon grip.
             if(hitRecoil>0)
