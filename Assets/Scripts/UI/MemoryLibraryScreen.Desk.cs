@@ -35,11 +35,27 @@ namespace ArcaneArchive.UI
         private TMP_Text scrollHint;
         private bool LibraryFull => personalCollection && books.Length >= ImportLimit;
 
+        private void OpenClipboard(float width, float height)
+        {
+            OpenPanel(new Vector2(width - 6, height - 6));
+            Grain(Box(card, "Board", 0, 0, width, height, new Color32(190, 174, 158, 255), true), true);
+            Box(card, "Paper edge", 0, -4, width - 44, height - 36, new Color32(123, 111, 99, 255));
+            Grain(Box(card, "Visitor register", 0, 0, width - 44, height - 36, Sheet));
+            float top = height * .5f;
+            Box(card, "Clip shadow", 0, top - 31, 194, 34, new Color32(68, 55, 40, 88), true);
+            Box(card, "Clamp", 0, top - 9, 66, 66, Ink, true);
+            Box(card, "Hole", 0, top + 8, 12, 12, Sheet, true);
+            Box(card, "Spring", 0, top - 23, 190, 32, Ink, true);
+            Box(card, "Chrome", 0, top - 31, 186, 3, Line);
+            Rivet(card, -82, top - 19);
+            Rivet(card, 82, top - 19);
+        }
+
         private void DeskPanel(bool kiosk)
         {
-            OpenPanel(new Vector2(620, 594));
             if (kiosk)
             {
+                OpenPanel(new Vector2(620, 594));
                 Box(card, "Stand", 0, -320, 86, 50, Ink);
                 Box(card, "Foot", 0, -344, 292, 12, Ink, true);
                 Box(card, "Monitor", 0, 0, 632, 606, new Color32(51, 50, 48, 255), true);
@@ -47,19 +63,7 @@ namespace ArcaneArchive.UI
                 Box(card, "LED", 276, -292, 9, 3, PaleCyan);
                 SmallButton(card, L("关闭", "Close"), Symbol.Close, 250, 236, CloseCard);
             }
-            else
-            {
-                Grain(Box(card, "Board", 0, 0, 626, 600, new Color32(190, 174, 158, 255), true), true);
-                Box(card, "Paper edge", 0, -4, 582, 564, new Color32(123, 111, 99, 255));
-                Grain(Box(card, "Visitor register", 0, 0, 582, 564, Sheet));
-                Box(card, "Clip shadow", 0, 269, 194, 34, new Color32(68, 55, 40, 88), true);
-                Box(card, "Clamp", 0, 291, 66, 66, Ink, true);
-                Box(card, "Hole", 0, 308, 12, 12, Sheet, true);
-                Box(card, "Spring", 0, 277, 190, 32, Ink, true);
-                Box(card, "Chrome", 0, 269, 186, 3, Line);
-                Rivet(card, -82, 281);
-                Rivet(card, 82, 281);
-            }
+            else OpenClipboard(626, 600);
             float y = kiosk ? 236 : 215;
             Icon(card, kiosk ? Symbol.Monitor : Symbol.Library, -242, y, 34, Teal);
             Label(card, "Heading", kiosk ? L("馆藏终端", "Library PC") : L("入馆登记", "Visitor register"),
@@ -132,13 +136,24 @@ namespace ArcaneArchive.UI
             scrollHint.text = overflow ? L("滚动查看详情", "Scroll for details") : "";
         }
 
-        private void ToggleChoice(float x, string title, bool on, Action toggle)
+        private const float RegisterWidth = 396;
+
+        private void RegisterRow(string title, Symbol icon, float y, Action click, bool primary = false)
         {
-            var rect = (RectTransform)Control(card, title, x, -94, 248, 41, toggle, Tone.Plain).transform;
-            Box(rect, "Check box", -95, 0, 22, 22, on ? Teal : Muted, true);
-            if (on) Icon(rect, Symbol.Check, -95, 0, 17, Color.white);
-            else Box(rect, "Unchecked", -95, 0, 19, 19, Sheet, true);
-            Label(rect, "Label", title, 21, 0, 174, 34, 17, Ink);
+            var row = (RectTransform)Control(card, title, 0, y, RegisterWidth, 40, click,
+                primary ? Tone.Soft : Tone.Plain).transform;
+            Icon(row, icon, -174, 0, 19, Teal);
+            SingleLine(Label(row, "Label", title, 6, 0, 304, 28, primary ? 17 : 16, primary ? Teal : Ink, true));
+            Icon(row, Symbol.Right, 175, 0, 15, Teal);
+        }
+
+        private void ToggleChoice(float x, float y, string title, bool on, Action toggle)
+        {
+            var rect = (RectTransform)Control(card, title, x, y, 194, 36, toggle, Tone.Plain).transform;
+            Box(rect, "Check box", -74, 0, 16, 16, on ? Teal : Muted, true);
+            if (on) Icon(rect, Symbol.Check, -74, 0, 13, Color.white);
+            else Box(rect, "Unchecked", -74, 0, 14, 14, Sheet, true);
+            SingleLine(Label(rect, "Label", title, 17, 0, 146, 26, 14, Ink));
         }
 
         // Arriving from the rebirth sequence: the hall is restored, IRIS speaks, then the visitor register opens.
@@ -148,6 +163,12 @@ namespace ArcaneArchive.UI
 
         private void ShowRecoveredArrival()
         {
+            if (farewellDone)
+            {
+                registrationAvailable = true;
+                destination = Stop.None;
+                return;
+            }
             recoveredPrompt = true;
             recoveredPromptUntil = Time.unscaledTime + 6f;
             registrationAvailable = true;
@@ -159,19 +180,30 @@ namespace ArcaneArchive.UI
         private void ShowVisitMenu()
         {
             registrationAvailable = true;
-            DeskPanel(false);
-            DeskRow(L("接续《纸桥》", "Continue Paper Bridge"), Symbol.Gallery, 126, StartPractice,
-                L("三本示例 TXT · 第四本开启新展廊", "Three sample TXT books · the fourth opens a wing"));
-            DeskRow(L("我的馆藏", "My library"), Symbol.Folder, 49, ShowPersonalRegister);
-            DeskRow(L("浏览示例", "Browse samples"), Symbol.Book, -4, LoadIslandTour);
-            DeskRow(L("先逛逛", "Explore for now"), Symbol.Route, -57, CloseCard);
-            ToggleChoice(-132, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
-            ToggleChoice(132, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ArcaneArchive.Core.WorldMergeSettings.SetReducedMotion(reducedMotion); ShowVisitMenu(); });
-            DeskNote(L("TXT / Markdown，UTF-8，每份最多 256 KB，本地资料只保存在此设备。", "TXT / Markdown, UTF-8, up to 256 KB. Personal documents stay on this device."));
-            Rule(card, 0, -208, DeskWidth);
-            ActionButton(card, L("返回主菜单", "Main menu"), -185, -241, 165, 44, () => Load(ArcaneArchive.Core.MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Left, 16);
-            ActionButton(card, SettingsCaption, 0, -241, 165, 44, ShowLanguageSettings, Tone.Plain, Symbol.Settings, 16);
-            ActionButton(card, L("继续参观", "Resume visit"), 181, -241, 164, 44, CloseCard, Tone.Main, Symbol.Right, 16);
+            // Reserve space for feedback only after an import or a failed load.
+            float shift = string.IsNullOrEmpty(importNotice) ? 0 : 31;
+            OpenClipboard(492, 410 + shift * 2);
+            Icon(card, Symbol.Library, -184, 125 + shift, 24, Teal);
+            Label(card, "Heading", L("入馆登记", "Visitor register"), 18, 125 + shift, 350, 34, 23, Ink, true);
+            Rule(card, 0, 100 + shift, RegisterWidth);
+            RegisterRow(L("接续《纸桥》", "Continue Paper Bridge"), Symbol.Gallery, 66 + shift, StartPractice, true);
+            RegisterRow(L("我的馆藏", "My library"), Symbol.Folder, 20 + shift, ShowPersonalRegister);
+            Rule(card, 0, -2 + shift, RegisterWidth);
+            RegisterRow(L("浏览示例", "Browse samples"), Symbol.Book, -24 + shift, LoadIslandTour);
+            ToggleChoice(-100, -75 + shift, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
+            ToggleChoice(100, -75 + shift, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ArcaneArchive.Core.WorldMergeSettings.SetReducedMotion(reducedMotion); ShowVisitMenu(); });
+            if (shift > 0)
+            {
+                status = TextViewport(card, "Notice area", "Import status", "", 0, -91, RegisterWidth, 42, 14, Muted, Teal, false);
+                scrollHint = Label(card, "Scroll hint", "", 0, -121, RegisterWidth, 18, 13, Muted, false, TextAlignmentOptions.MidlineRight);
+                SetStatus(importNotice);
+                importNotice = null;
+            }
+            Rule(card, 0, -106 - shift, RegisterWidth);
+            float footer = -140 - shift;
+            ActionButton(card, L("返回主菜单", "Main menu"), -133, footer, 130, 36, () => Load(ArcaneArchive.Core.MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Left, 14);
+            ActionButton(card, L("设置", "Settings"), 0, footer, 108, 36, ShowLanguageSettings, Tone.Plain, Symbol.None, 14);
+            ActionButton(card, L("继续参观", "Resume visit"), 133, footer, 130, 36, CloseCard, Tone.Main, Symbol.None, 15);
         }
 
         private void ShowPersonalRegister()
@@ -259,7 +291,11 @@ namespace ArcaneArchive.UI
                 SetBooks(result, false, append, true);
             }
             catch (Exception ex) when (ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException)
-            { SetStatus(L("扩建演示无法载入，请检查示例文件。", "Check the sample files and try again.")); }
+            {
+                string error = L("无法载入《纸桥》，请检查馆藏文件。", "Cannot load Paper Bridge. Check the library files.");
+                if (append) SetStatus(error);
+                else { importNotice = error; ShowVisitMenu(); }
+            }
         }
 
         private void ToggleTour()

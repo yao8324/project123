@@ -33,6 +33,9 @@ namespace ArcaneArchive.Visuals.Editor
         private static double began, nextFrame;
         private static int frameIndex, gameErrors, editorErrors;
         private static Vector2 pointer;
+        private static bool skipFarewellOnce;
+        private static readonly bool English = Environment.GetEnvironmentVariable("CHIME_ENGLISH") == "1";
+        private static string B(string zh, string en) => English ? en : zh;
 
         static SixthChimeSampleProbe() => EditorApplication.playModeStateChanged += Changed;
 
@@ -54,6 +57,7 @@ namespace ArcaneArchive.Visuals.Editor
         private static void Begin(string requestedMode)
         {
             output = Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), requestedMode);
+            if (English) LibraryLanguage.SelectEnglish(true);
             if (Directory.Exists(output)) throw new InvalidOperationException("Use a fresh evidence directory for this run.");
             Directory.CreateDirectory(output);
             Directory.CreateDirectory(Path.Combine(output, "frames"));
@@ -74,6 +78,7 @@ namespace ArcaneArchive.Visuals.Editor
             nextFrame = began;
             frameIndex = gameErrors = editorErrors = 0;
             Steps.Clear();
+            if(mode=="white-hall") Steps.Push(VerifySkipOnAnotherSlot());
             Steps.Push(mode == "menu-verification" ? ReviewMenu() : mode == "cold-continue" ? ReviewContinue() : mode.StartsWith("core-trace") ? ReviewCoreTrace() : mode.StartsWith("white-hall") ? ReviewVisitor() : mode.StartsWith("all-shelves") ? ReviewAllShelves() : mode == "visitor-data" ? ReviewVisitorData() : Review());
             Application.runInBackground = true;
             var gameView = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
@@ -99,7 +104,7 @@ namespace ArcaneArchive.Visuals.Editor
             try
             {
                 double now = EditorApplication.timeSinceStartup;
-                if (now - began > 220) throw new TimeoutException("Sample probe exceeded 220 seconds.");
+                if (now - began > 450) throw new TimeoutException("Sample probe exceeded 450 seconds.");
                 EditorApplication.QueuePlayerLoopUpdate();
                 if ((mode == "first-shelf-sample" || mode.StartsWith("all-shelves")) && now >= nextFrame && Time.frameCount > 5)
                 {
@@ -166,7 +171,7 @@ namespace ArcaneArchive.Visuals.Editor
             {
                 if (campaign.CinematicPlaying) yield return Until(() => !campaign.CinematicPlaying, "Story cinematic did not end", 15);
                 if (finished()) break;
-                string next = Button("下一格") ? "下一格" : campaign.ContinueLabel;
+                string next = Button(B("下一格","Next")) ? B("下一格","Next") : campaign.ContinueLabel;
                 yield return Click(next);
             }
             Check(finished(), "Visible story pages lead to the expected next location.");
@@ -260,11 +265,11 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator ReviewVisitor()
         {
-            yield return Until(() => Button("回到图书馆"), "Completed slot title unavailable",25);
+            yield return Until(() => Button(B("回到图书馆","Return to the Library")), "Completed slot title unavailable",25);
             Screenshot("01-completed-title"); yield return Wait(.2);
-            yield return Click("回到图书馆");
+            yield return Click(B("回到图书馆","Return to the Library"));
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Visitor, "Completed title did not open visitor hall",25);
-            yield return Wait(7);
+            yield return Wait(2);
             var screen = Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
             var player = Object.FindFirstObjectByType<FirstPersonController>();
             Camera camera = (Camera)VisitorField(screen,"view");
@@ -274,17 +279,17 @@ namespace ArcaneArchive.Visuals.Editor
             if(mode=="white-hall-survey" || mode=="white-hall-window") yield break;
             Screenshot("02-white-hall-free"); yield return Wait(.3);
             yield return Press(Key.E);
-            yield return Until(() => Button("接续《纸桥》"), "Registration unavailable via E");
+            yield return Until(() => Button(B("接续《纸桥》","Continue Paper Bridge")), "Registration unavailable via E");
             Screenshot("03-register"); yield return Wait(.3);
-            yield return Click("接续《纸桥》");
+            yield return Click(B("接续《纸桥》","Continue Paper Bridge"));
             yield return Until(() => ((Array)VisitorField(screen,"books")).Length == 3, "Three sample title books unavailable");
             Check((int)VisitorField(screen,"roomCount") == 0, "Three TXT books fit inside the main hall.");
             var terminal = (Collider)VisitorField(screen,"terminal");
             yield return PlaceFacing(player,camera,terminal);
             yield return Press(Key.E);
-            yield return Until(() => Button("加入《纸桥》"), "Terminal fourth TXT action missing");
+            yield return Until(() => Button(B("加入《纸桥》","Add Paper Bridge")), "Terminal fourth TXT action missing");
             Screenshot("04-terminal"); yield return Wait(.3);
-            yield return Click("加入《纸桥》");
+            yield return Click(B("加入《纸桥》","Add Paper Bridge"));
             yield return Until(() => ((Array)VisitorField(screen,"books")).Length == 4, "Fourth TXT not added");
             Check((int)VisitorField(screen,"roomCount") == 1, "Fourth TXT opens one actual gallery.");
             Screenshot("05-expanded-wing"); yield return Wait(.4);
@@ -295,32 +300,95 @@ namespace ArcaneArchive.Visuals.Editor
             Vector2 inputPoint = RectTransformUtility.WorldToScreenPoint(null, field.GetComponent<RectTransform>().position);
             SendMouse(inputPoint); yield return Wait(.1); SendMouse(inputPoint, pressed:true); yield return Wait(.1); SendMouse(inputPoint); yield return Wait(.2);
             // Enter synthetic UTF-16 text through Input System rather than changing the field property.
-            foreach (char character in "摇篮曲") { InputSystem.QueueTextEvent(keyboard,character); yield return Wait(.12); }
-            if (field.text != "摇篮曲")
+            string keyword = English ? "lullaby" : "摇篮曲";
+            foreach (char character in keyword) { InputSystem.QueueTextEvent(keyboard,character); yield return Wait(.12); }
+            if (field.text != keyword)
             {
                 Write("LIMITATION: TMP did not receive synthetic text events; setting synthetic fixture keyword to exercise search logic.");
-                field.text = "摇篮曲"; yield return Wait(.2);
+                field.text = keyword; yield return Wait(.2);
             }
-            Check(field.text == "摇篮曲" && Button("04 纸桥") && !Button("01 第一封信"), "Body keyword filters titles to Paper Bridge.");
-            yield return Until(() => Button("04 纸桥"), "Exact sample title not found by body keyword", 5);
+            Check(field.text == keyword && Button(B("04 纸桥","04 Paper Bridge")) && !Button(B("01 第一封信","01 The First Letter")), "Body keyword filters titles to Paper Bridge.");
+            yield return Until(() => Button(B("04 纸桥","04 Paper Bridge")), "Exact sample title not found by body keyword", 5);
             Screenshot("06-search-result"); yield return Wait(.2);
-            yield return Click("04 纸桥");
+            yield return Click(B("04 纸桥","04 Paper Bridge"));
             Check((int)VisitorField(screen,"highlightedBook") == 3, "Search result selects fourth TXT.");
             var bookObjects=(System.Collections.IList)VisitorField(screen,"bookObjects");
             var bookCollider=((GameObject)bookObjects[3]).GetComponent<Collider>();
             yield return PlaceFacing(player,camera,bookCollider);
             yield return Press(Key.E);
-            yield return Until(() => Button("加入书单") || Button("移出书单"), "Physical book did not open", 8);
+            yield return Until(() => Button(B("加入书单","Save")) || Button(B("移出书单","Unsave")), "Physical book did not open", 8);
             Check((bool)VisitorField(screen,"bridgePlayed"), "Authored Paper Bridge page triggered the four-note cue.");
             Screenshot("07-reading"); yield return Wait(.3);
-            if (Button("加入书单")) yield return Click("加入书单");
-            yield return Click("合上书");
-            yield return Wait(1.2);
-            yield return Press(Key.B);
-            yield return Until(() => Button("04 纸桥"), "Paper Bridge not in reading list");
-            Screenshot("08-reading-list"); yield return Wait(.3);
-            Check(File.Exists(Path.Combine(LibraryDataPaths.Root,"MemoryLibrary","reading-progress.json")), "Reading progress persisted to isolated profile.");
-            Check(!File.Exists(Path.Combine(LibraryDataPaths.Root,"MemoryLibrary","catalogue.json")), "Sample tour did not write private catalogue.");
+            if (Button(B("加入书单","Save"))) yield return Click(B("加入书单","Save"));
+            yield return Click(B("合上书","Close"));
+            yield return Wait(1.4);
+            bool Playing() => (bool)VisitorField(screen,"farewellPlaying");
+            Check(!Playing(),"Closing at shelf does not start finale.");
+            var lounge=(Collider)VisitorField(screen,"lounge");
+            yield return PlaceFacing(player,camera,lounge);
+            yield return Press(Key.E);
+            yield return Until(()=>(bool)VisitorField(screen,"seated"),"Could not sit in reading corner");
+            yield return Wait(.25);
+            yield return Press(Key.E);
+            yield return Until(()=>Button(B("合上书","Close")),"Could not resume on chair");
+            yield return Wait(.35);
+            Screenshot("09-seated");yield return Wait(.25);
+            yield return Click(B("合上书","Close"));
+            yield return Until(Playing,"Closing on chair did not start farewell",6);
+            string how=skipFarewellOnce ? "skip" : ""; skipFarewellOnce=false;
+            Check(!((RectTransform)VisitorField(screen,"overlay")).gameObject.activeSelf,"No HUD over film");
+            if(how=="skip") {yield return Wait(2); yield return Click(B("跳过演出","Skip"));}
+            else if(how=="space"){ yield return Wait(1); yield return Press(Key.Space); }
+            else {
+                foreach(float time in new float[]{.65f,2.4f,4.9f,7.4f,8.6f,10.85f,13,15.1f,16,18.4f,21.75f,25,29.7f,33.6f,36.6f,39.4f,43,47,49.3f}){
+                    yield return Until(()=>!Playing() || (float)VisitorField(screen,"farewellTime")>=time,"waiting for shot",9);
+                    Check(Playing(),"time "+time+" FOV "+camera.fieldOfView);
+                    if(English){
+                        var tomorrow=GameObject.Find("Tomorrow");
+                        bool Has(string fragment)=>tomorrow && System.Linq.Enumerable.Any(tomorrow.GetComponentsInChildren<TMP_Text>(true),t=>t.text!=null&&t.text.Contains(fragment));
+                        if(Mathf.Abs(time-25f)<.01f) Check(Has("I kept every memory in this library."),"English verse two is on screen.");
+                        if(Mathf.Abs(time-29.7f)<.01f) Check(Has("Thank you, traveler from another world."),"English verse three is on screen.");
+                        if(Mathf.Abs(time-39.4f)<.01f) Check(Has("See you tomorrow."),"English farewell line is on screen.");
+                        if(Mathf.Abs(time-43f)<.01f) Check(Has("THE SIXTH CHIME")&&Has("The story ends here. Time goes on."),"English title card is on screen.");
+                        if(Mathf.Abs(time-47f)<.01f) Check(Has("The library is open again."),"English free-exploration prompt is on screen.");
+                    }
+                    var src=GameObject.Find("Tomorrow").GetComponent<AudioSource>();
+                    Write("audio "+src.clip.name+" sample "+src.timeSamples+" playing "+src.isPlaying);
+                    Screenshot("t"+Mathf.RoundToInt(10*time).ToString("000"));yield return Wait(.14);
+                }
+            }
+            yield return Until(()=>!Playing(),"Does not finish");
+            yield return Wait(.65);
+            Check(StorySlots.Selected.farewellSeen && StorySlots.Selected.checkpoint==StoryCheckpoint.Complete, "Same completed story marked seen");
+            Check(!GameObject.Find("Tomorrow") && !((Camera)VisitorField(screen,"bookCamera")).enabled && !(bool)VisitorField(screen,"modal"),"Film and book camera cleaned up");
+            Check(((Transform)VisitorField(screen,"iris")).gameObject.activeSelf,"IRIS stays beside the chair");
+            Screenshot(how=="" ? "10-back":"11-skipped");yield return Wait(.32);
+            yield return Press(Key.E);
+            yield return Until(()=>Button(B("合上书","Close")),"Could not read again");
+            yield return Click(B("合上书","Close"));yield return Wait(1.5);
+            Check(!Playing(),"No replay on reread");
+            yield return Press(Key.Escape);yield return Wait(.6);
+            Check(!(bool)VisitorField(screen,"seated"),"Can stand up");
+            yield return Press(Key.Escape);yield return Click(B("返回主菜单","Main menu"));
+            yield return Until(()=>Button(B("回到图书馆","Return to the Library")),"Missing completed title",16);
+            yield return Click(B("回到图书馆","Return to the Library"));
+            yield return Until(()=>SceneManager.GetActiveScene().name==MemoryLibraryFlow.Visitor,"Could not return",20);
+            yield return Wait(1.25);
+            screen=Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
+            Check((bool)VisitorField(screen,"farewellDone") && !Playing() && VisitorField(screen,"farewellSlot")==null,"Return to library remembers farewell");
+        }
+
+        private static IEnumerator VerifySkipOnAnotherSlot()
+        {
+            string original=StorySlots.Selected.id;
+            StorySlots.Create(); StorySlots.Record(StoryCheckpoint.Complete,2,true);
+            Write("FIXTURE second completed test slot for skip.");
+            SceneManager.LoadScene(MemoryLibraryFlow.Menu);
+            yield return Wait(2);
+            skipFarewellOnce=true;
+            yield return ReviewVisitor();
+            StorySlots.Select(original);
+            Check(StorySlots.Selected.farewellSeen, "First slot still complete after skip on second slot.");
         }
 
         private static IEnumerator ReviewAllShelves()
@@ -333,8 +401,8 @@ namespace ArcaneArchive.Visuals.Editor
             var encounter=Object.FindFirstObjectByType<BossEncounter>();
             var purifier=Object.FindFirstObjectByType<WorldMergePurifier>();
             yield return Until(() => campaign && campaign.MainLineRun && campaign.CanInvestigateHall, "Saved manual checkpoint unavailable",10);
-            while (!Button("先调查大厅")) yield return Click("下一格");
-            yield return Click("先调查大厅");
+            while (!Button(B("先调查大厅","Explore the Hall"))) yield return Click(B("下一格","Next"));
+            yield return Click(B("先调查大厅","Explore the Hall"));
             yield return Until(() => campaign.FieldActive && !campaign.ShowingStory, "Hall exploration unavailable");
             Check(WorldMergeProgress.Pollution == 97, "Cold-loaded first shelf retains pollution 97.");
             foreach(int index in new[]{2,1})
@@ -399,8 +467,8 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator ReviewVisitorData()
         {
-            yield return Until(() => Button("回到图书馆"), "Complete the story in this isolated profile first",25);
-            yield return Click("回到图书馆");
+            yield return Until(() => Button(B("回到图书馆","Return to the Library")), "Complete the story in this isolated profile first",25);
+            yield return Click(B("回到图书馆","Return to the Library"));
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Visitor, "Visitor scene did not load",25);
             yield return Until(() => Button("我的馆藏"), "Registration page unavailable"); yield return Click("我的馆藏");
             var screen=Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
@@ -438,7 +506,7 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator ReviewCoreTrace()
         {
-            yield return Until(() => Button("开始游戏"), "Title not displayed", 25);
+            yield return Until(() => Button(B("开始游戏","Start Game")), "Title not displayed", 25);
             int completions = 0;
             ArcaneArchive.UI.CoreSealSequence.Open(() => completions++);
             yield return Wait(.5);
@@ -471,7 +539,7 @@ namespace ArcaneArchive.Visuals.Editor
             ArcaneArchive.UI.CoreSealSequence.Open(() => completions++);
             yield return Wait(.4); yield return Press(Key.Enter);
             yield return Until(() => Button("跳过演出"), "Guide did not expose skip", 3);
-            yield return Click("跳过演出");
+            yield return Click(B("跳过演出","Skip"));
             Check(completions == 2, "Keyboard guide and skip reach the identical single callback.");
         }
 
@@ -516,15 +584,16 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator Review()
         {
-            yield return Until(() => Button("开始游戏"), "New title screen not available", 25);
+            yield return Until(() => Button(B("开始游戏","Start Game")), "New title screen not available", 25);
             yield return Wait(1);
             if(Environment.GetEnvironmentVariable("CHIME_LOW")=="1") WorldMergeSettings.SetReducedMotion(true);
             Screenshot("01-title");
             yield return Wait(.28);
-            yield return Click("开始游戏");
+            yield return Click(B("开始游戏","Start Game"));
             yield return Until(() => WorldMergeDirector.Busy, "Title mouse input did not begin opening");
             Check(StorySlots.Running != null, "Start game creates an independent story slot.");
-            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Opening did not reach the campaign", 85);
+            if(Environment.GetEnvironmentVariable("CHIME_FAST")=="1"){ yield return Wait(1.2); yield return Press(Key.Space); yield return Wait(.8); }
+            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Opening did not reach the campaign", 170);
             var campaign = Object.FindFirstObjectByType<BookCampaign>();
             var player = Object.FindFirstObjectByType<FirstPersonController>();
             var encounter = Object.FindFirstObjectByType<BossEncounter>();
@@ -540,8 +609,8 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Press(Key.E);
             yield return Until(() => campaign.ShowingStory, "Physical archive station did not open on E");
             yield return PageThrough(campaign, () => campaign.CanInvestigateHall);
-            while (!Button("先调查大厅")) { yield return Click("下一格"); }
-            yield return Click("先调查大厅");
+            while (!Button(B("先调查大厅","Explore the Hall"))) { yield return Click(B("下一格","Next")); }
+            yield return Click(B("先调查大厅","Explore the Hall"));
             yield return Until(() => campaign.FieldActive && !campaign.ShowingStory, "Optional hall exploration did not return control");
             var shard = WorldMergeProgress.Config.shards[0];
             Vector3 shardTarget = new Vector3(shard.x, shard.y, shard.z);
@@ -594,8 +663,15 @@ namespace ArcaneArchive.Visuals.Editor
             Check(WorldMergeProgress.IsSelected(0), "Pointer click selects the collected shard.");
             Check(!Flag(purifier,"backpackOpen"), "Selection closes inventory");
             yield return Wait(.4);
-            var arrow=GameObject.Find("Inlaid direction").GetComponent<LineRenderer>();
-            Check(arrow.enabled && Vector3.Dot(encounter.View.transform.forward,behind.normalized)>.9f,"Selected shelf behind viewer has a visible turn marker");
+            var cinders=GameObject.Find("Drifting cinders");
+            var cinderParticles=cinders?cinders.GetComponent<ParticleSystem>():null;
+            var cinderPath=(Vector3[])typeof(WorldMergePurifier).GetField("shelfPath",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(purifier);
+            float cinderDot=cinderPath!=null && cinderPath.Length>1?Vector3.Dot((cinderPath[1]-cinderPath[0]).normalized,behind.normalized):-9f;
+            Write("route diag: selected="+WorldMergeProgress.Selected+" cinders="+(cinders!=null)+" active="+(cinders!=null&&cinders.activeInHierarchy)+" playing="+(cinderParticles!=null&&cinderParticles.isPlaying)+" count="+(cinderParticles!=null?cinderParticles.particleCount:-1)+" path="+(cinderPath!=null?cinderPath.Length:0)+" dot="+cinderDot.ToString("F2")+" canInteract="+typeof(WorldMergePurifier).GetProperty("CanInteract",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(purifier));
+            bool nearShelf=new Vector2(destination.x-player.transform.position.x,destination.z-player.transform.position.z).sqrMagnitude<2.25f;
+            bool turnMarker=cinderParticles && cinderParticles.isPlaying && cinderParticles.particleCount>0 && cinderPath!=null && cinderPath.Length>1 && cinderDot<-.3f;
+            if(nearShelf) Write("Route ember trail hidden as designed: selected shelf is already within 1.5 m.");
+            else Check(turnMarker,"Selected shelf behind viewer shows a visible ember trail turn marker");
             Screenshot("06b-route");
             yield return Wait(.2);
             var shelf = WorldMergeProgress.Config.shelves[0];
@@ -638,7 +714,8 @@ namespace ArcaneArchive.Visuals.Editor
             EditorSceneManager.playModeStartScene = null;
             if (failure != null) { Write("FAIL " + failure); Screenshot("failure"); }
             Write("RESULT " + (failure == null && gameErrors == 0 ? "PASS" : "FAIL") + " gameErrors=" + gameErrors + " editorErrors=" + editorErrors + " frames=" + frameIndex);
-            EditorApplication.ExitPlaymode();
+            if (Application.isBatchMode) EditorApplication.Exit(failure == null && gameErrors == 0 ? 0 : 1);
+            else EditorApplication.ExitPlaymode();
         }
     }
 }

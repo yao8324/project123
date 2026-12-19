@@ -110,6 +110,7 @@ namespace ArcaneArchive.UI
             if (startingStory) return;
             if (!StorySlots.ContinueSelected()) { NewStory(); return; }
             startingStory = true;
+            if (canvas) canvas.gameObject.SetActive(false);
             var slot = StorySlots.Running;
             if (slot.checkpoint == StoryCheckpoint.Complete) MemoryLibraryFlow.BeginRecoveredLibrary();
             else if (slot.checkpoint == StoryCheckpoint.Opening) WorldMergeDirector.PlayOpening();
@@ -121,6 +122,7 @@ namespace ArcaneArchive.UI
             if (startingStory) return;
             StorySlots.Create();
             startingStory = true;
+            if (canvas) canvas.gameObject.SetActive(false);
             WorldMergeDirector.PlayOpening();
         }
 

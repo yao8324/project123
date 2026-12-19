@@ -5,10 +5,10 @@ namespace ArcaneArchive.Visuals
 {
     public sealed partial class WorldMergeDirector
     {
-        private bool rebirthSweepStarted, rebirthVoiceStarted;
+        private bool rebirthSweepStarted;
 
         // ~12 s epilogue after the final seal: ash reverses into the emblem, the rift cools from red to gold,
-        // the dark hall gives way to the glorious library and IRIS speaks again.
+        // the dark hall gives way to the glorious library and IRIS leaves a final message.
         private void ApplyRebirth(float t)
         {
             float duration = config.rebirthDuration;
@@ -62,13 +62,6 @@ namespace ArcaneArchive.Visuals
                 rebirthSweepStarted = true;
                 PlayFrom(sweepSource, "sfx_rebirth_sweep", 0f);
             }
-            if (!rebirthVoiceStarted && t >= config.rebirthVoiceStart)
-            {
-                rebirthVoiceStarted = true;
-                string path = "voice_" + (english ? "en_" : "zh_") + "08";
-                PlayFrom(voiceSource, path, Mathf.Max(0f, t - config.rebirthVoiceStart));
-            }
-
             string text = config.RecoveryText(english);
             float subAlpha = Ease(config.rebirthVoiceStart - 0.15f, config.rebirthVoiceStart + 0.3f, t) *
                              (1f - Ease(duration - 0.9f, duration - 0.35f, t));

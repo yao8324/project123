@@ -78,6 +78,15 @@ namespace ArcaneArchive.Visuals
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             SuspendScenePresentation();
+            // The two stage cameras only feed RenderTextures. Keep an actual display
+            // camera beneath the overlay, even while both stage cameras are off.
+            var output = new GameObject("Projection backdrop").AddComponent<Camera>();
+            output.transform.SetParent(transform, false);
+            output.clearFlags = CameraClearFlags.SolidColor;
+            output.backgroundColor = Color.black;
+            output.cullingMask = 0;
+            output.depth = -100;
+            output.targetDisplay = 0;
             EnsureEventSystem();
 
             int width = Screen.width > 0 ? Screen.width : 1280;
@@ -216,15 +225,47 @@ namespace ArcaneArchive.Visuals
             if (handingOff) return;
             handingOff = true;
             ready = false;
+            if (replayComplete == null)
+            {
+                // Keep the curtain through activation. An overlay canvas renders even
+                // with its scene cameras disabled, including the previous title.
+                var curtain = new GameObject("Curtain", typeof(RectTransform), typeof(Canvas),
+                    typeof(UnityEngine.UI.Image));
+                curtain.transform.SetParent(transform, false);
+                var canvas = curtain.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = 32760;
+                curtain.GetComponent<UnityEngine.UI.Image>().color = Color.black;
+            }
             StopAllAudio();
             if (overlay) { overlay.Dispose(); overlay = null; }
             if (stage) { stage.Dispose(); stage = null; }
             if (ownEventSystemGo) { ownEventSystemGo.SetActive(false); Destroy(ownEventSystemGo); ownEventSystemGo = null; }
             if (TryGetComponent<AudioListener>(out var ownListener)) ownListener.enabled = false;
             if (running == this) running = null;
+            if (replayComplete != null)
+            {
+                RestoreScenePresentation();
+                Destroy(gameObject);
+                replayComplete();
+                return;
+            }
+            StartCoroutine(Transfer(arrive));
+        }
+
+        private System.Collections.IEnumerator Transfer(Action arrive)
+        {
+            // Submit black before the synchronous load can block the main thread.
+            yield return null;
+            var prior = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            try { arrive(); }
+            catch { RestoreScenePresentation(); Destroy(gameObject); throw; }
+            for (int n = 0; n < 120 && prior == UnityEngine.SceneManagement.SceneManager.GetActiveScene(); n++)
+                yield return null;
+            if (prior == UnityEngine.SceneManagement.SceneManager.GetActiveScene())
+                RestoreScenePresentation();
+            yield return null;
             Destroy(gameObject);
-            if (replayComplete != null) { RestoreScenePresentation(); replayComplete(); }
-            else arrive();
         }
 
         internal void DebugSeek(float t)

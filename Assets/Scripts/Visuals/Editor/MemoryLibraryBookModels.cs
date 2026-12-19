@@ -10,7 +10,7 @@ namespace ArcaneArchive.Visuals.Editor
 
         public static (GameObject shelf, GameObject held) Build()
         {
-            var bevel = BuildRoundedPanel();
+            var bevel = BuildBookPanel();
             var cover = MemoryLibrarySceneBuilder.Material("Reader Book Cover", new Color32(42, 91, 110, 255), true);
             var edge = MemoryLibrarySceneBuilder.Material("Book Worn Binding", new Color32(66, 120, 132, 255));
             var gold = MemoryLibrarySceneBuilder.Material("Book Brass Inlay", new Color32(198, 155, 83, 255));
@@ -122,51 +122,37 @@ namespace ArcaneArchive.Visuals.Editor
             item.AddComponent<MeshRenderer>().sharedMaterial = material;
         }
 
-        private static Mesh BuildRoundedPanel()
+        // Books use square-cornered panels: a rectangular prism with hard 90° edges.
+        private static Mesh BuildBookPanel()
         {
             string path = Root + "/BookPanelMesh.asset";
+            var primitive = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var source = primitive.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(primitive);
             var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh) return mesh;
-
-            var outline = new Vector2[16];
-            for (int corner = 0; corner < 4; corner++)
+            if (!mesh)
             {
-                float start = corner * Mathf.PI / 2;
-                var center = new Vector2(Mathf.Cos(start + .7854f), Mathf.Sin(start + .7854f)) * .574f;
-                for (int i = 0; i < 4; i++)
-                {
-                    float angle = start + i * Mathf.PI / 6;
-                    outline[corner * 4 + i] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * .094f;
-                }
+                mesh = Object.Instantiate(source);
+                mesh.name = "BookPanelMesh";
+                AssetDatabase.CreateAsset(mesh, path);
+                return mesh;
             }
 
-            var vertices = new Vector3[66];
-            for (int i = 0; i < 16; i++)
-            {
-                vertices[i] = (Vector3)(outline[i] * .92f) + Vector3.back * .5f;
-                vertices[i + 16] = (Vector3)outline[i] + Vector3.back * .40f;
-                vertices[i + 32] = (Vector3)outline[i] + Vector3.forward * .40f;
-                vertices[i + 48] = (Vector3)(outline[i] * .92f) + Vector3.forward * .5f;
-            }
-            vertices[64] = Vector3.back * .5f;
-            vertices[65] = Vector3.forward * .5f;
-
-            var triangles = new System.Collections.Generic.List<int>();
-            for (int i = 0; i < 16; i++)
-            {
-                int next = (i + 1) % 16;
-                triangles.AddRange(new[] { 64, next, i, 65, 48 + i, 48 + next });
-                for (int ring = 0; ring < 3; ring++)
-                {
-                    int a = 16 * ring;
-                    triangles.AddRange(new[] { a + i, a + next, a + 16 + i, a + next, a + next + 16, a + 16 + i });
-                }
-            }
-            mesh = new Mesh { name = "Bevelled book panel", vertices = vertices, triangles = triangles.ToArray() };
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            AssetDatabase.CreateAsset(mesh, path);
+            // CopySerialized can leave an in-use Mesh rendering with stale buffers
+            // when the vertex layout changes. Keep the asset and rebuild its streams.
+            mesh.Clear(false);
+            mesh.vertices = source.vertices;
+            mesh.normals = source.normals;
+            mesh.tangents = source.tangents;
+            mesh.uv = source.uv;
+            mesh.uv2 = source.uv2;
+            mesh.triangles = source.triangles;
+            mesh.UploadMeshData(false);
+            EditorUtility.SetDirty(mesh);
+            AssetDatabase.SaveAssetIfDirty(mesh);
             return mesh;
         }
+
+        internal static void RebuildPanelMesh() => BuildBookPanel();
     }
 }

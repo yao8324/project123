@@ -70,7 +70,7 @@ namespace ArcaneArchive.Soulbinder
                 var guide = new GameObject("SoulbinderConsoleGuide");
                 guide.transform.SetParent(console, false);
                 consoleGuide = guide.AddComponent<ArchiveShelfGuide>();
-                consoleGuide.Initialize(consoleGuideLight);
+                consoleGuide.Initialize();
             }
             consoleGuide.gameObject.SetActive(true);
             consoleGuide.Present(consoleRoute);

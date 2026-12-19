@@ -1,3 +1,4 @@
+using static ArcaneArchive.Core.RiftText;
 using System;
 using System.Collections.Generic;
 using ArcaneArchive.Interaction;
@@ -20,13 +21,12 @@ namespace ArcaneArchive.UI
         }
 
         private Camera guidanceCamera;
-        private WorldName shelfName, circleName, storyName, shelfDirection;
+        private WorldName shelfName, circleName, storyName;
         private LineRenderer circleHighlight;
         private DemoBookTarget[] namedBooks;
         private readonly Dictionary<DemoBookTarget, WorldName> bookNames = new();
         private readonly HashSet<DemoBookRecord> shownBookRecords = new();
         private ArchiveShelfGuide shelfGuide;
-        private ArchiveShelfMap shelfMap;
         private NavMeshPath shelfPath;
         private Vector3[] shelfRoute = Array.Empty<Vector3>();
         private float refreshRouteAt;
@@ -42,7 +42,6 @@ namespace ArcaneArchive.UI
                 SetVisible(shelfName, false);
                 SetVisible(circleName, false);
                 SetVisible(storyName, false);
-                SetVisible(shelfDirection, false);
                 HideShelfRoute();
                 if (archiveShelf) archiveShelf.SetHighlightVisible(false);
                 if (circleHighlight) circleHighlight.enabled = false;
@@ -70,38 +69,23 @@ namespace ArcaneArchive.UI
                     shelfRoute = archiveShelf.GetRoute(player.transform.position, goal, shelfPath);
                     refreshRouteAt = Time.unscaledTime + .20f;
                 }
-                PresentShelfRoute(goal);
+                PresentShelfRoute();
             }
             else
             {
                 HideShelfRoute();
             }
 
-            bool named = PlaceWorldName(ref shelfName, "SealShelfName", ForbiddenBookSealStand.DisplayName,
-                archiveShelf.NamePoint, archiveShelf.FocusPoint, archiveShelf.transform, carrying ? 19 : 4.2f);
-            if (memoryCircle && seeking)
-                named = PlaceWorldName(ref circleName, "MemoryCircleName", MemoryCircleName,
-                    MemoryCircleCenter + Vector3.up * 1.15f, MemoryCircleCenter + Vector3.up * .08f, memoryCircle.transform, 22);
+            PlaceWorldName(ref shelfName, "SealShelfName", ForbiddenBookSealStand.DisplayName,
+                archiveShelf.NamePoint, archiveShelf.FocusPoint, archiveShelf.transform, 4.2f);
+            if (memoryCircle && seeking && !AtMemoryCircle)
+                PlaceWorldName(ref circleName, "MemoryCircleName", MemoryCircleName,
+                    MemoryCircleCenter + Vector3.up * 1.15f, MemoryCircleCenter + Vector3.up * .08f, memoryCircle.transform, 4.5f);
             else SetVisible(circleName, false);
             if (storyTarget)
-                named = PlaceWorldName(ref storyName, "ArchiveStoryName", StoryTarget.title,
-                    StoryTarget.position + Vector3.up * 1.21f, StoryTarget.position + Vector3.up * .40f, StoryTargetObject, 22);
+                PlaceWorldName(ref storyName, "ArchiveStoryName", T(StoryTarget.title),
+                    StoryTarget.position + Vector3.up * 1.21f, StoryTarget.position + Vector3.up * .40f, StoryTargetObject, 4.5f);
             else SetVisible(storyName, false);
-            if ((carrying || seeking || storyTarget) && !named)
-            {
-                Vector3 target = shelfRoute.Length > 1 ? shelfRoute[1] : goal;
-                Vector3 direction = Vector3.ProjectOnPlane(target - player.transform.position, Vector3.up);
-                float angle = Vector3.SignedAngle(Vector3.ProjectOnPlane(guidanceCamera.transform.forward, Vector3.up),
-                    direction, Vector3.up);
-                string cue = angle > 26 ? "→ " : angle < -26 ? "← " : "↑ ";
-                shelfDirection ??= CreateWorldName("SealShelfDirection", new Vector2(260, 40));
-                shelfDirection.rect.anchorMin = shelfDirection.rect.anchorMax = new Vector2(.5f, 1f);
-                shelfDirection.rect.anchoredPosition = new Vector2(0, -86);
-                SetText(shelfDirection, cue + (storyTarget ? StoryTarget.title : seeking ? MemoryCircleName : ForbiddenBookSealStand.DisplayName) +
-                    "  ·  " + Mathf.CeilToInt(Vector3.Distance(player.transform.position, goal)) + " m");
-                SetVisible(shelfDirection, true);
-            }
-            else SetVisible(shelfDirection, false);
         }
 
         private void UpdateBookNames()
@@ -122,7 +106,7 @@ namespace ArcaneArchive.UI
 
                 var bounds = target.bounds;
                 Vector3 above = new Vector3(bounds.center.x, bounds.max.y + .18f, bounds.center.z);
-                if (PlaceWorldName(ref name, "BookWorldName", record.title, above, bounds.center, book.transform, 3.8f))
+                if (PlaceWorldName(ref name, "BookWorldName", T(record.title), above, bounds.center, book.transform, 3.8f))
                     shownBookRecords.Add(record);
                 if (name != null) bookNames[book] = name;
             }
@@ -172,24 +156,9 @@ namespace ArcaneArchive.UI
                 name.rect.gameObject.SetActive(visible);
         }
 
-        private void PresentShelfRoute(Vector3 goal)
+        private void PresentShelfRoute()
         {
-            if (!shelfMap)
-            {
-                var mapObject = new GameObject("ArchiveShelfMinimap", typeof(RectTransform), typeof(ArchiveShelfMap));
-                mapObject.transform.SetParent(canvasObject.transform, false);
-                shelfMap = mapObject.GetComponent<ArchiveShelfMap>();
-                shelfMap.raycastTarget = false;
-                var rect = shelfMap.rectTransform;
-                rect.anchorMin = rect.anchorMax = Vector2.one;
-                rect.pivot = new Vector2(.5f, .5f);
-                rect.anchoredPosition = new Vector2(-93, -91);
-                rect.sizeDelta = new Vector2(142, 142);
-            }
-
-            shelfMap.gameObject.SetActive(true);
-            shelfMap.Present(player.transform.position, guidanceCamera.transform.forward, goal, shelfRoute);
-            if (shelfRoute.Length == 0 || !archiveShelf.HighlightMaterial)
+            if (shelfRoute.Length < 2)
             {
                 if (shelfGuide) shelfGuide.gameObject.SetActive(false);
                 return;
@@ -199,7 +168,7 @@ namespace ArcaneArchive.UI
                 var guide = new GameObject("ArchiveShelfGuide");
                 guide.transform.SetParent(archiveShelf.transform, false);
                 shelfGuide = guide.AddComponent<ArchiveShelfGuide>();
-                shelfGuide.Initialize(archiveShelf.HighlightMaterial);
+                shelfGuide.Initialize();
             }
 
             shelfGuide.gameObject.SetActive(true);
@@ -209,7 +178,6 @@ namespace ArcaneArchive.UI
         private void HideShelfRoute()
         {
             if (shelfGuide) shelfGuide.gameObject.SetActive(false);
-            if (shelfMap) shelfMap.gameObject.SetActive(false);
             refreshRouteAt = 0;
         }
 

@@ -20,6 +20,7 @@ namespace ArcaneArchive.Core
         public StoryCheckpoint checkpoint;
         public int chapter;
         public bool ward;
+        public bool farewellSeen;
     }
 
     /// <summary>Story identity and safe checkpoints are independent of pollution and personal books.</summary>
@@ -66,6 +67,15 @@ namespace ArcaneArchive.Core
             running = slot;
             practiceRoot = null;
             return true;
+        }
+
+        public static void MarkFarewellSeen(string id)
+        {
+            var slot = Read(id);
+            if (slot.checkpoint != StoryCheckpoint.Complete || slot.farewellSeen) return;
+            slot.farewellSeen = true;
+            Save(slot);
+            if (running?.id == id) running.farewellSeen = true;
         }
 
         public static void Select(string id)
@@ -178,8 +188,15 @@ namespace ArcaneArchive.Core
             try
             {
                 File.WriteAllText(temp, contents);
-                if (File.Exists(path)) File.Replace(temp, path, null);
-                else File.Move(temp, path);
+                if (!File.Exists(path)) { File.Move(temp, path); return; }
+                // A scanner can momentarily hold the just-written checkpoint on Windows.
+                // Retry only while both files still exist. Never delete the previous slot.
+                for (int attempt=0; ; attempt++)
+                {
+                    try { File.Replace(temp, path, null); break; }
+                    catch (IOException) when (attempt<4 && File.Exists(temp) && File.Exists(path))
+                    { System.Threading.Thread.Sleep(10 << attempt); }
+                }
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }
         }

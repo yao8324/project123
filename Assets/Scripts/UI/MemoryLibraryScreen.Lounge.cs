@@ -40,7 +40,9 @@ namespace ArcaneArchive.UI
             seatYaw = Mathf.Clamp(seatYaw+delta.x*.092f,-102,102);
             seatPitch = Mathf.Clamp(seatPitch-delta.y*.092f,-55,62);
             view.transform.rotation = benchFacing * Quaternion.Euler(seatPitch,seatYaw,0);
-            SetPrompt(lastRead < 0 ? L("阅读角     ·     B  书单      鼠标环视      Esc  起身", "Lounge   ·   B  List     Mouse  Look     Esc  Get up")
+            if (farewellDone)
+                SetPrompt(Time.unscaledTime < farewellRestUntil ? "" : L("左键续读    ·    Esc 起身", "Click to read    ·    Esc to stand"));
+            else SetPrompt(lastRead < 0 ? L("阅读角     ·     B  书单      鼠标环视      Esc  起身", "Lounge   ·   B  List     Mouse  Look     Esc  Get up")
                 : (IsEnglish ? $"Click to read {BookTitle(lastRead)}     B  List     Esc  Get up" : $"左键续读《{BookTitle(lastRead)}》     B  书单      Esc  起身"));
             if (interact && lastRead>=0) StartCoroutine(TakeBook(lastRead));
             else if (interact) ShowSelection(true);

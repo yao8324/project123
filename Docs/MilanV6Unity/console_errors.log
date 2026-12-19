@@ -8262,3 +8262,19 @@ ArcaneArchive.Player.FirstPersonController:OnEnable () (at Assets/Scripts/Player
 UnityEngine.InputSystem.InputActionMap:Enable ()
 ArcaneArchive.Player.FirstPersonController:OnEnable () (at Assets/Scripts/Player/FirstPersonController.cs:120)
 
+2026/12/19 17:43:30 Map must be contained in state
+UnityEngine.InputSystem.InputActionMap:Enable ()
+ArcaneArchive.Player.FirstPersonController:OnEnable () (at Assets/Scripts/Player/FirstPersonController.cs:121)
+
+2026/12/19 17:43:30 Map must be contained in state
+UnityEngine.InputSystem.InputActionMap:Enable ()
+ArcaneArchive.Player.FirstPersonController:OnEnable () (at Assets/Scripts/Player/FirstPersonController.cs:121)
+
+2026/12/19 17:43:30 Map index on InputActionMap is out of range
+UnityEngine.InputSystem.InputActionMap:Enable ()
+ArcaneArchive.Player.FirstPersonController:OnEnable () (at Assets/Scripts/Player/FirstPersonController.cs:121)
+
+2026/12/19 17:43:30 Map index on InputActionMap is out of range
+UnityEngine.InputSystem.InputActionMap:Enable ()
+ArcaneArchive.Player.FirstPersonController:OnEnable () (at Assets/Scripts/Player/FirstPersonController.cs:121)
+

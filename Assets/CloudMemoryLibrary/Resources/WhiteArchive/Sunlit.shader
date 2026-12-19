@@ -4,6 +4,7 @@ Shader "CloudMemory/Sunlit Archive"
   _Daylight("Cloud panorama",2D)="white"{}
   _Sun("Depth, occlusion and penumbra",2D)="black"{}
   _Chosen("Selection",Float)=0
+  _Morning("Seconds past 06:01",Float)=-1
   _Atlas("Artwork",2D)="white"{}
   _Part("Finish",Float)=0
   _Origin("Section origin",Float)=0
@@ -22,7 +23,7 @@ Shader "CloudMemory/Sunlit Archive"
    TEXTURE2D(_Atlas); SAMPLER(sampler_Atlas);
    TEXTURE2D(_Sun); SAMPLER(sampler_Sun);
    CBUFFER_START(UnityPerMaterial)
-    float _Part,_Origin,_Wing,_Chosen;
+    float _Part,_Origin,_Wing,_Chosen,_Morning;
    CBUFFER_END
    struct A {float3 pos:POSITION;float3 n:NORMAL;float4 col:COLOR;};
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 col:TEXCOORD2;};
@@ -61,6 +62,37 @@ Shader "CloudMemory/Sunlit Archive"
     if(seed<.70)return float3(.39,.20,.15);
     return lerp(float3(.57,.39,.28),float3(.94,.84,.66),(seed-.7)*3.3);
    }
+   // The old hands are printed on the atlas. Reconstruct their narrow sectors
+   // from a clean quarter-turn of the symmetric compass rose, retaining the rim.
+   float3 morningDial(float2 q, float3 face){
+    float2 center=float2(.75,.375), pos=(q-center)*4;
+    float radius=length(pos), aa=max(.001, fwidth(radius)*.65);
+    float2 side=float2(abs(pos.x),abs(pos.y));
+    float across=abs(dot(side,float2(-.5,.8660254)));
+    float along=dot(side,float2(.8660254,.5));
+    float3 clean=SAMPLE_TEXTURE2D(_Atlas,sampler_Atlas,center+float2(-pos.y,pos.x)*.25).rgb;
+    if(across<.082 && radius<.653 && (pos.y>0 || radius<.19))face=clean;
+    if(pos.x>0 && pos.y>0 && radius>=.653 && along<.845 && across<.036){
+      face=float3(1,.876,.54);
+      // Restore the two stems and serifs of II under the printed minute hand.
+      float2 delta=abs(pos-float2(.656,.376));
+      float dist=min(max(abs(delta.x-.018)-.006,delta.y-.036),max(delta.x-.034,abs(delta.y-.036)-.003));
+      face=lerp(face,float3(.01,.045,.055),1-smoothstep(-aa,aa,dist));
+    }
+    float3 gold=float3(1,.70,.285),ink=float3(.009,.033,.047);
+    for(int h=0;h<3;h++){
+     float angle=h==0?3.15032:h==1?.10472:_Morning*.104719755;
+     float2 axis=float2(sin(angle),cos(angle));
+     float x=abs(dot(pos,float2(axis.y,-axis.x))),y=dot(pos,axis);
+     float width=h==0?.032:h==1?.021:.005;
+     float endAt=h==0?.46:h==1?.715:.884;
+     float edge=max(x-width,max(y-endAt,-y-.109));
+     face=lerp(face,ink,1-smoothstep(-aa,aa,edge-.005));
+     face=lerp(face,h==2?float3(.98,.19,.038):gold,1-smoothstep(-aa,aa,edge+(h==2?0:.004)));
+    }
+    face=lerp(face,gold,1-smoothstep(.062-aa,.062+aa,radius));
+    return lerp(face,ink,1-smoothstep(.036-aa,.036+aa,radius));
+   }
    half4 frag(V i):SV_Target{
     float3 p=i.p;p.z-=_Origin;
     float3 n=normalize(i.n),d=normalize(i.p-_WorldSpaceCameraPos),v=i.col;
@@ -73,7 +105,10 @@ Shader "CloudMemory/Sunlit Archive"
     if(k==20||k==21){
      float2 q=v.xy;
      float3 paint=SAMPLE_TEXTURE2D(_Atlas,sampler_Atlas,q).rgb;
-     if(k==21)clip(.248-length(q-float2(.75,.375)));
+     if(k==21){
+      clip(.248-length(q-float2(.75,.375)));
+      if(_Morning>=0)paint=morningDial(q,paint);
+     }
      float foil=smoothstep(.38,.75,paint.r);
      float glint=pow(saturate(dot(-d,normalize(float3(.27,.13,-1)))),20);
      float fibre=rand2(floor(q*4096))-.5;

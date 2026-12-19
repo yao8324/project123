@@ -40,34 +40,84 @@ namespace ArcaneArchive.UI
             return frame;
         }
 
-        public static Transform AttachLargeCover(Transform panel)
+        // Shared by the IMGUI encounter and the canvas menus. Keep the rollers
+        // and ink at the margins when the manuscript opens to a different width.
+        static Sprite scroll, wash;
+        public static Sprite Scroll => scroll ? scroll : scroll = MakePaper(false);
+        public static Sprite Wash => wash ? wash : wash = MakePaper(true);
+
+        static Sprite MakePaper(bool brush)
         {
-            AddDecor(panel,"Page edges",new Vector2(7,-2),new Vector2(979,597),new Color(.38f,.31f,.22f));
-            AddDecor(panel,"Page edge rule",new Vector2(495,-2),new Vector2(1,595),new Color(.53f,.44f,.30f));
-            var cover = AddDecor(panel,"Leather cover",new Vector2(-5,3),new Vector2(984,594),
-                new Color(.105f,.096f,.089f));
-            var frame = Attach(cover,BookPanelSize.Large).rectTransform;
-            frame.anchorMin = frame.anchorMax = new Vector2(.5f,.5f);
-            frame.anchoredPosition = new Vector2(15.5f,0);
-            frame.sizeDelta = new Vector2(927,568);
-            return cover;
+            int w = brush ? 256 : 512, h = brush ? 40 : 600;
+            var texture = new Texture2D(w,h,TextureFormat.RGBA32,false) {
+                name = brush ? "Ink wash" : "Blighted paper", wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            var pixels = new Color32[w*h];
+            var random = new System.Random(611);
+            for (int y=0; y<h; ++y)
+            {
+                float v=(y+.5f)/h;
+                float edge = Mathf.Min(y,h-1-y);
+                float tear = 2*Mathf.PerlinNoise(.19f*y,1)+6*Mathf.PerlinNoise(.04f*y,3);
+                for (int x=0; x<w; ++x)
+                {
+                    float u=(x+.5f)/w;
+                    float grain=(float)random.NextDouble()-.5f;
+                    float d=Mathf.Min(x,w-1-x);
+                    Color c;
+                    if (brush)
+                    {
+                        float a = Mathf.Sin(Mathf.PI*u);
+                        c = new Color(1,1,1,a*a*Mathf.Clamp01((edge+grain*3-1)*.25f)*(.86f+.24f*grain));
+                    }
+                    else if (edge < 24)
+                    {
+                        float roll = Mathf.Clamp01(1-Mathf.Abs(edge-14)/9f);
+                        c = Color.Lerp(new Color(.10f,.078f,.07f),new Color(.51f,.36f,.21f),roll*roll);
+                        if (d<9 || d>25 && d<28) c*=1.42f;
+                        c.a = edge>=6 && (edge<=22 || d>24) && d>1 ? 1 : 0;
+                    }
+                    else
+                    {
+                        float lip = d-18-tear-grain*2;
+                        float cloud = Mathf.PerlinNoise(x*.014f,y*.014f);
+                        float tint = (cloud-.5f)*.042f + grain*.026f;
+                        c = new Color(.105f+tint,.095f+tint,.104f+tint);
+                        float pool = (x<w/2 ? 1-v : v);
+                        float bleed = pool*pool*(28+cloud*60+12*Mathf.PerlinNoise(x*.1f,y*.11f))-lip;
+                        c = Color.Lerp(c,new Color(.044f,.021f,.042f),Mathf.Clamp01(bleed*.15f));
+                        if (bleed>0) c.r += .19f*Mathf.Exp(-bleed*.14f)*pool;
+                        c *= Mathf.Lerp(.42f,1f,Mathf.Clamp01((edge-24)*.035f));
+                        c.a = Mathf.Clamp01(lip);
+                    }
+                    pixels[y*w+x]=c;
+                }
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply(false,true);
+            var sprite=Sprite.Create(texture,new Rect(0,0,w,h),Vector2.one*.5f,100,0,
+                SpriteMeshType.FullRect,brush ? Vector4.zero : new Vector4(92,84,92,84));
+            sprite.hideFlags=HideFlags.HideAndDontSave;
+            return sprite;
         }
 
-        static RectTransform AddDecor(Transform parent, string name, Vector2 position, Vector2 size, Color color)
+        public static Transform AttachLargeCover(Transform panel)
         {
-            var child = new GameObject(name, typeof(RectTransform), typeof(Image));
-            var rect = (RectTransform)child.transform;
-            rect.SetParent(parent, false);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            var image = child.GetComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-            return rect;
+            var image=panel.GetComponent<Image>();
+            image.color=Color.white;
+            image.sprite=Scroll;
+            image.type=Image.Type.Sliced;
+            return panel;
         }
 
         internal static void Draw(Rect area, BookPanelSize size, Color? surface = null)
         {
+            if (area.height > 220 && size != BookPanelSize.Small)
+            {
+                GUI.DrawTexture(area, Scroll.texture);
+                return;
+            }
             var oldColor = GUI.color;
             GUI.color = surface ?? Surface;
             DrawRect(area);

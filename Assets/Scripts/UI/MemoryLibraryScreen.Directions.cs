@@ -13,7 +13,7 @@ namespace ArcaneArchive.UI
         private Transform veil, horizon, runway;
         private Material floorGlow;
         private Material mist, gate, pathInk;
-        private RectTransform overlay, compass, cue, toast, marker;
+        private RectTransform overlay, compass, cue, toast, marker, markerPlate;
         private TMP_Text heading, detail, caption, toastText, mapTitle, focusTag;
         private bool mapHidden;
         private float nextRoute, revealAt = -1, unlockTime, goalDistance;
@@ -106,8 +106,9 @@ namespace ArcaneArchive.UI
             Rivet(toast, 225, 13);
             toastText = Label(toast, "Message", "", 0, 0, 426, 43, 17, Teal, true, TextAlignmentOptions.Center);
             SingleLine(toastText);
-            marker = Box(overlay, "Location", 0, 0, 152, 36, Pine, true);
-            Box(marker, "Gold inlay", 0, -15, 125, 1, MapTarget);
+            marker = Area(overlay, "Location", Vector2.zero, new Vector2(152, 36));
+            markerPlate = Box(marker, "Plaque", 0, 0, 152, 36, Pine, true);
+            Box(markerPlate, "Gold inlay", 0, -15, 125, 1, MapTarget);
             focusTag = Label(marker, "Tag", "", 0, 0, 138, 31, 15, MapTarget, true, TextAlignmentOptions.Center);
             SingleLine(focusTag, 12);
         }
@@ -116,6 +117,7 @@ namespace ArcaneArchive.UI
         {
             if (mode!=Mode.Visitor) return;
             FloatBook();
+            if (farewellPlaying) return;
             if (heldBook && bookCamera.enabled) FitReadingView();
             if (card && !reducedMotion && !heldBook)
             {
@@ -131,7 +133,9 @@ namespace ArcaneArchive.UI
             if (!show || cleanShot)
             {
                 HideStardust();
-                AnimateDocent(false);
+                if (iris && farewellDone && seated && guided && !cleanShot && !handlingBook && !modal)
+                    SitWithIris();
+                else AnimateDocent(false);
                 return;
             }
             compass.gameObject.SetActive(!mapHidden);
@@ -208,6 +212,14 @@ namespace ArcaneArchive.UI
                 focusTag.text=chairGoal?L("阅读角", "Lounge"):L("馆藏电脑", "Library PC");
                 detail.text=chairGoal?L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
                     L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):L("左键使用，添加或检索文档", "Click to add or find a file.");
+            }
+            bool loungeTag = destination == Stop.Lounge;
+            if (markerPlate.gameObject.activeSelf == loungeTag)
+            {
+                markerPlate.gameObject.SetActive(!loungeTag);
+                focusTag.color = loungeTag ? new Color32(255, 211, 99, 255) : MapTarget;
+                focusTag.outlineColor = new Color32(71, 41, 16, 255);
+                focusTag.outlineWidth = loungeTag ? .16f : 0;
             }
             heading.text=label;
             nav.Build(here,approach,trail);

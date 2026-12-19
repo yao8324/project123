@@ -32,6 +32,8 @@ namespace ArcaneArchive.Visuals.Editor
         private static string Output => Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), "mainline-probe" + (Cold == null ? "" : "-" + int.Parse(Cold)));
         private static string LogFile => Path.Combine(Output, "mainline_log.txt");
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+        private static readonly bool English = Environment.GetEnvironmentVariable("CHIME_ENGLISH") == "1";
+        private static string B(string zh, string en) => English ? en : zh;
         private static readonly List<string> Lines = new();
         private static readonly List<string> Errors = new();
         private static readonly Stack<IEnumerator> Stack = new Stack<IEnumerator>();
@@ -44,13 +46,14 @@ namespace ArcaneArchive.Visuals.Editor
         public static void Run()
         {
             LibraryDataPaths.RequireIsolatedTestRoot();
+            if (English) LibraryLanguage.SelectEnglish(true);
             string progressPath = WorldMergeProgress.SaveFilePath;
             if (File.Exists(progressPath))
                 throw new InvalidOperationException("Mainline probe requires a fresh isolated profile; existing progress was preserved.");
             if (Directory.Exists(Output))
                 throw new InvalidOperationException("Mainline probe evidence already exists; prepare a new isolated profile.");
             Directory.CreateDirectory(Output);
-            File.WriteAllText(LogFile, "Partial F6 integration probe with position fixtures and UI callbacks, isolated profile: " + LibraryDataPaths.RequireIsolatedTestRoot() + "\n");
+            File.WriteAllText(LogFile, "Partial F6 integration probe with position fixtures and UI callbacks, english=" + English + ", isolated profile: " + LibraryDataPaths.RequireIsolatedTestRoot() + "\n");
             SessionState.SetBool(KeyName, true);
             if (!subscribed)
             {
@@ -231,9 +234,9 @@ namespace ArcaneArchive.Visuals.Editor
                 yield return Until(()=>pen.GetComponent<CanvasGroup>().alpha>.95f,"Knock insert appears after speech",25);
                 yield return Shot(tag+"_pen",.2f);
             }
-            for (int page = 0; page < 20 && FindButton("下一格"); page++)
+            for (int page = 0; page < 20 && FindButton(B("下一格","Next")); page++)
             {
-                FindButton("下一格").onClick.Invoke();
+                FindButton(B("下一格","Next")).onClick.Invoke();
                 yield return WaitReal(.15f);
             }
             string label = live.ContinueLabel;
@@ -258,9 +261,9 @@ namespace ArcaneArchive.Visuals.Editor
                 var encounter=Object.FindFirstObjectByType<BossEncounter>();
                 // Inject defeat only, then exercise the real retry UI and subsequent skip.
                 encounter.Finish(false);
-                yield return Until(()=>FindButton("重试本关"),"retry button",10);
-                Check(!FindButton("返回书页") && !FindButton("跳过本场战斗"),"No chapter menu or skip on defeat");
-                FindButton("重试本关").onClick.Invoke();
+                yield return Until(()=>FindButton(B("重试本关","Retry chapter")),"retry button",10);
+                Check(!FindButton(B("返回书页","Back to book")) && !FindButton(B("跳过本场战斗","Skip this battle")),"No chapter menu or skip on defeat");
+                FindButton(B("重试本关","Retry chapter")).onClick.Invoke();
                 yield return WaitReal(.6f);
                 Check(encounter.IsActive && !encounter.IsFinished,"Retry reactivates battle "+chapter);
             }
@@ -276,7 +279,7 @@ namespace ArcaneArchive.Visuals.Editor
                 Check(level && level.Paused,"first arena paused");
                 point=new Vector2(Screen.width*.5f,Screen.height*(1-522f/900));
             }else{
-                var btn=FindButton("跳过本场战斗");
+                var btn=FindButton(B("跳过本场战斗","Skip this battle"));
                 Check(btn && btn.interactable,"pause skip available in arena "+chapter);
                 point=RectTransformUtility.WorldToScreenPoint(null,btn.transform.position);
             }
@@ -295,8 +298,8 @@ namespace ArcaneArchive.Visuals.Editor
             inputScope = new BossTestInputScope();
             keyboard = InputSystem.AddDevice<Keyboard>("ColdProbeKeyboard");
             yield return null;
-            yield return Until(()=>FindButton("继续"),"cold title",25);
-            FindButton("继续").onClick.Invoke();
+            yield return Until(()=>FindButton(B("继续","Continue")),"cold title",25);
+            FindButton(B("继续","Continue")).onClick.Invoke();
             yield return Until(()=>Object.FindFirstObjectByType<BookCampaign>() != null,"campaign",25);
             var campaign=Object.FindFirstObjectByType<BookCampaign>();
             if(Cold=="3"){
@@ -330,8 +333,8 @@ namespace ArcaneArchive.Visuals.Editor
             Check(player.TryReturnToSpawn(point,Quaternion.identity),"circle position fixture");
             yield return WaitReal(.6f);
             yield return Press(Key.E);
-            yield return Until(()=>FindButton("确认现场记录"),"field record",12);
-            FindButton("确认现场记录").onClick.Invoke();
+            yield return Until(()=>FindButton(B("确认现场记录","Confirm Field Record")),"field record",12);
+            FindButton(B("确认现场记录","Confirm Field Record")).onClick.Invoke();
             yield return WaitReal(.6f);
             var stand=(Component)typeof(RecoveryMenu).GetField("archiveShelf",Private).GetValue(recovery);
             Check((bool)stand.GetType().GetProperty("IsPending").GetValue(stand),"book in hand before exit");
@@ -353,11 +356,11 @@ namespace ArcaneArchive.Visuals.Editor
             Check(WorldMergeProgress.Pollution == 100, "Fresh save starts at pollution 100");
             yield return Shot("m0_menu");
 
-            var startButton = FindButton("开始游戏");
+            var startButton = FindButton(B("开始游戏","Start Game"));
             Check(startButton, "Main menu exposes the single primary button 开始游戏");
             startButton.onClick.Invoke();
             yield return Until(() => WorldMergeDirector.Busy, "opening sequence starts", 10f);
-            yield return WaitReal(1.4f);
+            yield return WaitReal(English ? 6.2f : 1.4f);
             yield return Shot("m1_opening");
             var director = Object.FindFirstObjectByType<WorldMergeDirector>();
             Check(director != null, "Opening director owns the screen");
@@ -466,9 +469,9 @@ namespace ArcaneArchive.Visuals.Editor
             Check(player.TryReturnToSpawn(center, Quaternion.identity), "Fixture positions player at field-record circle");
             yield return WaitReal(.4f);
             yield return Press(Key.E);
-            yield return Until(() => FindButton("确认现场记录"), "field-record confirmation page", 10f);
+            yield return Until(() => FindButton(B("确认现场记录","Confirm Field Record")), "field-record confirmation page", 10f);
             yield return Shot("m9b_field_record");
-            FindButton("确认现场记录").onClick.Invoke();
+            FindButton(B("确认现场记录","Confirm Field Record")).onClick.Invoke();
             yield return WaitReal(.4f);
             var shelf = (Component)typeof(RecoveryMenu).GetField("archiveShelf", Private).GetValue(menu);
             var shelfType = shelf.GetType();
@@ -496,7 +499,7 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => !encounter.DefeatPlaying, "chapter 2 defeat animation ends", 20f);
             yield return WaitReal(0.5f);
             yield return Shot("m13_ch2_result");
-            Check(!FindButtonContaining("查看战后") && campaign.ShowingStory, "Chapter 2 directly enters aftermath without results");
+            Check(!FindButtonContaining(B("查看战后","View field log")) && campaign.ShowingStory, "Chapter 2 directly enters aftermath without results");
             yield return Until(() => campaign.ShowingStory && campaign.Victories == 2, "chapter 2 aftermath", 15f);
             Log("chapter 2 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
                 " story=[" + campaign.StoryTitle + "]");
@@ -515,7 +518,7 @@ namespace ArcaneArchive.Visuals.Editor
                 "chapter 3 fight skips to victory", 20f);
             yield return Until(() => !encounter.DefeatPlaying, "chapter 3 defeat animation ends", 20f);
             yield return WaitReal(0.5f);
-            Check(!FindButtonContaining("查看战后") && campaign.ShowingStory, "Chapter 3 directly enters aftermath without results");
+            Check(!FindButtonContaining(B("查看战后","View field log")) && campaign.ShowingStory, "Chapter 3 directly enters aftermath without results");
             yield return Until(() => campaign.ShowingStory && campaign.Victories == 3, "chapter 3 aftermath", 15f);
             Log("chapter 3 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
                 " story=[" + campaign.StoryTitle + "]");
@@ -529,7 +532,7 @@ namespace ArcaneArchive.Visuals.Editor
             Log("repair 3: pollution=" + WorldMergeProgress.Pollution + " repairs=" + WorldMergeProgress.IsNodeSatisfied("repair3"));
             Check(WorldMergeProgress.Pollution == 10, "Third repair lowers pollution to 10");
             yield return AdvanceStory(campaign, "m19b_repair3_relay"); // RelayComic -> AdvanceChapter -> Ending cinematic
-            yield return Until(() => FindButton("请馆员引导 · Enter"), "final trace becomes available", 10f);
+            yield return Until(() => FindButton(B("请馆员引导 · Enter","Guide the stroke · Enter")), "final trace becomes available", 10f);
             yield return Shot("m20a_trace");
             yield return Press(Key.Enter);
             yield return WaitReal(6.4f);
@@ -543,7 +546,7 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Shot("m20_ending");
             Log("ending panel: story=[" + campaign.StoryTitle + "] complete=" + campaign.Complete + " pollution=" + WorldMergeProgress.Pollution);
 
-            for (int page = 0; page < 20 && FindButton("下一格"); page++) { FindButton("下一格").onClick.Invoke(); yield return WaitReal(.2f); }
+            for (int page = 0; page < 20 && FindButton(B("下一格","Next")); page++) { FindButton(B("下一格","Next")).onClick.Invoke(); yield return WaitReal(.2f); }
             var endingButton = FindButton(campaign.ContinueLabel) ?? FindButtonContaining(campaign.ContinueLabel);
             Log("ending: continueLabel=[" + campaign.ContinueLabel + "] button=" + (endingButton != null));
             Check(endingButton && endingButton.isActiveAndEnabled && endingButton.interactable, "Ending has a visible, usable confirmation button");
@@ -562,14 +565,14 @@ namespace ArcaneArchive.Visuals.Editor
             yield return WaitReal(1.2f);
             yield return Shot("m24_recovered_prompt", 0.2f);
             yield return WaitReal(6f);
-            Check(!FindButton("接续《纸桥》"), "Recovered library waits for player invitation");
+            Check(!FindButton(B("接续《纸桥》","Continue Paper Bridge")), "Recovered library waits for player invitation");
             yield return Press(Key.E);
-            yield return Until(() => FindButton("接续《纸桥》") != null, "recovered library entrance panel", 12f);
+            yield return Until(() => FindButton(B("接续《纸桥》","Continue Paper Bridge")) != null, "recovered library entrance panel", 12f);
             yield return WaitReal(0.4f);
             yield return Shot("m25_recovered_menu");
             Log("recovered library: buttons=" + string.Join(",", Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Select(b => b.GetComponentInChildren<TMP_Text>()?.text ?? b.name).Where(t => !string.IsNullOrEmpty(t)).Distinct().Take(14)));
-            Check(FindButton("我的馆藏") && FindButton("浏览示例") && FindButton("返回主菜单"),
+            Check(FindButton(B("我的馆藏","My library")) && FindButton(B("浏览示例","Browse samples")) && FindButton(B("返回主菜单","Main menu")),
                 "Recovered library shows the original entrance choices without clearing the collection");
             Check(WorldMergeProgress.Pollution == 0 && File.Exists(WorldMergeProgress.SaveFilePath),
                 "Final pollution 0 is persisted on disk");

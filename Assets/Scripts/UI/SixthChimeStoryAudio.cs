@@ -1,17 +1,15 @@
 using System.Collections;
-using System.Security.Cryptography;
-using System.Text;
 using ArcaneArchive.Core;
 using UnityEngine;
 
 namespace ArcaneArchive.UI
 {
-    /// <summary>Plays authored comic voice clips and story-specific acoustic cues. Imported books never enter this path.</summary>
+    /// <summary>Illustrated pages use only environmental cues. Spoken dialogue is reserved for the opening.</summary>
     internal sealed class SixthChimeStoryAudio : MonoBehaviour
     {
         internal float PenDelay { get; private set; }
         private AudioSource source;
-        private Coroutine voice;
+        private Coroutine cueRoutine;
 
         internal void Show(CampaignDefinition.ComicPanel panel)
         {
@@ -23,13 +21,13 @@ namespace ArcaneArchive.UI
                 source.spatialBlend = 0;
             }
             PenDelay=1.45f;
-            voice = StartCoroutine(PlayPanel(panel));
+            cueRoutine = StartCoroutine(PlayPanel(panel));
         }
 
         internal void Stop()
         {
-            if (voice != null) StopCoroutine(voice);
-            voice = null;
+            if (cueRoutine != null) StopCoroutine(cueRoutine);
+            cueRoutine = null;
             if (source) source.Stop();
         }
 
@@ -43,21 +41,14 @@ namespace ArcaneArchive.UI
                 PlayCue("copper_knock"); yield return new WaitForSecondsRealtime(.64f);
                 PlayCue("copper_knock"); yield return new WaitForSecondsRealtime(.26f);
             }
-            if (caption == "书库？") yield return new WaitForSecondsRealtime(.85f);
-            var bytes = Encoding.UTF8.GetBytes((panel.speaker ?? "") + "\n" + caption);
-            string serial;
-            using (var algorithm = SHA256.Create()) serial = System.BitConverter.ToString(algorithm.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant().Substring(0, 16);
-            var clip = Resources.Load<AudioClip>("WorldMerge/StoryVoice/" + serial + (LibraryLanguage.IsEnglish ? "_en" : "_zh"));
-            if (clip) source.PlayOneShot(clip, .88f);
             if(caption.Contains("\u603b\u8981\u8865\u7b2c\u4e09\u4e0b"))
             {
-                if(clip) PenDelay=clip.length+.08f;
                 yield return new WaitForSecondsRealtime(PenDelay);
                 var taps=Resources.Load<AudioClip>("WorldMerge/InkStory/two_knocks");
                 if(taps)source.PlayOneShot(taps,.85f);
             }
             if (caption.Contains("小时候我拿它压纸桥")) PlayCue("coin_drop");
-            voice = null;
+            cueRoutine = null;
         }
 
         private void PlayCue(string cue)

@@ -118,7 +118,7 @@ namespace ArcaneArchive.Soulbinder {
      if(combatHud)combatHud.Refresh();
      return;
     }
-    if(menuPressed)TogglePause();
+    if(menuPressed){if(ConsoleOpen)ReturnToHall();else TogglePause();}
     // Use the same logical rectangle as the scaled IMGUI pause panel.
     if(Paused && CanSkipFight && Mouse.current?.leftButton.wasPressedThisFrame==true){
      var pos=Mouse.current.position.ReadValue();
@@ -385,7 +385,7 @@ namespace ArcaneArchive.Soulbinder {
    if(fightSkipped)OpenConsole();
    else SetInput(true);
   }
-  public bool Save(){bool ok=SoulbinderCheckpoint.Write(savePath,Record,out string e);SaveError=e;return ok;}
+  public bool Save(){continueUnsaved=false;bool ok=SoulbinderCheckpoint.Write(savePath,Record,out string e);SaveError=e;return ok;}
   public void Choose(string decision){if(Model.Phase!=EncounterPhase.Won||!(decision=="Contain"||decision=="Contract"))return;Record=new SoulbinderRecord{bossDefeated=true,decision=decision,assistTokens=decision=="Contract"?1:0};Save();Message=decision=="Contract"?"契约已建立 · 保留一次未来援助资格":"灵魂已安全收容"; Play(breakSound,.25f); Ring(player.transform.position + Vector3.forward*.6f, decision=="Contract"?.65f:1.8f,gold,1.2f);}
   public void ExitDemo(){if(Record==null||Record.decision=="Pending")return;if(SaveError!=null&&!continueUnsaved)return;ConsoleOpen=false;Completed=true;SetInput(false);if(CampaignMode){
     if(ArcaneArchive.Core.SoulbinderCampaignBridge.SequentialStory)
@@ -419,8 +419,8 @@ namespace ArcaneArchive.Soulbinder {
    label.normal.textColor=paperColor;
    heading=new GUIStyle(label){fontSize=32};
    small=new GUIStyle(label){fontSize=15};
-   button=new GUIStyle(GUI.skin.button){font=font,fontSize=19,wordWrap=true,border=new RectOffset(1,1,1,1)};
-   menuButtonFills[0]=MenuButtonFill(BookPanelStyle.Toolbar);
+   button=new GUIStyle{font=font,fontSize=21,wordWrap=true,alignment=TextAnchor.MiddleCenter};
+   menuButtonFills[0]=MenuButtonFill(new Color(.8f,.54f,.27f,.12f));
    menuButtonFills[1]=MenuButtonFill(BookPanelStyle.Hover);
    menuButtonFills[2]=MenuButtonFill(BookPanelStyle.Pressed);
    button.normal.background=menuButtonFills[0];
@@ -431,28 +431,70 @@ namespace ArcaneArchive.Soulbinder {
   }
   static Texture2D MenuButtonFill(Color fill)
   {
-   var texture=new Texture2D(5,5,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
-   var edge=BookPanelStyle.Tooling;
-   for(int y=0;y<5;y++)for(int x=0;x<5;x++)
-    texture.SetPixel(x,y,x==0||y==0||x==4||y==4?edge:fill);
+   var texture=new Texture2D(96,24,TextureFormat.RGBA32,false){wrapMode=TextureWrapMode.Clamp};
+   for(int y=0;y<24;y++)for(int x=0;x<96;x++){
+    var c=fill;
+    c.a*=Mathf.Sin(Mathf.PI*x/95)*Mathf.Clamp01(Mathf.Min(y,23-y)*.35f);
+    texture.SetPixel(x,y,c);
+   }
    texture.Apply(false,true);
    return texture;
   }
   void Bar(Rect r,float ratio,Color c){GUI.color=new Color(.07f,.06f,.11f,.95f);GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=c;GUI.DrawTexture(new Rect(r.x,r.y,r.width*Mathf.Clamp01(ratio),r.height),Texture2D.whiteTexture);GUI.color=Color.white;}
   void Panel(Rect r, BookPanelSize size = BookPanelSize.Large) => BookPanelStyle.Draw(r, size);
   bool Button(float x,float y,float w,string text)=>GUI.Button(new Rect(x,y,w,44),text,button);
+  static void DimWorld()
+  {
+   var prior=GUI.color;
+   GUI.color=new Color(.01f,.012f,.024f,.43f);
+   GUI.DrawTexture(new Rect(0,0,1440,900),Texture2D.whiteTexture);
+   GUI.color=prior;
+  }
+  void DrawSoulChoice()
+  {
+   string L(string zh,string en)=>ArcaneArchive.Core.LibraryLanguage.L(zh,en);
+   bool error=SaveError!=null && !continueUnsaved;
+   bool contract=Record?.decision=="Contract", contain=Record?.decision=="Contain";
+   float h=error?562:440, y=(900-h)*.5f;
+   DimWorld();
+   Panel(new Rect(332,y,776,h));
+   var title=new GUIStyle(heading){alignment=TextAnchor.MiddleCenter};
+   var note=new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=18};
+   GUI.Label(new Rect(405,y+57,630,55),L("残留的灵魂","The remaining soul"),title);
+   GUI.Label(new Rect(405,y+111,630,48),contract ? L("契约已立。灵魂将与你同行。","Bound. The soul will travel with you.") :
+    contain ? L("灵魂已在灯中安歇。","The soul rests in the lantern.") :
+    L("让它在灯中安歇，还是与你同行？","Let it rest in the lamp, or take it with you?"),note);
+   if(Button(405,y+175,300,(contain?"◆  ":"")+L("安置灵魂","Let it rest")))Choose("Contain");
+   if(Button(735,y+175,300,(contract?"◆  ":"")+L("缔结契约","Form a pact")))Choose("Contract");
+   float row=y+247;
+   if(error){
+    GUI.Label(new Rect(412,row,616,55),T("未保存：")+SaveError,small);
+    if(Button(405,row+58,300,T("重试保存")))Save();
+    if(Button(735,row+58,300,L("不保存，继续","Continue unsaved")))AllowUnsaved();
+    row+=122;
+   }
+   GUI.enabled=(contain||contract) && !error;
+   if(Button(510,row,420,CampaignMode?L("发送安全信号","Send the safety signal"):T("完成关卡并离场")))ExitDemo();
+   GUI.enabled=true;
+   if(Button(510,row+58,420,L("暂时离开","Step away")))ReturnToHall();
+  }
   void OnGUI(){if(!view || DefeatPlaying || (equipment && equipment.IsOpen))return;Styles();float sx=Screen.width/1440f,sy=Screen.height/900f;GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(sx,sy,1));
    if(!Started){Panel(new Rect(410,195,620,510));GUI.Label(new Rect(455,230,540,60),T("缚魂者 · 五印同召 V3"),heading);GUI.Label(new Rect(455,310,530,95),T(Message),label);
     if(Button(455,430,530,T("进入大厅 · 开始完整关卡")))Begin();if(CampaignMode){if(Button(455,490,530,T("返回主菜单")))BackToMenu();}else if(Record!=null&&Button(455,490,530,T("继续已保存的战后进度")))ContinueSaved();GUI.Label(new Rect(455,565,530,100),T("WASD 移动 / Shift 冲刺 / 左键连斩 / 右键格挡、弹反和吞印\n1–4 技能 / I 装备 / E 交互 / Esc 暂停"),small);return;}
    if(Completed){Panel(new Rect(380,220,680,440));GUI.Label(new Rect(430,260,580,60),T("关卡完成"),heading);GUI.Label(new Rect(430,340,580,110),(Record.decision=="Contract"?T("你与灵魂建立契约。未来援助资格 ×1。"):T("你解除了敌对束缚，灵魂得到安全收容。"))+"\n"+(SaveError==null?T("进度已保存。"):T("本次选择未保存。")),label);if(Button(430,500,280,T("重新挑战")))Begin(true);if(Button(730,500,280,CampaignMode?T("返回主菜单"):T("返回主菜单")))BackToMenu();return;}
-   if(ConsoleOpen){Panel(new Rect(330,150,780,610));GUI.Label(new Rect(375,185,690,55),CampaignMode?T("外环锚点 · 北侧控制台"):T("灵魂控制台"),heading);
-    bool story=ArcaneArchive.Core.SoulbinderCampaignBridge.SequentialStory;
-    GUI.Label(new Rect(375,255,690,115),T("缚魂者已被镇压。处理残留灵魂，\n给修复小组发送安全信号。\n当前：")+(Record?.decision == "Contain" ? T("安全收容") : Record?.decision == "Contract" ? T("建立契约") : T("尚未决定")),label);
-    if(Button(375,390,325,T("安全收容 / 解除契约")))Choose("Contain");
-    if(Button(730,390,325,T("建立契约 · 援助资格 ×1")))Choose("Contract");
-    if(SaveError!=null){GUI.Label(new Rect(375,455,690,55),T("未保存：")+SaveError,small);if(Button(375,520,325,T("重试保存")))Save();if(Button(730,520,325,T("确认不保存，继续离场")))AllowUnsaved();}
-    if(Button(375,635,325,T("返回大厅探索")))ReturnToHall();GUI.enabled=Record!=null&&Record.decision!="Pending"&&(SaveError==null||continueUnsaved);if(Button(730,635,325,story?ArcaneArchive.Core.LibraryLanguage.L("发送安全信号 · 返回大厅", "Send safety signal · Return to hall"):CampaignMode?T("完成第一章 · 继续故事"):T("完成关卡并离场")))ExitDemo();GUI.enabled=true;return;}
-   if(Paused||Model.Phase==EncounterPhase.Lost){Panel(new Rect(470,250,500,390),BookPanelSize.Medium);GUI.Label(new Rect(510,285,420,65),Paused?T("战斗暂停"):T("挑战失败"),heading);if(Paused&&Button(510,380,420,T("继续")))TogglePause();if(Button(510,440,420,T("重新挑战 · 跳过演出")))Begin(true);if(Paused&&CanSkipFight)GUI.Label(SkipRect,ArcaneArchive.Core.LibraryLanguage.L("跳过本场战斗","Skip this battle"),button);if(Button(510,557,420,T("返回主菜单")))BackToMenu();return;}
+   if(ConsoleOpen){DrawSoulChoice();return;}
+   if(Paused||Model.Phase==EncounterPhase.Lost)
+   {
+    DimWorld();
+    Panel(Paused ? new Rect(470,230,500,440) : new Rect(470,280,500,340));
+    var center=new GUIStyle(heading){alignment=TextAnchor.MiddleCenter};
+    GUI.Label(new Rect(510,Paused?285:345,420,55),Paused?T("战斗暂停"):T("挑战失败"),center);
+    if(Paused && Button(510,380,420,T("继续")))TogglePause();
+    if(Button(510,440,420,T("重新挑战")))Begin(true);
+    if(Paused && CanSkipFight)GUI.Label(SkipRect,ArcaneArchive.Core.LibraryLanguage.L("跳过本场战斗","Skip this battle"),button);
+    if(Button(510,Paused?560:500,420,T("返回主菜单")))BackToMenu();
+    return;
+   }
    if(Model.Phase==EncounterPhase.Won)GUI.Label(new Rect(450,810,920,60),T(Message),label);
    if(Model.Cast==Invocation.Casting){GUI.Label(new Rect(450,167,650,32),Model.Channel?T("引导中 · 伤害 ×1.25 · 180伤害打断"):T("群体召唤"),small);Bar(new Rect(450,201,540,6),Model.CastTime/EncounterModel.SummonCastDuration,new Color(.86f,.58f,1));}
    if(Model.Channel){GUI.Label(new Rect(450,211,650,28),T("打断进度 ")+(int)Model.InterruptProgress+" / 180",small);Bar(new Rect(450,241,540,6),Model.InterruptProgress/EncounterModel.InterruptThreshold,new Color(1,.7f,.2f));}

@@ -127,9 +127,13 @@ namespace ArcaneArchive.Knowledge
                 {
                     if (!seen.Add(Path.GetFileName(record))) continue;
                     var book = ReadRecord(record);
+                    string shownTitle = RiftText.T(book.Title);
+                    string shownText = RiftText.T(book.Text);
                     if (term.Length == 0 ||
                         book.Title.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        book.Text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                        book.Text.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        shownTitle.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        shownText.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
                         results.Add(book);
                 }
             }

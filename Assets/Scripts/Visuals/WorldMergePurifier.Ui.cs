@@ -207,7 +207,7 @@ namespace ArcaneArchive.Visuals
             }
             if (hudBackpack)
             {
-                hudBackpack.text = WorldMergePurifyConfig.Pick("记忆背包  [Tab]", "Memory Backpack  [Tab]");
+                hudBackpack.text = WorldMergePurifyConfig.Pick("记忆背包  [Tab]", "Backpack  [Tab]");
                 hudBackpackIcon.text = "×" + WorldMergeProgress.CollectedCount;
             }
             if (hudBackpackIconImage)
@@ -272,7 +272,7 @@ namespace ArcaneArchive.Visuals
                 MakeText(row.transform, "Name", "[" + (index + 1) + "]  " + config.ShardName(index), 23, Paper, true, TextAlignmentOptions.MidlineLeft, new Vector2(-90, 11), new Vector2(360, 32));
                 MakeText(row.transform, "Sub", WorldMergePurifyConfig.Pick("对应：", "For: ") + config.ShelfName(config.ShelfIndexForShard(index)), 15, Muted, false, TextAlignmentOptions.MidlineLeft, new Vector2(-90, -17), new Vector2(380, 24));
                 MakeText(row.transform, "State", selected ? WorldMergePurifyConfig.Pick("已选", "Selected") : used ? WorldMergePurifyConfig.Pick("已归位", "Restored") : available ? WorldMergePurifyConfig.Pick("选用并定位", "Select") : WorldMergePurifyConfig.Pick("未发现", "Undiscovered"), 20,
-                    selected ? Gold : Muted, selected, TextAlignmentOptions.Center, new Vector2(272, 0), new Vector2(120, 36));
+                    selected ? Gold : Muted, selected, TextAlignmentOptions.Center, new Vector2(250, 0), new Vector2(176, 36));
             }
         }
 
@@ -315,7 +315,12 @@ namespace ArcaneArchive.Visuals
         private Image MakeBookPanel(Transform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos, Vector2 size, bool raycast)
         {
             var image = MakePanel(parent, name, anchorMin, anchorMax, pivot, pos, size, BookPanelStyle.Surface, raycast);
-            BookPanelStyle.Attach(image.transform, BookPanelSize.Medium);
+            if (size.y>250)
+            {
+                image.rectTransform.sizeDelta += new Vector2(82,54);
+                BookPanelStyle.AttachLargeCover(image.transform);
+            }
+            else BookPanelStyle.Attach(image.transform, BookPanelSize.Medium);
             return image;
         }
 

@@ -231,6 +231,11 @@ namespace ArcaneArchive.UI
             }
             int finished = readingIndex;
             readingIndex = -1;
+            if (FinishBridge(finished))
+            {
+                yield return PlayFarewell();
+                yield break;
+            }
             var pose = heldBook.transform;
             for (float t = 0; t < 1; t += Time.unscaledDeltaTime / .27f)
             {

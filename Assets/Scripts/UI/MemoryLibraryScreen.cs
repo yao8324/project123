@@ -95,7 +95,7 @@ namespace ArcaneArchive.UI
                     readingProgress = new VisitorReadingProgress(Path.Combine(ArcaneArchive.Core.LibraryDataPaths.Root, "MemoryLibrary"));
                     reducedMotion = WorldMergeSettings.ReducedMotion;
                     if (arrival) SetBooks(Array.Empty<VisitorBook>());
-                    if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) { BuildRecoveredLamps(); ShowRecoveredArrival(); }
+                    if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) { BuildRecoveredLamps(); PrepareFarewell(); ShowRecoveredArrival(); }
                     else ShowVisitMenu();
                     break;
                 case Mode.Bedroom:
@@ -118,6 +118,7 @@ namespace ArcaneArchive.UI
 
         private void Update()
         {
+            if (farewellPlaying) return;
             if (settingsBindings && settingsBindings.IsRebinding) return;
             if (controlsSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true) { ShowLanguageSettings(); return; }
             if (languageSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true)

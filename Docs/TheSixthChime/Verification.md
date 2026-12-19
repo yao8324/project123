@@ -61,3 +61,39 @@
 - A09：`runtime.txt` 记录实际进入 `IMMonster_ThreeBoss_Book`，0 个 Play 运行时 Error；`09-landing.png` 为序章画面。
 - 安全基线：两轮 `phase-zero-result.txt` 各 13 项断言通过；`Git LFS fsck OK`。
 - 证据为编辑器实际画面和 UI 回调，实体鼠标及真人试听未验证。
+
+## 《明天见》片尾与直角书籍（2026-12-19）
+
+隔离副本 `E:\unity_project\ChimeQA_1797671559871` 与主工程同源文件逐字节一致（运行时脚本、shader、`tomorrow.wav`、`BookPanelMesh.asset`；副本测试入口直接以批处理退出；主工程已同步同一套片尾断言，并在编辑器内运行时用 `ExitPlaymode` 退出），使用合成键鼠驱动编辑器 Play 模式。运行记录归档于 `Logs/TheSixthChime/Farewell-20261219/`（`fare4/runtime.txt`、`fare3`、`fare2` 及截图）。
+
+| 用例 | 预期 | 实际 | 结论 | 证据 |
+| --- | --- | --- | --- | --- |
+| F01 触发条件 | 仅当已通关存档、在阅读角坐下续读示例《纸桥》、读完并合书时进入片尾 | 合书后进入 `farewellPlaying`；在书架合书不触发（`Closing at shelf does not start finale`）；阅读角入座续读《纸桥》合书后触发 | 通过 | `Farewell-20261219/fare4/runtime.txt`、`09-seated.png` |
+| F02 片尾期间界面 | 无 HUD/常驻 UI，仅右下角低透明度「跳过演出」 | `No HUD over film`；截图中只有黑场/场景与右下角「跳过演出」 | 通过 | `t006`–`t493.png`、`10-back.png` |
+| F03 第一幕实景 | 0–20s 阅读角起坐→抬头看 06:01 钟面（无沙发靠背遮挡）→三声滴答→双灯→书架→空白书页翻过→IRIS 挥手 | 19 个时间点截图：`t049/t074` 钟面清晰且钟针 06:01、`t130` 双灯、`t160` 空白书页、`t184` IRIS 挥手；`tomorrow` 音轨全程播放 | 通过 | `t049.png`、`t074.png`、`t130.png`、`t160.png`、`t184.png`、`runtime.txt` 中 `audio tomorrow sample … playing True` |
+| F04 第三幕信件 | 纯黑背景、暖白宋体居中五段文字（含「明天见。」「— IRIS」），逐段淡入淡出，停顿两秒 | `t218/t250/t297/t336/t366/t394/t430/t470` 分别对应五段信、停顿、片名与自由探索提示，无边框装饰 | 通过 | 同目录对应 PNG |
+| F05 第四幕回馆 | 片尾结束回到阅读角，IRIS 留在身旁，无强制登记/任务/奖励框 | `Film and book camera cleaned up`、`IRIS stays beside the chair`、`Can stand up`；`10-back.png` 显示回到阅读角且 IRIS 在旁 | 通过 | `runtime.txt`、`10-back.png`、`t493.png` |
+| F06 跳过 | 点「跳过演出」（或 Space/Enter）立即结束并回到阅读角，IRIS 在旁，同样记录已看 | 第二槽 `POINTER click 跳过演出` 后 `Same completed story marked seen`、`Film and book camera cleaned up`、`IRIS stays beside the chair` | 通过 | `runtime.txt`、`11-skipped.png` |
+| F07 只播一次 | `farewellSeen` 写入当前完成槽；重读不再重播；返回标题再「回到图书馆」不重播 | `No replay on reread`、`Return to library remembers farewell`；第二槽跳过不改变第一槽完成状态（`First slot still complete after skip on second slot`） | 通过 | `runtime.txt`、`Core/StorySlots.cs` |
+| F08 片尾音频 | 49s 无配音钢琴曲（摇篮曲动机）+ 7/8/9s 三声滴答 + 翻页声 | `tomorrow.wav` 49.0s/32kHz/立体声/峰值 0.598；生成脚本可见三声 tick 与 14.55/39.85s 翻页触发；运行采样 `playing True` 至片尾 | 通过 | `Tools/TheSixthChime/build_farewell.py`、`runtime.txt` |
+| F09 书籍直角 | 持书/合上的书/书架书的面板四角为 90° 直角 | `BookPanelMesh.asset` 改为 24 顶点方盒（1×1×1）；`fare4` 中 `07-reading/09-seated/t160` 显示封面与书页均为直角 | 通过 | `fare4/07-reading.png`、`09-seated.png`、`t160.png`、`Assets/CloudMemoryLibrary/BookPanelMesh.asset` |
+| F10 回归边界 | 其他流程不受影响（菜单、白馆到达、纸桥四音、检索、扩建） | `fare4` 前段同一路线通过（`Recovered visit remains freely explorable…`、`Fourth TXT opens one actual gallery`、`Authored Paper Bridge page triggered the four-note cue` 等） | 通过 | `fare4/runtime.txt` |
+| F11 运行错误 | 游戏运行 Error = 0 | `RESULT PASS gameErrors=0 editorErrors=1`（唯一编辑器错误为 Unity 自带 `SearchDatabase` 索引越界，与本功能无关） | 通过 | `runtime.txt` |
+| F12 真人试听/人工完整实机/构建包回放 | 人工与正式包验收 | 仅合成输入与编辑器隔离实测；构建包尚未重新打包或回放片尾 | 未验证 | — |
+
+## 英文版全流程验收（2026-12-19）
+
+隔离副本 `E:\unity_project\ChimeQA_1797671559871`（运行时源码/资源与主工程逐字节一致），批处理编辑器 Play 模式 + 合成键鼠，`CHIME_ENGLISH=1` 在隔离测试目录启用英文偏好。证据：`Logs/TheSixthChime/English-20261219/index.html` 及 `menu/`、`first-hall/`、`mainline/`、`white-hall/`。
+
+| 用例 | 预期 | 实际 | 结论 | 证据 |
+| --- | --- | --- | --- | --- |
+| EN-01 语言切换 | 主菜单设置与暂停设置均可切中/英，立即生效 | Settings→English→Controls→标题变为 THE SIXTH CHIME / Start Game；偏好写入隔离测试文件 | 通过 | `English-20261219/menu/02-english-settings.png`、`03-english-controls.png`、`04-english-title.png`、`runtime.txt` |
+| EN-02 英文开场 | 全息屏/警告/字幕/跳过按钮为英文，英文配音 | 英文开场截图为 “The Corrupted Library / Contamination rising! Transferring… / Skip Space”及英文 IRIS 字幕；en-first2 自然播放帧覆盖全段至片名；en-main 运行通过 | 通过 | `mainline/m1_opening.png`、`Logs/TheSixthChime/English-20261219/` 及副本 en-first2 frames |
+| EN-03 英文主线章节（标题、档案台、门后第三下、手册、三章、终幕） | 标题/按钮/漫画对白/字幕/目标提示均为英文 | 英文主线探针 `RESULT PASS`：序章、档案页「The Third Knock」、手册、第一章 Soulbinder、第一章战后、外环/内环/核心中继、第二章 Silent Warden、第三章 Rift Avatar、The Last Stroke、第六声钟、终幕 Handover at 06:01 均显示英文；污染 100→70→40→10→0 | 通过 | `mainline/mainline_log.txt`、`mainline/m0_menu.png`–`m25_recovered_menu.png` |
+| EN-04 骑士对白/叙述 | R3 资产新增英文词条后，战前/阶段对白与招式提示为英文 | 新增 4 条对白、2 条叙述、8 个招式名进 `RiftText`；m17 截图实测显示 “Repair Lead: It has taken over the warden&#39;s armor! Draw it away from the repair dais.”；`RiftText.T` 反射校验英文值全部返回 | 通过 | `mainline/m17_ch3_knight.png`、`Assets/Scripts/Core/RiftText.cs` |
+| EN-05 档案探索/现场记忆 | 遗物标题/动作、现场记忆书名与正文、档案检索在英文下为英文 | 4 个遗物 8 条词条 + 现场记忆标题/正文已入字典并加 `T()` 包裹；确认页显示 “Writing Tomorrow / Confirm Field Record / Only one lamp is lit outside…”；检索匹配译文实现完成（无英文档案检索界面的单独截图） | 通过 | `mainline/m9b_field_record.png`、`RecoveryMenu.ArchiveStory.cs`、`RecoveryMenu.ForbiddenArchive.cs`、`ForbiddenBookArchive.cs` |
+| EN-06 净化系统英文 UI | 目标提示、检视（名称/记忆/按钮）、背包、HUD 为英文且布局不破 | 英文第一大厅探针 `RESULT PASS`：Dawnlight Shard 检视正/背/缩放、Store in backpack F / Cancel Esc、Memory Backpack（Undiscovered 单行、Select）、HUD Backpack [Tab] ×1 不再重叠；选后净化 100→97 | 通过 | `first-hall/runtime.txt`、`03-inspect-front.png`、`06-backpack.png`、`08-shelf-after.png` |
+| EN-07 白馆与示例馆藏 | 登记、终端、检索、示例书正文/标题为英文 | Visitor register、Library PC、检索 “lullaby”→“04 Paper Bridge”并过滤掉 “01 The First Letter”、阅读角《纸桥》英文正文与直角书页；33 本示例全部有英文标题/正文（TourTranslations 覆盖 33/33） | 通过 | `white-hall/01-completed-title.png`、`03-register.png`、`04-terminal.png`、`06-search-result.png`、`09-seated.png`、`runtime.txt` |
+| EN-08 英文《明天见》片尾 | 五段信/See you tomorrow./— IRIS/片名/自由探索提示为英文，字体与换行正常 | 逐时点截图与新增断言全部通过：英文第 2/3 段信、See you tomorrow.、THE SIXTH CHIME + The story ends here. Time goes on.、The library is open again.…；右下角 Skip；片尾后 IRIS 留在身旁、可起身、不重播、回馆记住、第二槽 Skip 不影响第一槽 | 通过 | `white-hall/t218.png`、`t250.png`、`t297.png`、`t336.png`、`t394.png`、`t430.png`、`t470.png`、`10-back.png`、`11-skipped.png`、`runtime.txt` |
+| EN-09 英文运行错误 | gameErrors=0 | 四次运行全部 `RESULT PASS gameErrors=0`（editorErrors=1 均为 Unity SearchDatabase 索引越界） | 通过 | 各目录 `runtime.txt`/`mainline_log.txt` |
+| EN-10 构建包英文/真人试听/人工通关 | 正式包与真人 | 尚未重新打包构建；未做真人英文配音试听与手打 Boss | 未验证 | — |

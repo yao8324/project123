@@ -102,7 +102,24 @@ namespace ArcaneArchive.UI
                 catch (Exception e) when (IsArchiveError(e)) { SetArchiveStatus(e.Message); }
             }
             refreshRouteAt = 0;
+            if (StoryArchive) FaceArchiveRoute(MemoryCircleCenter);
             Resume();
+        }
+
+        // Set the initial facing under the comic/record overlay only. During
+        // exploration the player always retains control of the camera.
+        private void FaceArchiveRoute(Vector3 goal)
+        {
+            Vector3 from=player.transform.position;
+            shelfPath ??= new UnityEngine.AI.NavMeshPath();
+            var path=archiveShelf.GetRoute(from,goal,shelfPath);
+            foreach (var corner in path)
+            {
+                Vector3 direction=Vector3.ProjectOnPlane(corner-from,Vector3.up);
+                if(direction.sqrMagnitude<.36f) continue;
+                player.transform.rotation=Quaternion.LookRotation(direction);
+                break;
+            }
         }
 
         internal bool TryUseMemoryCircle(bool pressed)
@@ -118,6 +135,10 @@ namespace ArcaneArchive.UI
             bool carrying = IsCarryingArchiveBook;
             bool filing = Campaign && Campaign.FilingArchive;
             bool visible = canvasObject && !IsOpen && (carrying || filing || SeekingMemoryCircle || HasStoryTarget);
+            // Let the embers carry the route. Show instructions during a transfer
+            // or as a fallback if no walkable path was found.
+            if (AtMemoryCircle || (shelfGuide && shelfGuide.isActiveAndEnabled &&
+                !(filing && Campaign.ArchiveWardUnlocked))) visible=false;
             if (!visible)
             {
                 if (archiveObjective) archiveObjective.transform.parent.gameObject.SetActive(false);
@@ -126,7 +147,7 @@ namespace ArcaneArchive.UI
 
             if (!archiveObjective)
             {
-                var card = BookPanel(canvasObject.transform, "ArchiveObjective", new Vector2(0, -20), BookPanelSize.Small, new Vector2(580, 46));
+                var card = Panel(canvasObject.transform, "ArchiveObjective", new Vector2(0, -20), new Vector2(580, 38), new Color(0,0,0,.28f));
                 var rect = (RectTransform)card.transform;
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 1f);
                 card.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
@@ -135,10 +156,9 @@ namespace ArcaneArchive.UI
 
             archiveObjective.transform.parent.gameObject.SetActive(true);
             archiveObjective.text = filing && Campaign.ArchiveWardUnlocked ? T("护印已获得 · 打开菜单接通外环中继") :
-                HasStoryTarget ? T("当前目标 · ") + StoryTarget.action :
+                HasStoryTarget ? T("当前目标 · ") + T(StoryTarget.action) :
                 carrying ? (StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("当前目标 · 将现场记录带到发白光的书架", "Field record · Bring the book to the glowing shelf") : T("当前目标 · 把手中的禁书带到发白光的书架")) :
                 StoryArchive ? ArcaneArchive.Core.LibraryLanguage.L("当前目标 · 走进白光法阵，确认现场记录", "Objective · Enter the white circle and confirm the field record") :
-                AtMemoryCircle ? T("当前目标 · 按 ") + player.Bindings.Display("Interact") + T(" 上传记忆") :
                 T("当前目标 · 走进地上的魔法阵，上传记忆");
         }
 
@@ -149,9 +169,9 @@ namespace ArcaneArchive.UI
             bool canUpload = AtMemoryCircle;
             if (StoryArchive && canUpload)
             {
-                Label(parent, ArcaneArchive.Core.LibraryLanguage.L("第一次写入明天", "Writing Tomorrow"), new Vector2(0, 150), new Vector2(790, 55), 32, brass);
-                Label(parent, ArcaneArchive.Core.LibraryLanguage.L("IRIS：你刚才来这里的时候，门外亮着几盏灯？\n\n门外只有一盏灯。你那边呢？", "IRIS: How many lamps were lit outside the door when you arrived?\n\nOnly one lamp is lit outside. What about your side?"), new Vector2(0, 50), new Vector2(760, 150), 25, paper);
-                Button(parent, ArcaneArchive.Core.LibraryLanguage.L("确认现场记录", "Confirm Field Record"), new Vector2(0,-90), new Vector2(360, 52), ImportArchiveSample);
+                Label(parent, ArcaneArchive.Core.LibraryLanguage.L("第一次写入明天", "Writing Tomorrow"), new Vector2(0, 115), new Vector2(550, 48), 28, brass);
+                Label(parent, ArcaneArchive.Core.LibraryLanguage.L("IRIS：你刚才来这里的时候，门外亮着几盏灯？\n\n门外只有一盏灯。你那边呢？", "IRIS: How many lamps were lit outside the door when you arrived?\n\nOnly one lamp is lit outside. What about your side?"), new Vector2(0, 23), new Vector2(560, 120), 21, paper);
+                BookButton(parent, ArcaneArchive.Core.LibraryLanguage.L("确认现场记录", "Confirm Field Record"), new Vector2(0,-70), new Vector2(360, 46), ImportArchiveSample, true, false);
                 return;
             }
             Label(parent, canUpload ? T("记忆上传阵") : T("守藏院 · 禁书馆藏"),
@@ -169,7 +189,7 @@ namespace ArcaneArchive.UI
 
             if (pendingForbiddenBook != null)
             {
-                var book = Label(parent, pendingForbiddenBook.Title + (pendingForbiddenBook.IsSealed ? T(" · 已封藏") : T(" · 待封藏")),
+                var book = Label(parent, T(pendingForbiddenBook.Title) + (pendingForbiddenBook.IsSealed ? T(" · 已封藏") : T(" · 待封藏")),
                     new Vector2(0, -56), new Vector2(820, 34), 21, brass);
                 book.richText = false;
                 Button(parent, T("阅读这本书"), new Vector2(170, -111), new Vector2(300, 42),
@@ -241,6 +261,7 @@ namespace ArcaneArchive.UI
             sealStand.StartVisit(SealCarriedBook);
             refreshRouteAt = 0;
             bookManifestedAt = Time.unscaledTime;
+            if (StoryArchive) FaceArchiveRoute(archiveShelf.ApproachPoint);
             Resume();
         }
 
@@ -284,9 +305,10 @@ namespace ArcaneArchive.UI
         {
             if (archiveReadingRecord) Destroy(archiveReadingRecord);
             archiveReadingRecord = ScriptableObject.CreateInstance<DemoBookRecord>();
-            archiveReadingRecord.title = book.Title;
-            archiveReadingRecord.previewText = book.Text.Length <= 12000 ? book.Text :
-                book.Text.Substring(0, 12000) + T("\n\n（已显示前 12,000 个字符）");
+            archiveReadingRecord.title = T(book.Title);
+            string body = T(book.Text);
+            archiveReadingRecord.previewText = body.Length <= 12000 ? body :
+                body.Substring(0, 12000) + T("\n\n（已显示前 12,000 个字符）");
             archiveReadingReturn = CurrentPage;
             selectedBook = archiveReadingRecord;
             ShowPage(Page.Reading);
@@ -324,7 +346,7 @@ namespace ArcaneArchive.UI
                 var index = archiveSearchPage * ArchiveResultsPerPage + row;
                 if (index >= books.Count) break;
                 var book = books[index];
-                var item = Button(parent, book.Title + (book.IsSealed ? T(" · 已封藏") : T(" · 待封藏")),
+                var item = Button(parent, T(book.Title) + (book.IsSealed ? T(" · 已封藏") : T(" · 待封藏")),
                     new Vector2(0, 44 - row * 46), new Vector2(760, 40), () => ReadArchiveBook(book));
                 item.GetComponentInChildren<TMP_Text>().richText = false;
             }

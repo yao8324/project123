@@ -64,7 +64,9 @@ namespace ArcaneArchive.UI
             overlay=Panel(canvasObject.transform,"ModalOverlay",Vector2.zero,Vector2.zero,new Color(0,0,0,.62f));
             var rect=(RectTransform)overlay.transform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
             crosshair=Label(canvasObject.transform,"·",Vector2.zero,new Vector2(20,30),28,paper).gameObject;
-            promptObject=BookPanel(canvasObject.transform,"BookPrompt",new Vector2(0,-260),BookPanelSize.Medium,new Vector2(500,74));
+            promptObject=Panel(canvasObject.transform,"BookPrompt",new Vector2(0,-260),new Vector2(536,64),new Color(.035f,.024f,.032f,.8f));
+            promptObject.GetComponent<Image>().sprite=BookPanelStyle.Wash;
+            promptObject.GetComponent<Image>().raycastTarget=false;
             prompt=Label(promptObject.transform,"",Vector2.zero,new Vector2(480,65),20,paper);
             qualityHintObject=BookPanel(canvasObject.transform,"QualityHint",Vector2.zero,BookPanelSize.Small,new Vector2(350,44));
             var hintRect=(RectTransform)qualityHintObject.transform;
@@ -131,7 +133,7 @@ namespace ArcaneArchive.UI
                     else if(selectedBook)ShowBook(selectedBook);else Open();break;
                 case Page.Equipment:if(equipmentFromMenu)Open();else Resume();break;
                 case Page.Settings:ShowPage(settingsReturnPage);break;
-                case Page.Upload:Open();break;
+                case Page.Upload:if(StoryArchive)Resume();else Open();break;
                 case Page.Search:ShowPage(Page.Upload);break;
                 default:Open();break;
             }
@@ -216,6 +218,24 @@ namespace ArcaneArchive.UI
                 if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
                 return;
             }
+            if (page==Page.CampaignFieldPause || (page==Page.Menu && Encounter && Encounter.IsActive))
+            {
+                footer=null;
+                overlay.GetComponent<Image>().color=new Color(.01f,.012f,.024f,.43f);
+                BuildPause(page==Page.Menu);
+                if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
+                return;
+            }
+            if(page==Page.Upload && StoryArchive && AtMemoryCircle)
+            {
+                footer=null;
+                body=Panel(overlay.transform,"Field record",Vector2.zero,new Vector2(710,404),Color.white);
+                var record=BookPanelStyle.AttachLargeCover(body.transform);
+                BuildForbiddenArchive(record);
+                Button(record,T("返回"),new Vector2(0,-125),new Vector2(220,40),Resume);
+                if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
+                return;
+            }
             Transform content=BuildBookFrame("Page_"+page);
             var inner=content.gameObject;
             if(Campaign)
@@ -236,7 +256,7 @@ namespace ArcaneArchive.UI
             {
                 case Page.Menu:BuildMenu(inner.transform);break;
                 case Page.CampaignStory:BuildCampaignStory(inner.transform);break;
-                case Page.CampaignFieldPause:BuildCampaignFieldPause(content);break;
+
                 case Page.Help:BuildHelp(inner.transform);break;
                 case Page.Settings:BuildSettings(inner.transform);break;
                 case Page.Gallery:BuildGallery(inner.transform);break;
@@ -254,19 +274,6 @@ namespace ArcaneArchive.UI
         }
         private void BuildMenu(Transform p)
         {
-            if(Encounter && Encounter.IsActive)
-            {
-                Label(p,T("封印厅 · 战斗暂停"),new Vector2(0,153),new Vector2(760,50),32,brass);
-                Button(p,T("继续战斗"),new Vector2(0,90),new Vector2(330,44),Resume);
-                Button(p,T("属性与装备  [I]"),new Vector2(0,36),new Vector2(330,44),()=>{equipmentFromMenu=true;ShowPage(Page.Equipment);});
-                Button(p,T("战斗按键"),new Vector2(0,-18),new Vector2(330,44),()=>ShowPage(Page.CombatControls));
-                Button(p,T("设置"),new Vector2(0,-72),new Vector2(330,44),()=>ShowPage(Page.Settings));
-                Button(p,Campaign && Campaign.MainLineRun ? ArcaneArchive.Core.LibraryLanguage.L("保存退出","Save and Exit") : T("返回书页"),new Vector2(0,-126),new Vector2(330,44),()=>{if(Campaign && Campaign.MainLineRun)ArcaneArchive.Core.MemoryLibraryFlow.ReturnToMenu();else if(Campaign)Campaign.ReturnToBook();else Encounter.ReturnToLibrary();});
-                if(Encounter.CanSkipFight)
-                    Button(p,ArcaneArchive.Core.LibraryLanguage.L("跳过本场战斗","Skip this battle"),new Vector2(0,-180),new Vector2(330,44),()=>{ Resume(); Encounter.SkipFight(); });
-                footer.text=T("暂停期间冻结角色与战斗 · Esc 继续");
-                return;
-            }
             Label(p,T("知识成书，\n归藏于此。"),new Vector2(-245,70),new Vector2(350,160),37,paper);
             Label(p,T("漫游古老书廊，探索你的知识馆藏。\n\n当前为界面原型，资料服务尚未接入。"),new Vector2(-245,-85),new Vector2(350,130),18,new Color(.73f,.68f,.58f));
             ResumeButton=Button(p,T("继续探索"),new Vector2(235,154),new Vector2(330,44),Resume);

@@ -92,7 +92,7 @@ namespace ArcaneArchive.UI
                 !InteractionSight.IsClear(player.transform, view.transform.position, StoryTarget.position + Vector3.up * .65f))
                 return false;
 
-            ShowPrompt("[" + player.Bindings.Display("Interact") + "] " + StoryTarget.action);
+            ShowPrompt("[" + player.Bindings.Display("Interact") + "] " + T(StoryTarget.action));
             if (!pressed) return true;
 
             archiveStoryProps[archiveStoryIndex].Complete();

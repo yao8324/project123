@@ -57,7 +57,7 @@ namespace ArcaneArchive.UI
         {
             if(!fieldHud)
             {
-                fieldHud=BookPanel(canvasObject.transform,"Field objective",Vector2.zero,BookPanelSize.Medium);
+                fieldHud=Panel(canvasObject.transform,"Field objective",Vector2.zero,new Vector2(490,125),new Color(.035f,.03f,.04f,.58f));
                 fieldHud.GetComponent<Image>().raycastTarget=false;
                 var rect=(RectTransform)fieldHud.transform;
                 rect.anchorMin=rect.anchorMax=new Vector2(0,1);
@@ -80,14 +80,32 @@ namespace ArcaneArchive.UI
             if(fieldHud)fieldHud.SetActive(false);
         }
 
-        void BuildCampaignFieldPause(Transform page)
+        void BuildPause(bool combat)
         {
-            BookLabel(page,T("任务暂停"),new Vector2(0,150),new Vector2(650,48),36,paper);
-            BookLabel(page,Campaign.FieldObjective,new Vector2(0,95),new Vector2(650,38),24,brass);
-            BookLabel(page,Campaign.FieldDetail,new Vector2(0,37),new Vector2(650,65),22,paper);
-            BookButton(page,T("继续任务"),new Vector2(0,-66),new Vector2(360,48),Resume,true,false);
-            BookButton(page,T("设置"),new Vector2(0,-190),new Vector2(360,42),()=>ShowPage(Page.Settings),false,false);
-            BookButton(page,Campaign.MainLineRun ? LibraryLanguage.L("保存退出","Save and Exit") : T("结束任务并返回书页"),new Vector2(0,-132),new Vector2(360,42),Campaign.MainLineRun ? MemoryLibraryFlow.ReturnToMenu : Campaign.ReturnToBook,false,false);
+            bool skip = combat && Encounter.CanSkipFight;
+            int rows = combat ? (skip ? 6 : 5) : 3;
+            body = Panel(overlay.transform,"Page_"+CurrentPage,Vector2.zero,new Vector2(442,198+rows*48),Color.white);
+            var page = BookPanelStyle.AttachLargeCover(body.transform);
+            float top = rows*24+22;
+            Label(page,combat ? T("战斗暂停") : LibraryLanguage.L("暂停","Paused"),
+                new Vector2(0,top),new Vector2(325,48),28,brass);
+            float y=top-63;
+            void Row(string title,UnityEngine.Events.UnityAction action,bool main=false)
+            {
+                BookButton(page,title,new Vector2(0,y),new Vector2(306,44),action,main,false);
+                y-=48;
+            }
+            Row(combat ? T("继续战斗") : T("继续任务"),Resume,true);
+            if(combat)
+            {
+                Row(T("属性与装备  [I]"),()=>{equipmentFromMenu=true;ShowPage(Page.Equipment);});
+                Row(T("战斗按键"),()=>ShowPage(Page.CombatControls));
+            }
+            Row(T("设置"),()=>ShowPage(Page.Settings));
+            if(skip) Row(LibraryLanguage.L("跳过本场战斗","Skip this battle"),()=>{ Resume(); Encounter.SkipFight(); });
+            Row(Campaign && Campaign.MainLineRun ? LibraryLanguage.L("保存退出","Save and Exit") : T("返回书页"),
+                ()=>{ if(Campaign && Campaign.MainLineRun) MemoryLibraryFlow.ReturnToMenu();
+                      else if(Campaign) Campaign.ReturnToBook(); else Encounter.ReturnToLibrary(); });
         }
 
         Transform BuildBookFrame(string pageName)
@@ -139,21 +157,23 @@ namespace ArcaneArchive.UI
         UnityEngine.UI.Button BookButton(Transform parent,string title,Vector2 position,Vector2 size,
             UnityEngine.Events.UnityAction action,bool primary=false,bool left=true)
         {
-            var face=Panel(parent,title,position,size,BookPanelStyle.Toolbar);
+            var face=Panel(parent,title,position,size,Color.clear);
             var fill=BookDecoration(face.transform,"Button fill",Vector2.zero,size,Color.white);
-            BookPanelStyle.Attach(face.transform,BookPanelSize.Small);
+            fill.GetComponent<UnityEngine.UI.Image>().sprite=BookPanelStyle.Wash;
             var button=face.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic=fill.GetComponent<UnityEngine.UI.Image>();
             var colors=button.colors;
-            colors.normalColor=primary?new Color(.68f,.53f,.32f):BookPanelStyle.Toolbar;
-            colors.highlightedColor=primary?new Color(.80f,.64f,.40f):BookPanelStyle.Hover;
+            colors.normalColor=new Color(.80f,.54f,.27f,primary?.16f:.015f);
+            colors.highlightedColor=new Color(.97f,.69f,.34f,.48f);
             colors.selectedColor=colors.highlightedColor;
-            colors.pressedColor=primary?new Color(.58f,.455f,.28f):BookPanelStyle.Pressed;
+            colors.pressedColor=new Color(.62f,.28f,.15f,.54f);
             button.colors=colors;
+            button.targetGraphic.canvasRenderer.SetColor(colors.normalColor);
             if(action!=null)button.onClick.AddListener(action);
             if (size.x <= 140 && LibraryLanguage.IsEnglish) left=false;
             var label=Label(face.transform,title,left?new Vector2(13,0):Vector2.zero,
-                size-new Vector2(left?26:12,4),primary?25:19,primary?new Color(.118f,.087f,.057f):paper);
+                size-new Vector2(left?26:12,4),primary?22:19,primary?new Color(1,.87f,.61f):paper);
+            if(parent.name=="Illustrated chapter" && position.y>0) label.color=InkNight;
             if(left)label.alignment=TMPro.TextAlignmentOptions.MidlineLeft;
             if(primary)label.fontStyle=TMPro.FontStyles.Bold;
             return button;
@@ -169,15 +189,14 @@ namespace ArcaneArchive.UI
             Panel(parent,"Right keyline",new Vector2(239,59),new Vector2(715,475),InkNight);
             ink.Initialize();
             Panel(parent,"Dialogue ink",new Vector2(0,-278),new Vector2(1280,164),InkNight);
-            Panel(parent,"Accent",new Vector2(-586,-275),new Vector2(5,106),InkOchre);
             var heading=Label(parent,Campaign.StoryTitle,new Vector2(-160,326),new Vector2(860,47),27,InkNight);
             heading.alignment=TextAlignmentOptions.Left;
             heading.enableAutoSizing=true;
             heading.fontSizeMin=17;heading.fontSizeMax=27;
-            var speaker=Label(parent,"",new Vector2(-165,-231),new Vector2(801,32),21,InkOchre);
+            var speaker=Label(parent,"",new Vector2(-171,-231),new Vector2(838,32),21,InkOchre);
             speaker.alignment=TextAlignmentOptions.Left;
             speaker.fontStyle=FontStyles.Bold;
-            var caption=Label(parent,"",new Vector2(-165,-293),new Vector2(801,92),26,InkPaper);
+            var caption=Label(parent,"",new Vector2(-171,-293),new Vector2(838,92),26,InkPaper);
             caption.alignment=TextAlignmentOptions.TopLeft;
             caption.enableAutoSizing=true;
             caption.fontSizeMin=14;

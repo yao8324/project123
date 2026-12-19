@@ -113,6 +113,7 @@ namespace ArcaneArchive.Visuals
                     hallLights.Add((light, light.intensity, light.color));
             gate = ChimeGate.Mount(worldRoot.transform, "05:50", 0);
             BuildParticles();
+            BindErosion();
             BuildAudio();
             builtWorld = true;
         }
@@ -136,6 +137,7 @@ namespace ArcaneArchive.Visuals
 
         private void RestoreHallLights()
         {
+            SetErosionVisible(false);
             if (!hallLightsModified) return;
             foreach (var snapshot in hallLights)
                 if (snapshot.light) { snapshot.light.intensity = snapshot.intensity; snapshot.light.color = snapshot.color; }
@@ -778,10 +780,62 @@ namespace ArcaneArchive.Visuals
 
         private bool goldDirty;
 
+        readonly List<MeshRenderer> erodedSurfaces = new();
+        Material erosion;
+        float stain;
+
+        void BindErosion()
+        {
+            var shader = Resources.Load<Shader>("WorldMerge/HallInk");
+            if (!shader) return;
+            erosion = Own(new Material(shader));
+            stain = WorldMergeProgress.Pollution*.01f;
+            foreach (var part in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
+            {
+                string id=part.name;
+                if (!(id.StartsWith("V5_Timber_V5_Parquet_") || id.StartsWith("Structure_") ||
+                      id.StartsWith("DoorHeaderFill_") || id.StartsWith("EntranceWallPanels_") ||
+                      id.StartsWith("Shelves_IV4_Walnut_") || id.StartsWith("Gallery_V5_Border_"))) continue;
+                if (!part.sharedMesh || !part.transform.root.name.StartsWith("Milan Library")) continue;
+                if (!part.TryGetComponent<MeshRenderer>(out var renderer) || !renderer.enabled) continue;
+                // Share the original geometry. Inheriting its transform also keeps
+                // the ink attached when a moving partition opens.
+                var film = Own(new GameObject("Ink seepage") { layer = part.gameObject.layer });
+                film.transform.SetParent(part.transform,false);
+                film.AddComponent<MeshFilter>().sharedMesh = part.sharedMesh;
+                var skin=film.AddComponent<MeshRenderer>();
+                var layers=new Material[part.sharedMesh.subMeshCount];
+                for(int i=0;i<layers.Length;i++) layers[i]=erosion;
+                skin.sharedMaterials=layers;
+                skin.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
+                skin.receiveShadows=false;
+                skin.enabled=false;
+                erodedSurfaces.Add(skin);
+            }
+        }
+
+        void DrawErosion(float amount, float dt)
+        {
+            stain=Mathf.MoveTowards(stain,amount,dt*.30f);
+            if (!erosion) return;
+            SetErosionVisible(stain>.001f);
+            erosion.SetFloat("_Stain",stain);
+            erosion.SetFloat("_Flow",WorldMergeSettings.ReducedMotion ? 0 : worldTime);
+        }
+
+        bool erosionVisible;
+        void SetErosionVisible(bool visible)
+        {
+            if (visible==erosionVisible) return;
+            erosionVisible=visible;
+            foreach(var skin in erodedSurfaces) if(skin) skin.enabled=visible;
+        }
+
         private void UpdateAtmosphere(float dt)
         {
             bool calm = Calm && !menu.IsOpen;
             float pollution01 = WorldMergeProgress.Pollution / 100f;
+            DrawErosion(pollution01,dt);
             UpdateAsh(pollution01, calm);
             if (irisNoise != null)
             {
