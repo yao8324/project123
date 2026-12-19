@@ -1,0 +1,15 @@
+Test profile: /Users/jack/Desktop/虚拟环境团队/CloudMemoryLibrary/Logs/TheSixthChime/stability-20261219/profiles/phase-zero-final
+PASS Game data routes to the synthetic root.
+PASS An override pointing to actual player data is rejected before disk writes.
+PASS Existing-format purification data is read from the synthetic legacy directory.
+PASS The legacy profile can advance using the current save format.
+PASS Advancing writes the current profile and retains the legacy source byte for byte.
+PASS Current saved progress takes precedence over legacy progress.
+PASS An old soulbinder decision remains readable.
+PASS Updating a soulbinder decision preserves the legacy file.
+PASS The actual catalogue loader finds a synthetic legacy catalogue and preserves its original text.
+PASS Legacy report path is available read-only.
+PASS Legacy input path is available read-only.
+PASS The isolated preferences read a synthetic existing preference.
+PASS Test preference writes are confined to this profile and preserve the synthetic legacy settings.
+RESULT PASS (storage logic; real input and platform-specific preference migration require separate verification)

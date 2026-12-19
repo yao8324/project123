@@ -23,7 +23,7 @@ namespace ArcaneArchive.UI
 
         void Update()
         {
-            if (available?.Invoke() == true && Keyboard.current?.f6Key.wasPressedThisFrame == true)
+            if (available?.Invoke() == true && cursorLocked?.Invoke() == true && Keyboard.current?.f6Key.wasPressedThisFrame == true)
                 skip();
         }
 

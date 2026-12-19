@@ -33,7 +33,7 @@ namespace ArcaneArchive.Core
         {
             if(!FilingArchive || ArchiveWardUnlocked)return false;
             ArchiveWardUnlocked=true;
-            if(mainLine) StorySlots.Record(StoryCheckpoint.FilingMemory, ChapterIndex, true);
+            if(mainLine) SaveCheckpoint(StoryCheckpoint.FilingMemory,true);
             return true;
         }
         internal bool AdvanceAfterArchive()
@@ -197,7 +197,7 @@ namespace ArcaneArchive.Core
             ClearField();
             findingManual=archive;
             seekingWell=well;
-            if (mainLine) StorySlots.Record(well ? StoryCheckpoint.Well : archive ? StoryCheckpoint.Hall : StoryCheckpoint.Relay, ChapterIndex, ArchiveWardUnlocked);
+            if (mainLine) SaveCheckpoint(well ? StoryCheckpoint.Well : archive ? StoryCheckpoint.Hall : StoryCheckpoint.Relay,ArchiveWardUnlocked);
             Vector2 offset=archive ? new Vector2(0,-4.05f) : Chapter.relayOffset;
             var target=menu.CampaignEntrance+new Vector3(offset.x,0,offset.y);
             if (Physics.Raycast(target+Vector3.up*.7f,Vector3.down,out var floor,1.4f,~0,QueryTriggerInteraction.Ignore))
@@ -223,6 +223,7 @@ namespace ArcaneArchive.Core
         public bool TryUseFieldStation()
         {
             if (!CanReachFieldStation()) return false;
+            if(mainLine && !StorySlots.Flush()) { Error=StorySlots.SaveFailureMessage; menu.ShowCheckpointFailure(); return false; }
             if (seekingWell)
             {
                 ClearField();
@@ -284,9 +285,14 @@ namespace ArcaneArchive.Core
             }
         }
 
+        public void SkipCurrentCinematic()
+        {
+            if(CinematicPlaying)cinematicElapsed=CinematicDuration;
+        }
+
         void LateUpdate()
         {
-            if (!CinematicPlaying) return;
+            if (!CinematicPlaying || menu.CurrentPage!=RecoveryMenu.Page.CampaignStory) return;
             cinematicElapsed+=Mathf.Min(Time.unscaledDeltaTime,.1f);
             float progress = CinematicProgress;
             if (progress >= 1)
@@ -385,7 +391,7 @@ namespace ArcaneArchive.Core
                     StoryStep.Ending => StoryCheckpoint.Ending,
                     _ => null
                 };
-                if (checkpoint.HasValue) StorySlots.Record(checkpoint.Value, ChapterIndex, ArchiveWardUnlocked);
+                if (checkpoint.HasValue) SaveCheckpoint(checkpoint.Value,ArchiveWardUnlocked);
             }
             ShowingStory = true;
             if (cinematic && encounter.View)
@@ -439,6 +445,15 @@ namespace ArcaneArchive.Core
             CinematicPlaying = false;
         }
 
+        void SaveCheckpoint(StoryCheckpoint checkpoint,bool ward)
+        {
+            if(StorySlots.TryRecord(checkpoint,ChapterIndex,ward))return;
+            Error=StorySlots.SaveFailureMessage;
+            menu.ShowCheckpointFailure();
+            var purifier=GetComponent<WorldMergePurifier>();
+            if(purifier)purifier.ShowStoryToast(Error);
+        }
+
         void ShowBriefing(bool cinematic = false) =>
             Show(Chapter.title, Chapter.introduction, StoryStep.Briefing, cinematic);
 
@@ -446,12 +461,13 @@ namespace ArcaneArchive.Core
         {
             if (!CanInvestigateHall) return;
             investigatingHall = true;
-            if (BeginField(true, true)) StorySlots.Record(StoryCheckpoint.Manual, ChapterIndex, ArchiveWardUnlocked);
+            if (BeginField(true, true)) SaveCheckpoint(StoryCheckpoint.Manual,ArchiveWardUnlocked);
         }
 
         public bool ContinueStory()
         {
             if (!ShowingStory || CinematicPlaying || lastActionFrame == Time.frameCount) return false;
+            if(mainLine && !StorySlots.Flush()) { Error=StorySlots.SaveFailureMessage; menu.ShowCheckpointFailure(); return false; }
             lastActionFrame = Time.frameCount;
             switch (step)
             {
@@ -482,7 +498,7 @@ namespace ArcaneArchive.Core
                     {
                         ShowingStory=false;
                         FilingArchive=true;
-                        if (mainLine) StorySlots.Record(StoryCheckpoint.FilingMemory, ChapterIndex, ArchiveWardUnlocked);
+                        if (mainLine) SaveCheckpoint(StoryCheckpoint.FilingMemory,ArchiveWardUnlocked);
                         menu.BeginArchiveExploration();
                         return true;
                     }
@@ -598,16 +614,10 @@ namespace ArcaneArchive.Core
             if (step == StoryStep.Ending && mainLine)
             {
                 if (rebirthRequested) return;
-                if (!WorldMergeProgress.IsNodeSatisfied("finalSeal") && !WorldMergeProgress.MarkFinalSeal())
+                if (!WorldMergeProgress.CommitEnding(ChapterIndex, ArchiveWardUnlocked))
                 {
-                    Error=LibraryLanguage.L("\u4fdd\u5b58\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5", "Save failed. Try again.");
-                    return;
-                }
-                try { StorySlots.Record(StoryCheckpoint.Complete, ChapterIndex, ArchiveWardUnlocked); }
-                catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
-                {
-                    Error=LibraryLanguage.L("\u4fdd\u5b58\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5", "Save failed. Try again.");
-                    Debug.LogWarning(Error);
+                    Error=StorySlots.SaveFailureMessage;
+                    menu.ShowCheckpointFailure();
                     return;
                 }
                 rebirthRequested = true;

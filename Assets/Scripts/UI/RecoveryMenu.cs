@@ -1,4 +1,5 @@
 using static ArcaneArchive.Core.RiftText;
+using ArcaneArchive.Core;
 using ArcaneArchive.Knowledge;
 using ArcaneArchive.Player;
 using ArcaneArchive.Visuals;
@@ -15,7 +16,7 @@ namespace ArcaneArchive.UI
     public sealed partial class RecoveryMenu : MonoBehaviour
     {
         private Page settingsReturnPage = Page.Menu;
-        public enum Page { Explore, Menu, Help, Settings, Gallery, Book, Reading, Upload, Search, Exit, DeepExplore, BattleResult, CombatControls, Equipment, CampaignStory, CampaignFieldPause }
+        public enum Page { Explore, Menu, Help, Settings, Gallery, Book, Reading, Upload, Search, Exit, DeepExplore, BattleResult, CombatControls, Equipment, CampaignStory, CampaignFieldPause, CampaignStoryPause }
         public ArcaneArchive.Core.KnightDefinition bookKnight;
         public TMP_FontAsset bookKnightFont;
         private ArcaneArchive.Core.BossEncounter Encounter => GetComponent<ArcaneArchive.Core.BossEncounter>();
@@ -27,6 +28,8 @@ namespace ArcaneArchive.UI
         private TMP_FontAsset font;
         private TMP_FontAsset originalCombatFont;
         private TMP_Text prompt, footer, qualityHint;
+        private GameObject checkpointNotice;
+        private float checkpointNoticeUntil;
         private GameObject qualityHintObject;
         private float qualityHintUntil;
         private DemoBookRecord selectedBook;
@@ -90,6 +93,10 @@ namespace ArcaneArchive.UI
             UpdateForbiddenArchiveObjective();
             if(Campaign && Campaign.ShowingStory)
             {
+                if (CoreSealSequence.IsActive) return;
+                var keys=Keyboard.current;
+                if(keys?.escapeKey.wasPressedThisFrame==true && (!player.Bindings || !player.Bindings.SuppressInputThisFrame)) { HandleEscape(); return; }
+                if(CurrentPage==Page.CampaignStory && Campaign.CinematicPlaying && keys?.spaceKey.wasPressedThisFrame==true) { Campaign.SkipCurrentCinematic(); return; }
                 if(cinematicTitleGroup && Campaign.CinematicPlaying)
                 {
                     float progress=Campaign.CinematicProgress;
@@ -104,6 +111,25 @@ namespace ArcaneArchive.UI
             if(qualityHintObject)qualityHintObject.SetActive(!IsOpen && Time.unscaledTime<qualityHintUntil);
             if(CurrentPage==Page.Settings && displayedQuality!=QualitySettings.GetQualityLevel())RefreshQualitySelection();
         }
+        public void ShowCheckpointFailure()
+        {
+            if(!canvasObject)return;
+            if(!checkpointNotice)
+            {
+                checkpointNotice=Panel(canvasObject.transform,"Checkpoint save error",new Vector2(0,-320),new Vector2(780,44),new Color(.13f,.05f,.035f,.95f));
+                checkpointNotice.GetComponent<Image>().raycastTarget=false;
+                Label(checkpointNotice.transform,StorySlots.SaveFailureMessage,Vector2.zero,new Vector2(760,40),19,new Color(1,.83f,.56f));
+            }
+            checkpointNotice.transform.SetAsLastSibling();
+            checkpointNotice.SetActive(true);
+            checkpointNoticeUntil=Time.unscaledTime+5f;
+        }
+
+        private void SaveAndExitStory()
+        {
+            if(!MemoryLibraryFlow.TryReturnToMenu())ShowCheckpointFailure();
+        }
+
         public void ShowQualityHint(string mode)
         {
             if(!qualityHint)return;
@@ -112,6 +138,7 @@ namespace ArcaneArchive.UI
         }
         private void LateUpdate()
         {
+            if(checkpointNotice && Time.unscaledTime>=checkpointNoticeUntil)checkpointNotice.SetActive(false);
             // Runs after the player's legacy Esc cursor handler.
             if(IsOpen)player.SetCursorLocked(false);
             else if(syncCursor){syncCursor=false;player.SetCursorLocked(true);}
@@ -121,7 +148,15 @@ namespace ArcaneArchive.UI
         }
         public void HandleEscape()
         {
-            if(Campaign && Campaign.ShowingStory)return;
+            if(Campaign && Campaign.ShowingStory)
+            {
+                if(CoreSealSequence.IsActive)return;
+                if(CurrentPage==Page.Help)ShowPage(Page.Settings);
+                else if(CurrentPage==Page.Settings)ShowPage(Page.CampaignStoryPause);
+                else if(CurrentPage==Page.CampaignStoryPause)ShowPage(Page.CampaignStory);
+                else ShowPage(Page.CampaignStoryPause);
+                return;
+            }
             if(Encounter && Encounter.IsFinished){ShowPage(Page.BattleResult);return;}
             switch(CurrentPage)
             {
@@ -179,10 +214,13 @@ namespace ArcaneArchive.UI
         public void ShowPage(Page page)
         {
             StopStoryAudio();
+            if(page==Page.CampaignStory && CurrentPage!=Page.CampaignStoryPause && Campaign && !Campaign.CinematicPlaying)
+            {currentPages=null;currentPageIndex=0;}
             if(page==Page.Explore){Resume();return;}
             if(page==Page.Settings && CurrentPage!=Page.Settings) settingsReturnPage=CurrentPage;
-            if(page==Page.Menu && Campaign && Campaign.FieldActive)page=Page.CampaignFieldPause;
-            if(page==Page.Menu && Campaign && Campaign.FilingArchive)page=Page.Upload;
+            if(page==Page.Menu && Campaign && Campaign.MainLineRun && !Encounter.IsActive)page=Page.CampaignFieldPause;
+            else if(page==Page.Menu && Campaign && Campaign.FieldActive)page=Page.CampaignFieldPause;
+            else if(page==Page.Menu && Campaign && Campaign.FilingArchive)page=Page.Upload;
             HideFieldObjective();
             if(player.Bindings)player.Bindings.Cancel();
             if(page==Page.DeepExplore && (!selectedBook || !selectedBook.opensTrial))page=Page.Menu;
@@ -215,6 +253,13 @@ namespace ArcaneArchive.UI
             {
                 footer=null;
                 BuildCampaignBook();
+                if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
+                return;
+            }
+            if(page==Page.CampaignStoryPause)
+            {
+                footer=null;
+                BuildStoryPause();
                 if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
                 return;
             }

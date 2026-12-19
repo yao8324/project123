@@ -1,0 +1,29 @@
+PASS A new slot starts clean.
+PASS Two shards and the selected shard save in the first slot.
+PASS Continue resolves the explicit saved checkpoint.
+PASS Inventory and selection reload when continuing.
+PASS New story creates a separately selectable slot with fresh pollution.
+PASS Creating another slot preserves the first slot byte for byte.
+PASS Old slot can be selected and continued.
+PASS Returning to the first slot restores both shards.
+PASS Practice writes cannot alter the selected story's data.
+PASS The cover clock follows a chapter checkpoint rather than pollution.
+PASS Malformed slots are preserved and do not advertise Continue.
+PASS Healthy story still opens alongside broken slot
+PASS Unreadable record isolated without rewriting
+PASS Unreadable record isolated without rewriting
+PASS Unreadable record isolated without rewriting
+PASS Unreadable record isolated without rewriting
+SKIP Windows file-sharing lock semantics; deterministic atomic write injection follows.
+PASS Injected checkpoint failure leaves the running durable state and exposes a retry.
+PASS Failed write and repeated retry preserve previous disk bytes.
+PASS Retry persists the pending checkpoint exactly once.
+PASS Invalid selection and malformed slot preserve the remaining healthy slot.
+PASS A valid slot can be selected after recovery.
+PASS Before signature pollution remains ten.
+PASS Failed final checkpoint rolls back pollution and retains unsigned ending.
+PASS Cold progress after failed signature remains ten.
+PASS Successful retry commits zero and completed story.
+PASS Completed story reload keeps final seal.
+PASS Unreadable progress rejects writes and preserves source bytes.
+RESULT PASS (checkpoint and isolation logic)

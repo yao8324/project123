@@ -1,0 +1,41 @@
+Synthetic Unity Input System keyboard and mouse; no direct game callbacks.
+EDITOR ERROR ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <4ac0ee785b7843ea944af6fc649f4ee5>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:453)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:428)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/SearchInit.cs:109)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at /Users/bokken/build/output/unity/unity/Editor/Mono/EditorApplication.cs:407)
+
+POINTER click Return to the Library at (300.08, 352.88)
+FIXTURE positioned at interaction collider: Search terminal
+POINTER click Read the repair report at (624.50, 297.86)
+PASS Completed slot report displays the localized authored text.
+POINTER click Back to register at (624.50, 170.75)
+PASS Read-only report leaves saved bytes unchanged.
+POINTER click My library at (624.50, 381.34)
+FIXTURE positioned at interaction collider: Search terminal
+PASS Empty picker fixture leaves saved catalogue absent.
+PASS Two TXT and two Markdown files use the main hall; invalid documents rejected.
+PASS Same titled distinct texts and original Markdown preserved in the synthetic persisted catalogue.
+PASS The visible scrollable import report preserves every rejected filename.
+POINTER click Return to collection at (624.50, 170.75)
+PASS Duplicate append does not modify saved catalogue.
+PASS Fourth TXT in mixed collection opens exactly one wing.
+PASS Opening the first wing preserves all four earlier physical addresses.
+PASS Alphabetically earlier fifth TXT does not relocate existing books.
+PASS Ten TXT fit the first wing.
+PASS Filling the first wing holds every existing coordinate.
+PASS Eleventh TXT opens a second physical wing.
+PASS Opening the second wing does not redistribute old books.
+PASS Synthetic catalogue exists locally.
+PASS Cancellation fixture preserves bytes of existing catalogue.
+POINTER click Return to the Library at (300.08, 352.88)
+FIXTURE positioned at interaction collider: Search terminal
+POINTER click My library at (624.50, 381.34)
+FIXTURE positioned at interaction collider: Search terminal
+POINTER click Open my saved library at (624.50, 461.03)
+PASS Cold reopening restores every physical book coordinate.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

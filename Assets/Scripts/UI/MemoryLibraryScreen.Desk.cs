@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ArcaneArchive.Knowledge;
+using ArcaneArchive.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -179,7 +180,11 @@ namespace ArcaneArchive.UI
             personalRoute = false;
             registrationAvailable = true;
             // Reserve space for feedback only after an import or a failed load.
-            float shift = string.IsNullOrEmpty(importNotice) ? 0 : 31;
+            float noticeShift = string.IsNullOrEmpty(importNotice) ? 0 : 31;
+            string reportPath = LibraryDataPaths.ReadPath(StorySlots.SelectedReportPath);
+            bool hasReport = StorySlots.Selected?.checkpoint == StoryCheckpoint.Complete && File.Exists(reportPath);
+            float reportShift = hasReport ? 22 : 0;
+            float shift = noticeShift + reportShift;
             OpenClipboard(492, 410 + shift * 2);
             Icon(card, Symbol.Library, -184, 125 + shift, 24, Teal);
             Label(card, "Heading", L("入馆登记", "Visitor register"), 18, 125 + shift, 350, 34, 23, Ink, true);
@@ -188,12 +193,14 @@ namespace ArcaneArchive.UI
             RegisterRow(L("我的馆藏", "My library"), Symbol.Folder, 20 + shift, GuideToComputer);
             Rule(card, 0, -2 + shift, RegisterWidth);
             RegisterRow(L("浏览示例", "Browse samples"), Symbol.Book, -24 + shift, LoadIslandTour);
-            ToggleChoice(-100, -75 + shift, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
-            ToggleChoice(100, -75 + shift, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ArcaneArchive.Core.WorldMergeSettings.SetReducedMotion(reducedMotion); ShowVisitMenu(); });
-            if (shift > 0)
+            if (hasReport)
+                RegisterRow(L("查阅修复报告","Read the repair report"), Symbol.Book, -68 + shift, () => ShowRepairReport(reportPath));
+            ToggleChoice(-100, -75 + shift - reportShift * 2, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
+            ToggleChoice(100, -75 + shift - reportShift * 2, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ArcaneArchive.Core.WorldMergeSettings.SetReducedMotion(reducedMotion); ShowVisitMenu(); });
+            if (noticeShift > 0)
             {
-                status = TextViewport(card, "Notice area", "Import status", "", 0, -91, RegisterWidth, 42, 14, Muted, Teal, false);
-                scrollHint = Label(card, "Scroll hint", "", 0, -121, RegisterWidth, 18, 13, Muted, false, TextAlignmentOptions.MidlineRight);
+                status = TextViewport(card, "Notice area", "Import status", "", 0, -91 - reportShift, RegisterWidth, 42, 14, Muted, Teal, false);
+                scrollHint = Label(card, "Scroll hint", "", 0, -121 - reportShift, RegisterWidth, 18, 13, Muted, false, TextAlignmentOptions.MidlineRight);
                 SetStatus(importNotice);
                 importNotice = null;
             }
@@ -202,6 +209,31 @@ namespace ArcaneArchive.UI
             ActionButton(card, L("返回主菜单", "Main menu"), -133, footer, 130, 36, () => Load(ArcaneArchive.Core.MemoryLibraryFlow.Menu), Tone.Plain, Symbol.Left, 14);
             ActionButton(card, L("设置", "Settings"), 0, footer, 108, 36, ShowLanguageSettings, Tone.Plain, Symbol.None, 14);
             ActionButton(card, L("继续参观", "Resume visit"), 133, footer, 130, 36, CloseCard, Tone.Main, Symbol.None, 15);
+        }
+
+        private void ShowRepairReport(string path)
+        {
+            string body;
+            try { body = RiftText.T(File.ReadAllText(path)); }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            {
+                body = L("本机的修复报告暂时无法读取。","Cannot open the saved report.");
+            }
+            OpenClipboard(640,500);
+            Label(card,"Repair report",L("本次封印修复报告","Seal Repair Report"),0,174,540,48,27,Ink,true);
+            Rule(card,0,140,535);
+            TextViewport(card,"Repair report viewport","Repair report body",body,0,-5,535,265,20,Ink,Teal,false);
+            ActionButton(card,L("返回登记","Back to register"),0,-180,280,48,ShowVisitMenu,Tone.Main,Symbol.Left,20);
+        }
+
+        private void ShowImportResult(string summary,string details,Action returnToCollection)
+        {
+            OpenClipboard(640,500);
+            Label(card,"Import results",L("导入结果","Import results"),0,174,540,48,30,Ink,true);
+            Rule(card,0,140,535);
+            Label(card,"Import summary",summary,0,103,535,46,23,Teal,true);
+            TextViewport(card,"Import detail viewport","Import file details",details??"",0,-32,535,216,17,Ink,Teal,false);
+            ActionButton(card,L("返回馆藏","Return to collection"),0,-180,280,48,returnToCollection,Tone.Main,Symbol.Right,20);
         }
 
         private void ShowPersonalRegister()

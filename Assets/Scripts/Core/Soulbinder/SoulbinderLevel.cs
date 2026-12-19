@@ -79,7 +79,6 @@ namespace ArcaneArchive.Soulbinder {
    // Only a valid record belonging to the active run can bypass this encounter.
    if(ArcaneArchive.Core.SoulbinderCampaignBridge.SequentialStory && SoulbinderCheckpoint.Valid(r)){
     ContinueSaved();
-    OpenConsole();
     return;
    }
    Begin();
@@ -123,6 +122,11 @@ namespace ArcaneArchive.Soulbinder {
   void OnApplicationFocus(bool hasFocus){if(Automated)return;if(!hasFocus&&Started&&!Paused&&!Completed&&!ConsoleOpen&&Model.Phase!=EncounterPhase.Lost){focusPaused=true;TogglePause();}else if(hasFocus&&focusPaused){focusPaused=false;Message="已暂停 · 点击继续后恢复战斗";}}
   void Update(){
    if(!player||!view||Automated||DefeatPlaying)return;
+   if(Started && Model.Phase==EncounterPhase.Lost && Keyboard.current?.enterKey.wasPressedThisFrame==true)
+   {
+    Begin(true);
+    return;
+   }
    if(Started&&!Completed&&!ConsoleOpen&&player.Bindings)
    {
     var controls=player.Bindings;
@@ -391,20 +395,19 @@ namespace ArcaneArchive.Soulbinder {
    Record=new SoulbinderRecord{bossDefeated=true};
    Save();
    Message="缚魂者已败 · 灵魂停止敌对 · 前往北侧控制台 [交互]";
-   if(fightSkipped)OpenConsole();
-   else SetInput(true);
+   SetInput(true);
   }
   public bool Save(){continueUnsaved=false;bool ok=SoulbinderCheckpoint.Write(savePath,Record,out string e);SaveError=e;return ok;}
   public void Choose(string decision){if(Model.Phase!=EncounterPhase.Won||!(decision=="Contain"||decision=="Contract"))return;Record=new SoulbinderRecord{bossDefeated=true,decision=decision,assistTokens=decision=="Contract"?1:0};Save();Message=decision=="Contract"?"契约已建立 · 保留一次未来援助资格":"灵魂已安全收容"; Play(breakSound,.25f); Ring(player.transform.position + Vector3.forward*.6f, decision=="Contract"?.65f:1.8f,gold,1.2f);}
-  public void ExitDemo(){if(Record==null||Record.decision=="Pending")return;if(SaveError!=null&&!continueUnsaved)return;ConsoleOpen=false;Completed=true;SetInput(false);if(CampaignMode){
-    if(ArcaneArchive.Core.SoulbinderCampaignBridge.SequentialStory)
-     ArcaneArchive.Core.StorySlots.Record(ArcaneArchive.Core.StoryCheckpoint.Aftermath,0,false);
-    ArcaneArchive.Core.SoulbinderCampaignBridge.Return(true);
-   }}
+  public void ExitDemo(){if(!ConsoleOpen || Completed || Record==null||Record.decision=="Pending")return;if(SaveError!=null&&!continueUnsaved)return;
+   if(ArcaneArchive.Core.SoulbinderCampaignBridge.SequentialStory && !ArcaneArchive.Core.StorySlots.TryRecord(ArcaneArchive.Core.StoryCheckpoint.Aftermath,0,false))
+   {SaveError=ArcaneArchive.Core.StorySlots.SaveFailureMessage;return;}
+   ConsoleOpen=false;Completed=true;SetInput(false);if(CampaignMode)ArcaneArchive.Core.SoulbinderCampaignBridge.Return(true);
+  }
   public void AllowUnsaved(){continueUnsaved=true;}
   public void OpenConsole(){if(Model.Phase==EncounterPhase.Won && !DefeatPlaying){ConsoleOpen=true;HideConsoleGuide();SetInput(false);}}
   public void ReturnToHall(){ConsoleOpen=false;SetInput(true);}
-  public void BackToMenu(){if(CampaignMode){ArcaneArchive.Core.SoulbinderCampaignBridge.Return(false);return;}ClearBattle();Message="关闭三座锚点，切断补召。击败缚魂者后前往北侧控制台。";Started=false;Completed=false;ConsoleOpen=false;Paused=false;SetInput(false);}
+  public void BackToMenu(){if(CampaignMode){if(!ArcaneArchive.Core.StorySlots.Flush()){SaveError=ArcaneArchive.Core.StorySlots.SaveFailureMessage;if(equipment)equipment.ShowCheckpointFailure();return;}ArcaneArchive.Core.SoulbinderCampaignBridge.Return(false);return;}ClearBattle();Message="关闭三座锚点，切断补召。击败缚魂者后前往北侧控制台。";Started=false;Completed=false;ConsoleOpen=false;Paused=false;SetInput(false);}
   void Retire(GameObject obj){if(!obj)return;obj.SetActive(false);Destroy(obj);}
   void CancelMagic(){magicClock=0;magicReleased=false;if(magicWarnings!=null)foreach(var line in magicWarnings)if(line)Retire(line.gameObject);magicWarnings=null;}
   void ClearBattle(){if(DefeatPlaying)defeatShot.Cancel();HideConsoleGuide();CancelMagic();foreach(var a in Actors)if(a){a.gameObject.SetActive(false);Retire(a.gameObject);}Actors=new SoulbinderActor[5];foreach(var a in arrows)if(a.visual)Retire(a.visual);arrows.Clear();foreach(var e in effects)if(e.obj)Retire(e.obj);effects.Clear();}
@@ -498,7 +501,7 @@ namespace ArcaneArchive.Soulbinder {
     Panel(new Rect(470,280,500,340));
     var center=new GUIStyle(heading){alignment=TextAnchor.MiddleCenter};
     GUI.Label(new Rect(510,345,420,55),T("挑战失败"),center);
-    if(Button(510,440,420,T("重新挑战")))Begin(true);
+    if(Button(510,440,420,T("重新挑战")+" · Enter"))Begin(true);
     if(Button(510,500,420,T("返回主菜单")))BackToMenu();
     return;
    }

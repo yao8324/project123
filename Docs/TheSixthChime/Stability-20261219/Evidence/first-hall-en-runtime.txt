@@ -1,0 +1,66 @@
+Synthetic Unity Input System keyboard and mouse; no direct game callbacks.
+EDITOR ERROR ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <4ac0ee785b7843ea944af6fc649f4ee5>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:453)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:428)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/SearchInit.cs:109)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at /Users/bokken/build/output/unity/unity/Editor/Mono/EditorApplication.cs:407)
+
+POINTER click Start Game at (300.08, 352.88)
+PASS Start game creates an independent story slot.
+PASS Opening hands off to the main campaign.
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+PASS Visible story pages lead to the expected next location.
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+PASS Visible story pages lead to the expected next location.
+POINTER click Next at (1026.71, 105.30)
+POINTER click Next at (1026.71, 105.30)
+POINTER click Explore the Hall at (1087.42, 650.75)
+PASS First reverse before cancelling
+PASS Releasing mouse stops rotation
+PASS Near zoom bound
+PASS Far zoom bound
+PASS Reset restores camera
+PASS Cancelling inspection does not collect the shard.
+PASS Synthetic mouse drag reveals the physical reverse memory.
+PASS F collects the inspected shard.
+PASS Fixture stands in the central aisle more than three metres from the selected shelf.
+POINTER click Row 0 at (624.50, 458.88)
+PASS Pointer click selects the collected shard.
+PASS Selection closes inventory
+route diag: selected=0 cinders=True active=True playing=True count=51 path=2 dot=-1.00 canInteract=True
+PASS A selected shelf behind the distant viewer has an active, populated route toward it
+Shelf progress 0.03881419
+Shelf progress 0.08796258
+Shelf progress 0.1737808
+Shelf progress 0.2537659
+Shelf progress 0.3308603
+Shelf progress 0.40887
+Shelf progress 0.5179975
+Shelf progress 0.6055067
+Shelf progress 0.6800599
+Shelf progress 0.8067115
+Shelf progress 0.8772198
+Shelf progress 0.9336045
+Shelf progress 0.9708242
+Shelf progress 0.993688
+Shelf progress 1
+Shelf progress 1
+Shelf progress 1
+Shelf progress 1
+Shelf progress 1
+Shelf progress 1
+Shelf progress 1
+PASS Actual shelf has intermediate frames and reaches restored pose
+PASS First shelf visibly purifies and the matching shard is consumed; pollution is 97.
+RESULT PASS gameErrors=0 editorErrors=1 frames=406

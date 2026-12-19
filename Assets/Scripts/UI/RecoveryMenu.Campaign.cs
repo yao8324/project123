@@ -28,6 +28,7 @@ namespace ArcaneArchive.UI
             title.rectTransform.anchoredPosition=new Vector2(0,36);
             cinematicTitleGroup=title.gameObject.AddComponent<CanvasGroup>();
             cinematicTitleGroup.alpha=0;
+            Button(frame,LibraryLanguage.L("跳过演出 · Space","Skip cinematic · Space"),new Vector2(440,-320),new Vector2(260,38),Campaign.SkipCurrentCinematic);
         }
 
         void AddCinematicBar(RectTransform frame,float edge)
@@ -108,7 +109,7 @@ namespace ArcaneArchive.UI
             if(skip) Row(LibraryLanguage.L("跳过本场战斗","Skip this battle"),()=>{ Resume(); if(soulbinder) soulbinder.SkipFight(); else Encounter.SkipFight(); });
             Row(mainStory ? LibraryLanguage.L("保存退出","Save and Exit") : T("返回书页"),
                 ()=>{ if(soulbinder) soulbinder.BackToMenu();
-                      else if(mainStory) MemoryLibraryFlow.ReturnToMenu();
+                      else if(mainStory) SaveAndExitStory();
                       else if(Campaign) Campaign.ReturnToBook(); else Encounter.ReturnToLibrary(); });
         }
 
@@ -186,6 +187,25 @@ namespace ArcaneArchive.UI
         private SixthChimeStoryAudio storyAudio;
         internal void StopStoryAudio() { if (storyAudio) storyAudio.Stop(); }
 
+        private CampaignDefinition.ComicPanel[] currentPages;
+        private int currentPageIndex;
+
+        private void BuildStoryPause()
+        {
+            body=Panel(overlay.transform,"Story pause",Vector2.zero,new Vector2(450,410),Color.white);
+            var content=BookPanelStyle.AttachLargeCover(body.transform);
+            BookLabel(content,LibraryLanguage.L("暂停","Paused"),new Vector2(0,158),new Vector2(360,48),30,paper);
+            BookButton(content,LibraryLanguage.L("继续","Continue"),new Vector2(0,84),new Vector2(306,48),()=>ShowPage(Page.CampaignStory),true,false);
+            BookButton(content,T("设置"),new Vector2(0,28),new Vector2(306,44),()=>ShowPage(Page.Settings));
+            BookButton(content,LibraryLanguage.L("跳过当前演出","Skip this presentation"),new Vector2(0,-28),new Vector2(306,44),()=>
+            {
+                if(Campaign.CinematicPlaying){ShowPage(Page.CampaignStory);Campaign.SkipCurrentCinematic();return;}
+                if(Campaign.StoryPanels?.Length>0){currentPages=Campaign.StoryPanels;currentPageIndex=currentPages.Length-1;}
+                ShowPage(Page.CampaignStory);
+            });
+            BookButton(content,LibraryLanguage.L("保存退出","Save and Exit"),new Vector2(0,-92),new Vector2(306,44),SaveAndExitStory);
+        }
+
         void BuildPagedCampaignComic(Transform parent, CampaignDefinition.ComicPanel[] panels)
         {
             var ink=parent.gameObject.AddComponent<ChimeStoryFrame>();
@@ -208,14 +228,16 @@ namespace ArcaneArchive.UI
             caption.lineSpacing=4;
             var pagination=Label(parent,"",new Vector2(277,326),new Vector2(153,34),20,InkNight);
             if(!Campaign.ReturnsToBook && !Campaign.CanInvestigateHall)
-                Button(parent,Campaign.MainLineRun?LibraryLanguage.L("\u4fdd\u5b58\u9000\u51fa","Save and Exit"):T("\u8fd4\u56de\u4e66\u9875"),new Vector2(488,326),new Vector2(207,42),Campaign.MainLineRun?MemoryLibraryFlow.ReturnToMenu:Campaign.ReturnToBook);
-            int page = 0;
+                Button(parent,Campaign.MainLineRun?LibraryLanguage.L("\u4fdd\u5b58\u9000\u51fa","Save and Exit"):T("\u8fd4\u56de\u4e66\u9875"),new Vector2(488,326),new Vector2(207,42),Campaign.MainLineRun?SaveAndExitStory:Campaign.ReturnToBook);
+            if(!ReferenceEquals(currentPages,panels)){currentPages=panels;currentPageIndex=0;}
+            int page = Mathf.Clamp(currentPageIndex,0,panels.Length-1);
             UnityEngine.UI.Button previous = null;
             UnityEngine.UI.Button advance = null;
             UnityEngine.UI.Button investigate = null;
 
             void DisplayPage()
             {
+                currentPageIndex=page;
                 var panel = panels[page];
                 if (!storyAudio) storyAudio = gameObject.AddComponent<SixthChimeStoryAudio>();
                 storyAudio.Show(panel);

@@ -25,6 +25,7 @@ namespace ArcaneArchive.Core
         private static WorldMergePurifyConfig config;
         private static PurifySave save;
         private static bool loaded;
+        private static bool unreadableProgress;
         private static string SavePath => Path.Combine(StorySlots.RunRoot, "WorldMerge", "purify-progress.json");
 
         public static event Action Changed;
@@ -35,6 +36,7 @@ namespace ArcaneArchive.Core
             config = null;
             save = null;
             loaded = false;
+            unreadableProgress=false;
             Changed = null;
         }
 
@@ -50,16 +52,27 @@ namespace ArcaneArchive.Core
         public static void ReloadFromDisk()
         {
             PurifySave disk = null;
+            unreadableProgress=false;
             try
             {
                 string readPath = LibraryDataPaths.ReadPath(SavePath);
-                if (File.Exists(readPath)) disk = JsonUtility.FromJson<PurifySave>(File.ReadAllText(readPath));
+                if (File.Exists(readPath))
+                {
+                    string json=File.ReadAllText(readPath);
+                    if(string.IsNullOrWhiteSpace(json)||!json.TrimEnd().EndsWith("}")||!json.Contains("\"shelvesPurified\""))throw new InvalidDataException("Incomplete restoration progress.");
+                    disk=JsonUtility.FromJson<PurifySave>(json);
+                    if(disk==null)throw new InvalidDataException("Unreadable restoration progress.");
+                }
             }
             catch (Exception error)
             {
-                Debug.LogWarning("[WorldMerge] Purify progress could not be read; starting clean: " + error.Message);
+                unreadableProgress=true;
+                Debug.LogWarning("[WorldMerge] Restoration progress could not be read; original file retained: " + error.GetType().Name);
             }
             save = Normalize(disk, config);
+            // A completed story checkpoint is the commit record for the final seal. If the process stopped
+            // between the progress write and checkpoint write, an Ending slot can still sign and retry.
+            if(StorySlots.Running!=null)save.finalSeal=StorySlots.Running.checkpoint==StoryCheckpoint.Complete;
             loaded = true;
             Changed?.Invoke();
         }
@@ -99,11 +112,12 @@ namespace ArcaneArchive.Core
 
         private static bool Persist()
         {
+            if(unreadableProgress)return false;
+            string temporary=SavePath+"."+Guid.NewGuid().ToString("N")+".tmp";
             try
             {
                 string directory = Path.GetDirectoryName(SavePath);
                 if (!Directory.Exists(directory)) Directory.CreateDirectory(directory);
-                string temporary = SavePath + ".tmp";
                 File.WriteAllText(temporary, JsonUtility.ToJson(save, true));
                 if (File.Exists(SavePath)) File.Replace(temporary, SavePath, null);
                 else File.Move(temporary, SavePath);
@@ -113,6 +127,11 @@ namespace ArcaneArchive.Core
             {
                 Debug.LogWarning("[WorldMerge] Purify progress could not be saved: " + error.Message);
                 return false;
+            }
+            finally
+            {
+                try { if(File.Exists(temporary)) File.Delete(temporary); }
+                catch(Exception error) when(error is IOException||error is UnauthorizedAccessException) { Debug.LogWarning("[WorldMerge] Temporary save retained."); }
             }
         }
 
@@ -249,6 +268,27 @@ namespace ArcaneArchive.Core
                 if(chapterIndex==0) save.repair1=false;
                 else if(chapterIndex==1) save.repair2=false;
                 else save.repair3=false;
+                return false;
+            }
+            Changed?.Invoke();
+            return true;
+        }
+
+        public static bool CommitEnding(int chapter,bool ward)
+        {
+            if(!Ready)Load(null);
+            if(!Ready||StorySlots.Running==null||!StorySlots.Flush())return false;
+            if(StorySlots.Running.checkpoint==StoryCheckpoint.Complete)return true;
+            bool before=save.finalSeal;
+            save.finalSeal=true;
+            if(!Persist()){save.finalSeal=before;return false;}
+            try { StorySlots.Record(StoryCheckpoint.Complete,chapter,ward); }
+            catch(Exception error) when(error is IOException||error is UnauthorizedAccessException)
+            {
+                // The previous slot is still authoritative. Roll back the progress file if possible.
+                // Reload also reconciles the final flag, covering interruption before this rollback.
+                save.finalSeal=before;
+                Persist();
                 return false;
             }
             Changed?.Invoke();

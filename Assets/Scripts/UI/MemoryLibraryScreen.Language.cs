@@ -76,6 +76,9 @@ namespace ArcaneArchive.UI
         {
 
             var saved = StorySlots.Selected;
+            string selectedError=StorySlots.ReadError;
+            var slots=StorySlots.All();
+            bool recovery=saved==null && (!string.IsNullOrEmpty(selectedError)||StorySlots.UnreadableCount>0||slots.Count>0);
             bool completed = saved?.checkpoint == StoryCheckpoint.Complete;
             string clock = StorySlots.Clock(saved);
             if (titleCover) titleCover.color = completed ? new Color(1f, 0.9f, 0.73f) : new Color(0.67f, 0.71f, 0.78f);
@@ -94,12 +97,13 @@ namespace ArcaneArchive.UI
             Label(card, "Story clock", clock, 232, -161, 250, 55, 32, gold, align: TextAlignmentOptions.Center);
 
             string primary = completed ? L("回到图书馆", "Return to the Library") : saved != null ? L("继续", "Continue") : L("开始游戏", "Start Game");
-            ActionButton(card, primary, -342, 12, 440, 78, BeginStory, Tone.Main, Symbol.Right, 29);
+            if(recovery) ActionButton(card, L("恢复存档","Recover a story"), -342,12,440,78,()=>{storySlotPage=0;ShowStorySlots();},Tone.Main,Symbol.Library,26);
+            else ActionButton(card, primary, -342, 12, 440, 78, BeginStory, Tone.Main, Symbol.Right, 29);
             if (saved != null)
                 Label(card, "Checkpoint", StorySlots.Describe(saved), -342, -48, 440, 24, 16, dim);
-            else if (!string.IsNullOrEmpty(StorySlots.ReadError))
+            else if (recovery)
                 Label(card, "Unreadable checkpoint", L("旧档无法读取，已保留原件。", "The previous slot could not be read and has been retained."), -342, -48, 440, 30, 16, dim);
-            if (saved != null || StorySlots.All().Count > 0)
+            if (saved != null || recovery)
                 ActionButton(card, L("存档", "Story Slots"), -342, -106, 440, 48, () => { storySlotPage = 0; ShowStorySlots(); }, Tone.Soft, Symbol.Library, 21);
             ActionButton(card, L("设置", "Settings"), -455, -280, 210, 42, ShowLanguageSettings, Tone.Soft, Symbol.Settings, 18);
             ActionButton(card, L("退出", "Quit Game"), -228, -280, 210, 42, Application.Quit, Tone.Soft, Symbol.Close, 18);
@@ -108,7 +112,12 @@ namespace ArcaneArchive.UI
         private void BeginStory()
         {
             if (startingStory) return;
-            if (!StorySlots.ContinueSelected()) { NewStory(); return; }
+            if (!StorySlots.ContinueSelected())
+            {
+                if(!string.IsNullOrEmpty(StorySlots.ReadError)||StorySlots.All().Count>0||StorySlots.UnreadableCount>0)ShowStorySlots();
+                else NewStory();
+                return;
+            }
             startingStory = true;
             if (canvas) canvas.gameObject.SetActive(false);
             var slot = StorySlots.Running;
@@ -120,7 +129,7 @@ namespace ArcaneArchive.UI
         private void NewStory()
         {
             if (startingStory) return;
-            StorySlots.Create();
+            if(!StorySlots.TryCreate(out _)){ShowStorySlots();return;}
             startingStory = true;
             if (canvas) canvas.gameObject.SetActive(false);
             WorldMergeDirector.PlayOpening();
@@ -132,6 +141,8 @@ namespace ArcaneArchive.UI
             Label(card, "Story slots", L("存档", "Story Slots"), 0, 247, 720, 52, 32, Ink);
             ActionButton(card, L("新故事", "New Story"), 275, 247, 150, 42, NewStory, Tone.Soft, Symbol.Right, 17);
             var slots = StorySlots.All();
+            if(!string.IsNullOrEmpty(StorySlots.WriteError))Label(card,"Save error",StorySlots.SaveFailureMessage,0,196,715,32,17,WarmInk);
+            else if(StorySlots.UnreadableCount>0)Label(card,"Unreadable slots",L("部分旧档无法读取，原件保留。","Some slots cannot be read. Originals are retained."),0,196,715,32,17,WarmInk);
             int pages = Mathf.Max(1, (slots.Count + 3) / 4);
             storySlotPage = Mathf.Clamp(storySlotPage, 0, pages - 1);
             for (int row = 0; row < 4 && storySlotPage * 4 + row < slots.Count; row++)
@@ -140,7 +151,7 @@ namespace ArcaneArchive.UI
                 float y = 150 - row * 86;
                 Label(card, "Slot label", StorySlots.Clock(slot) + "  ·  " + StorySlots.Describe(slot), -100, y + 15, 520, 35, 20, Ink);
                 Label(card, "Slot created", slot.created, -100, y - 9, 520, 24, 14, Muted);
-                ActionButton(card, L("选中", "Select"), 275, y, 150, 46, () => { StorySlots.Select(slot.id); ShowMainChoices(); }, Tone.Main, Symbol.Check, 18);
+                ActionButton(card, L("选中", "Select"), 275, y, 150, 46, () => { if(StorySlots.TrySelect(slot.id))ShowMainChoices();else ShowStorySlots(); }, Tone.Main, Symbol.Check, 18);
             }
             if (slots.Count == 0) Label(card, "Empty slots", L("还没有故事存档。", "There are no story slots yet."), 0, 65, 710, 52, 22, Muted);
             ActionButton(card, L("上一页", "Previous"), -250, -225, 175, 42, () => { if (storySlotPage > 0) storySlotPage--; ShowStorySlots(); }, Tone.Soft, Symbol.Left, 16);

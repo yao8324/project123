@@ -183,24 +183,30 @@ namespace ArcaneArchive.UI
             int originalCount = append ? books.Length : 0;
             VisitorBook[] imported;
             try { imported = catalogue.ImportFiles(paths, ImportLimit, out importNotice, existing: append ? books : null); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
             {
-                importNotice = L("本地馆藏保存失败。请重试或载入示例馆藏。", "Could not save your library. Retry or open the samples.");
-                ShowVisitMenu();
+                ShowImportResult(L("本地馆藏保存失败。", "Could not save your library."),L("旧馆藏和位置保留，请重试。", "The previous collection and addresses are retained. Try again."),append?ShowTerminal:ShowPersonalRegister);
                 return;
             }
             int added = Math.Max(0, imported.Length - originalCount);
             int skipped = paths.Count - added;
             string details = importNotice;
+            string bookCount = added == 1 ? "1 book" : added + " books";
+            string failedCount = skipped == 1 ? "1 file" : skipped + " files";
             string summary = skipped > 0
-                ? L(added + " 本书，" + skipped + " 份文件未载入", "Added " + added + " books, " + skipped + " files not loaded")
-                : L("已载入 " + added + " 本书", "Loaded " + added + " books");
-            importNotice = summary + (string.IsNullOrEmpty(details) ? "" : "\n" + details);
-            if (added == 0) { ShowVisitMenu(); return; }
+                ? L(added + " 本书，" + skipped + " 份文件未载入", "Added " + bookCount + ", " + failedCount + " not loaded")
+                : L("已载入 " + added + " 本书", "Loaded " + bookCount);
+            if (added == 0)
+            {
+                importNotice=null;
+                ShowImportResult(summary,details,append?ShowTerminal:ShowPersonalRegister);
+                return;
+            }
             SetBooks(imported, personal: true, append: append);
             if (!append) HighlightBook(imported.Length - 1);
-            Announce(importNotice + "  ·  " + addresses[^1]);
             importNotice = null;
+            if (skipped>0 || !string.IsNullOrEmpty(details))ShowImportResult(summary,details,CloseCard);
+            else Announce(summary + "  ·  " + addresses[^1]);
         }
 
         private void LoadIslandTour()

@@ -278,18 +278,24 @@ namespace ArcaneArchive.Visuals.Editor
                 Survey(camera, GameObject.Find("Recovered registration desk").transform.position,180);
             if(mode=="white-hall-survey" || mode=="white-hall-window") yield break;
             Screenshot("02-white-hall-free"); yield return Wait(.3);
+            var registrationTerminal = (Collider)VisitorField(screen,"terminal");
+            yield return PlaceFacing(player,camera,registrationTerminal);
             yield return Press(Key.E);
-            yield return Until(() => Button(B("接续《纸桥》","Continue Paper Bridge")), "Registration unavailable via E");
+            yield return Until(() => Button(B("接续《纸桥》","Continue Paper Bridge")), "Registration unavailable via E at the terminal");
             Screenshot("03-register"); yield return Wait(.3);
             yield return Click(B("接续《纸桥》","Continue Paper Bridge"));
-            yield return Until(() => ((Array)VisitorField(screen,"books")).Length == 3, "Three sample title books unavailable");
-            Check((int)VisitorField(screen,"roomCount") == 0, "Three TXT books fit inside the main hall.");
+            // Current group build adds the authored fourth book immediately when choosing Continue Paper Bridge.
+            yield return Until(() => ((Array)VisitorField(screen,"books")).Length >=3, "Sample books unavailable");
             var terminal = (Collider)VisitorField(screen,"terminal");
-            yield return PlaceFacing(player,camera,terminal);
-            yield return Press(Key.E);
-            yield return Until(() => Button(B("加入《纸桥》","Add Paper Bridge")), "Terminal fourth TXT action missing");
-            Screenshot("04-terminal"); yield return Wait(.3);
-            yield return Click(B("加入《纸桥》","Add Paper Bridge"));
+            if (((Array)VisitorField(screen,"books")).Length == 3)
+            {
+                Check((int)VisitorField(screen,"roomCount") == 0, "Three TXT books fit inside the main hall.");
+                yield return PlaceFacing(player,camera,terminal);
+                yield return Press(Key.E);
+                yield return Until(() => Button(B("加入《纸桥》","Add Paper Bridge")), "Terminal fourth TXT action missing");
+                Screenshot("04-terminal"); yield return Wait(.3);
+                yield return Click(B("加入《纸桥》","Add Paper Bridge"));
+            }
             yield return Until(() => ((Array)VisitorField(screen,"books")).Length == 4, "Fourth TXT not added");
             Check((int)VisitorField(screen,"roomCount") == 1, "Fourth TXT opens one actual gallery.");
             Screenshot("05-expanded-wing"); yield return Wait(.4);
@@ -470,8 +476,26 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => Button(B("回到图书馆","Return to the Library")), "Complete the story in this isolated profile first",25);
             yield return Click(B("回到图书馆","Return to the Library"));
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Visitor, "Visitor scene did not load",25);
-            yield return Until(() => Button("我的馆藏"), "Registration page unavailable"); yield return Click("我的馆藏");
+            yield return Wait(.8);
             var screen=Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
+            var player=Object.FindFirstObjectByType<FirstPersonController>();
+            var camera=(Camera)VisitorField(screen,"view");
+            var terminal=(Collider)VisitorField(screen,"terminal");
+            yield return PlaceFacing(player,camera,terminal);
+            yield return Press(Key.E);
+            yield return Until(() => Button(B("我的馆藏","My library")), "Registration page unavailable");
+            string reportPath=LibraryDataPaths.ReadPath(StorySlots.SelectedReportPath);
+            byte[] reportData=File.ReadAllBytes(reportPath);
+            yield return Click(B("查阅修复报告","Read the repair report"));
+            var reportText=Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).FirstOrDefault(t=>t.name=="Repair report body");
+            Check(reportText && reportText.text.Contains(B("外环锚点回路已恢复","Outer-ring anchor circuit restored")),"Completed slot report displays the localized authored text.");
+            Screenshot("00-completed-report");yield return Wait(.3);
+            yield return Click(B("返回登记","Back to register"));
+            Check(File.ReadAllBytes(reportPath).SequenceEqual(reportData),"Read-only report leaves saved bytes unchanged.");
+            yield return Click(B("我的馆藏","My library"));
+            yield return PlaceFacing(player,camera,terminal);
+            yield return Press(Key.E);
+            yield return Until(() => Button(B("导入本地文件","Import local files")), "Personal import menu unavailable");
             var import=screen.GetType().GetMethod("ImportFiles", BindingFlags.Instance|BindingFlags.NonPublic);
             var append=screen.GetType().GetMethod("AppendFiles", BindingFlags.Instance|BindingFlags.NonPublic);
             string fixture=Path.Combine(output,"fictional-input"); Directory.CreateDirectory(fixture);
@@ -488,20 +512,62 @@ namespace ArcaneArchive.Visuals.Editor
             import.Invoke(screen,new object[] {new[]{first,second,md1,md2,empty,wrong,oversized}});
             yield return Wait(.6);
             Check(((Array)VisitorField(screen,"books")).Length==4 && (int)VisitorField(screen,"roomCount")==0,"Two TXT and two Markdown files use the main hall; invalid documents rejected.");
+            int[] Slots() => ((int[])VisitorField(screen,"places")).ToArray();
+            Vector3[] Positions() => ((System.Collections.IList)VisitorField(screen,"bookObjects")).Cast<GameObject>().Select(item=>item.transform.position).ToArray();
+            void CheckStable(int[] prior, Vector3[] positions, string description)
+            {
+                Check(Slots().Take(prior.Length).SequenceEqual(prior) &&
+                    Positions().Take(positions.Length).Zip(positions,(now,before)=>Vector3.Distance(now,before)<.001f).All(value=>value),description);
+            }
+            int[] firstSlots=Slots();Vector3[] firstPositions=Positions();
             string original=File.ReadAllText(catalogueFile);
             Check(original.Contains("First distinct body") && original.Contains("Second distinct body") && original.Contains("Literal body"),"Same titled distinct texts and original Markdown preserved in the synthetic persisted catalogue.");
+            var details=Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).FirstOrDefault(t=>t.name=="Import file details");
+            Check(details && details.text.Contains("Empty.txt") && details.text.Contains("Unsupported.py") && details.text.Contains("Oversized.txt"),
+                "The visible scrollable import report preserves every rejected filename.");
+            Screenshot("01-partial-import-report"); yield return Wait(.3);
+            yield return Click(B("返回馆藏","Return to collection"));
             Screenshot("01-partial-import"); yield return Wait(.3);
             append.Invoke(screen,new object[] {new[]{first}}); yield return Wait(.4);
             Check(File.ReadAllText(catalogueFile)==original,"Duplicate append does not modify saved catalogue.");
             string third=Make("Third.txt","Third TXT sample."), fourth=Make("Fourth.txt","Fourth TXT sample.");
             append.Invoke(screen,new object[] {new[]{third,fourth}}); yield return Wait(.5);
             Check(((Array)VisitorField(screen,"books")).Length==6 && (int)VisitorField(screen,"roomCount")==1,"Fourth TXT in mixed collection opens exactly one wing.");
+            CheckStable(firstSlots,firstPositions,"Opening the first wing preserves all four earlier physical addresses.");
+            int[] prior=Slots();Vector3[] positions=Positions();
+            string earlier=Make("00 Earlier.txt","Unique memory that sorts before the original books.");
+            append.Invoke(screen,new object[]{new[]{earlier}});yield return Wait(.6);
+            CheckStable(prior,positions,"Alphabetically earlier fifth TXT does not relocate existing books.");
+            prior=Slots();positions=Positions();
+            string[] untilTen=Enumerable.Range(6,5).Select(i=>Make($"Extra {i:00}.txt","Synthetic paper " + i)).ToArray();
+            append.Invoke(screen,new object[]{untilTen});yield return Wait(.8);
+            Check((int)VisitorField(screen,"roomCount")==1,"Ten TXT fit the first wing.");
+            CheckStable(prior,positions,"Filling the first wing holds every existing coordinate.");
+            prior=Slots();positions=Positions();
+            append.Invoke(screen,new object[]{new[]{Make("Last.txt","A new gallery memory.")}});yield return Wait(.8);
+            Check((int)VisitorField(screen,"roomCount")==2,"Eleventh TXT opens a second physical wing.");
+            CheckStable(prior,positions,"Opening the second wing does not redistribute old books.");
+            Screenshot("02-second-wing");yield return Wait(.3);
             var savedBytes=File.ReadAllBytes(catalogueFile);
             Check(savedBytes.Length>0,"Synthetic catalogue exists locally.");
             yield return null;
             // Existing book list sidecar identities are exercised via the actual reading and list methods in the white-hall route.
             import.Invoke(screen,new object[] {Array.Empty<string>()}); yield return Wait(.3);
             Check(File.ReadAllBytes(catalogueFile).SequenceEqual(savedBytes),"Cancellation fixture preserves bytes of existing catalogue.");
+            int[] expectedSlots=Slots();Vector3[] expectedPositions=Positions();
+            // Cold scene re-entry retains the completed story and the personal catalogue independently.
+            SceneManager.LoadScene(MemoryLibraryFlow.Menu);yield return Wait(1.1);
+            yield return Click(B("回到图书馆","Return to the Library"));
+            yield return Until(()=>SceneManager.GetActiveScene().name==MemoryLibraryFlow.Visitor,"Visitor cold reload failed",25);
+            yield return Wait(.8);
+            screen=Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
+            player=Object.FindFirstObjectByType<FirstPersonController>();camera=(Camera)VisitorField(screen,"view");terminal=(Collider)VisitorField(screen,"terminal");
+            yield return PlaceFacing(player,camera,terminal);yield return Press(Key.E);yield return Click(B("我的馆藏","My library"));
+            yield return PlaceFacing(player,camera,terminal);yield return Press(Key.E);
+            yield return Click(B("打开上次的本地馆藏","Open my saved library"));
+            yield return Until(()=>((Array)VisitorField(screen,"books")).Length==13,"Saved mixed catalogue did not reopen");
+            CheckStable(expectedSlots,expectedPositions,"Cold reopening restores every physical book coordinate.");
+            Screenshot("03-reloaded-collection");yield return Wait(.3);
         }
 
         private static IEnumerator ReviewCoreTrace()
@@ -653,7 +719,10 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Press(Key.F);
             Check(WorldMergeProgress.IsCollected(0), "F collects the inspected shard.");
             var destination = WorldMergeProgress.Config.shelves[0];
-            Vector3 behind=encounter.View.transform.position-new Vector3(destination.x,1.1f,destination.z);
+            Vector3 fixture = new Vector3(0,.12f,destination.z);
+            Check(player.TryReturnToSpawn(fixture,Quaternion.identity),"Fixture stands in the central aisle more than three metres from the selected shelf.");
+            yield return Wait(.3f);
+            Vector3 behind=encounter.View.transform.position-new Vector3(destination.x,encounter.View.transform.position.y,destination.z);
             yield return Aim(player,encounter.View,encounter.View.transform.position+behind);
             yield return Press(Key.Tab);
             yield return Until(() => Flag(purifier,"backpackOpen"), "Tab did not open the real backpack");
@@ -670,8 +739,9 @@ namespace ArcaneArchive.Visuals.Editor
             Write("route diag: selected="+WorldMergeProgress.Selected+" cinders="+(cinders!=null)+" active="+(cinders!=null&&cinders.activeInHierarchy)+" playing="+(cinderParticles!=null&&cinderParticles.isPlaying)+" count="+(cinderParticles!=null?cinderParticles.particleCount:-1)+" path="+(cinderPath!=null?cinderPath.Length:0)+" dot="+cinderDot.ToString("F2")+" canInteract="+typeof(WorldMergePurifier).GetProperty("CanInteract",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(purifier));
             bool nearShelf=new Vector2(destination.x-player.transform.position.x,destination.z-player.transform.position.z).sqrMagnitude<2.25f;
             bool turnMarker=cinderParticles && cinderParticles.isPlaying && cinderParticles.particleCount>0 && cinderPath!=null && cinderPath.Length>1 && cinderDot<-.3f;
-            if(nearShelf) Write("Route ember trail hidden as designed: selected shelf is already within 1.5 m.");
-            else Check(turnMarker,"Selected shelf behind viewer shows a visible ember trail turn marker");
+            Check(!nearShelf && turnMarker,"A selected shelf behind the distant viewer has an active, populated route toward it");
+            yield return Aim(player,encounter.View,new Vector3(destination.x,.22f,destination.z));
+            yield return Wait(.3f);
             Screenshot("06b-route");
             yield return Wait(.2);
             var shelf = WorldMergeProgress.Config.shelves[0];

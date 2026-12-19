@@ -1,0 +1,109 @@
+Synthetic Unity Input System keyboard and mouse; no direct game callbacks.
+EDITOR ERROR ArgumentOutOfRangeException: Index was out of range. Must be non-negative and less than the size of the collection.
+Parameter name: index
+System.Collections.Generic.List`1[T].get_Item (System.Int32 index) (at <4ac0ee785b7843ea944af6fc649f4ee5>:0)
+UnityEditor.Search.SearchDatabase+<EnumerateAll>d__83.MoveNext () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:453)
+System.Linq.Enumerable.TryGetFirst[TSource] (System.Collections.Generic.IEnumerable`1[T] source, System.Boolean& found) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+System.Linq.Enumerable.First[TSource] (System.Collections.Generic.IEnumerable`1[T] source) (at <5eca27bd76e34b3f8e153e23d18e4c9d>:0)
+UnityEditor.Search.SearchDatabase.GetDefaultSearchDatabase () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/Indexing/SearchDatabase.cs:428)
+UnityEditor.Search.SearchInit.IndexationOnStartup () (at /Users/bokken/build/output/unity/unity/Modules/QuickSearch/Editor/SearchInit.cs:109)
+UnityEditor.EditorApplication.Internal_CallDelayFunctions () (at /Users/bokken/build/output/unity/unity/Editor/Mono/EditorApplication.cs:407)
+
+POINTER click Return to the Library at (300.08, 352.88)
+PASS Recovered visit remains freely explorable after invitation.
+FIXTURE positioned at interaction collider: Search terminal
+POINTER click Continue Paper Bridge at (624.50, 424.98)
+PASS Fourth TXT opens one actual gallery.
+LIMITATION: TMP did not receive synthetic text events; setting synthetic fixture keyword to exercise search logic.
+PASS Body keyword filters titles to Paper Bridge.
+POINTER click 04 Paper Bridge at (624.50, 437.31)
+PASS Search result selects fourth TXT.
+FIXTURE positioned at interaction collider: 馆藏 04
+PASS Authored Paper Bridge page triggered the four-note cue.
+POINTER click Save at (877.78, 527.43)
+POINTER click Close at (731.69, 527.43)
+PASS Closing at shelf does not start finale.
+FIXTURE positioned at interaction collider: Lounge
+POINTER click Close at (731.69, 527.43)
+PASS No HUD over film
+PASS time 0.65 FOV 65.786
+audio tomorrow sample 20480 playing True
+PASS time 2.4 FOV 60.55937
+audio tomorrow sample 76458 playing True
+PASS time 4.9 FOV 50.4185
+audio tomorrow sample 157013 playing True
+PASS time 7.4 FOV 42
+audio tomorrow sample 236885 playing True
+PASS time 8.6 FOV 42
+audio tomorrow sample 275114 playing True
+PASS time 10.85 FOV 40
+audio tomorrow sample 347477 playing True
+PASS time 13 FOV 39
+audio tomorrow sample 415744 playing True
+PASS time 15.1 FOV 55
+audio tomorrow sample 483328 playing True
+PASS time 16 FOV 55
+audio tomorrow sample 512000 playing True
+PASS time 18.4 FOV 48
+audio tomorrow sample 589141 playing True
+PASS time 21.75 FOV 66
+audio tomorrow sample 696320 playing True
+PASS time 25 FOV 66
+PASS English verse two is on screen.
+audio tomorrow sample 800085 playing True
+PASS time 29.7 FOV 66
+PASS English verse three is on screen.
+audio tomorrow sample 950272 playing True
+PASS time 33.6 FOV 66
+audio tomorrow sample 1075200 playing True
+PASS time 36.6 FOV 42
+audio tomorrow sample 1171456 playing True
+PASS time 39.4 FOV 42
+PASS English farewell line is on screen.
+audio tomorrow sample 1260885 playing True
+PASS time 43 FOV 66
+PASS English title card is on screen.
+audio tomorrow sample 1376256 playing True
+PASS time 47 FOV 66
+PASS English free-exploration prompt is on screen.
+audio tomorrow sample 1503914 playing True
+PASS time 49.3 FOV 66
+audio tomorrow sample 0 playing False
+PASS Same completed story marked seen
+PASS Film and book camera cleaned up
+PASS IRIS stays beside the chair
+POINTER click Close at (731.69, 527.43)
+PASS No replay on reread
+PASS Can stand up
+POINTER click Main menu at (498.33, 187.83)
+POINTER click Return to the Library at (300.08, 352.88)
+PASS Return to library remembers farewell
+FIXTURE second completed test slot for skip.
+POINTER click Return to the Library at (300.08, 352.88)
+PASS Recovered visit remains freely explorable after invitation.
+FIXTURE positioned at interaction collider: Search terminal
+POINTER click Continue Paper Bridge at (624.50, 404.11)
+PASS Fourth TXT opens one actual gallery.
+LIMITATION: TMP did not receive synthetic text events; setting synthetic fixture keyword to exercise search logic.
+PASS Body keyword filters titles to Paper Bridge.
+POINTER click 04 Paper Bridge at (624.50, 437.31)
+PASS Search result selects fourth TXT.
+FIXTURE positioned at interaction collider: 馆藏 04
+PASS Authored Paper Bridge page triggered the four-note cue.
+POINTER click Close at (731.69, 527.43)
+PASS Closing at shelf does not start finale.
+FIXTURE positioned at interaction collider: Lounge
+POINTER click Close at (731.69, 527.43)
+PASS No HUD over film
+POINTER click Skip at (1171.21, 34.15)
+PASS Same completed story marked seen
+PASS Film and book camera cleaned up
+PASS IRIS stays beside the chair
+POINTER click Close at (731.69, 527.43)
+PASS No replay on reread
+PASS Can stand up
+POINTER click Main menu at (498.33, 208.69)
+POINTER click Return to the Library at (300.08, 352.88)
+PASS Return to library remembers farewell
+PASS First slot still complete after skip on second slot.
+RESULT PASS gameErrors=0 editorErrors=1 frames=0

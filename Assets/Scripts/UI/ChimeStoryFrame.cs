@@ -51,17 +51,17 @@ namespace ArcaneArchive.UI
         static readonly (string left,string right)[][] Scenes={
             new[]{("clock","tower"),("anchors","quake"),("face","hall"),("signal","chief")},
             new[]{("face","door"),("signal","keeper"),("note","signal"),("signal","one"),("face","quill")},
-            new[]{("anchors","seal"),("signal","lever"),("quill","seal")},
-            new[]{("dawn","shelf"),("two","saved"),("clock","tower")},
-            new[]{("door","lich"),("signal","door")},
+            new[]{("anchors","anchorWell"),("signal","lever"),("quill","burnedManual")},
+            new[]{("dawn","dawnDesk"),("two","saved"),("clock","home")},
+            new[]{("door","anchorWell"),("signal","door")},
             new[]{("anchors","lich"),("clock","signal"),("quill","one")},
             new[]{("one","chief"),("signal","dark"),("face","door"),("signal","keeper")},
-            new[]{("note","reports"),("clock","warden"),("signal","reports"),("face","lever")},
+            new[]{("note","repeatedRecord"),("clock","warden"),("signal","repeatedRecord"),("face","lever")},
             new[]{("note","warden"),("signal","quake")},
-            new[]{("door","lever"),("clock","pull"),("signal","chief"),("face","lever"),("note","keeper"),("quill","reports"),("signal","keeper"),("face","door")},
-            new[]{("quill","seal"),("clock","knight"),("signal","keeper"),("one","door"),("signal","knight")},
+            new[]{("door","lever"),("clock","pull"),("signal","chief"),("face","lever"),("note","keeper"),("quill","reports"),("signal","keeper"),("face","gateRelay")},
+            new[]{("quill","coreDais"),("clock","knight"),("signal","coreDanger"),("one","door"),("signal","knight")},
             new[]{("signal","tower"),("face","hall"),("clock","lever"),("signal","chief"),("one","door")},
-            new[]{("face","open"),("note","saved"),("signal","open"),("bridge","saved"),("quill","note"),("face","seal"),("quill","open")}
+            new[]{("face","open"),("note","saved"),("signal","open"),("bridge","saved"),("quill","lastStroke"),("face","ledgerSigned"),("quill","gateRelay")}
         };
         static (string left,string right) Shot(CampaignDefinition story,CampaignDefinition.ComicPanel p)
         {

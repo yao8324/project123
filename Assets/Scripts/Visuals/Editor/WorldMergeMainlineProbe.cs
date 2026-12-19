@@ -70,7 +70,7 @@ namespace ArcaneArchive.Visuals.Editor
             if (!SessionState.GetBool(KeyName, false) || state != PlayModeStateChange.EnteredPlayMode) return;
             Lines.Clear();
             Errors.Clear();
-            deadline = EditorApplication.timeSinceStartup + 300;
+            deadline = EditorApplication.timeSinceStartup + 390;
             Stack.Clear();
             Stack.Push(Cold == null || Cold == "0" ? Review() : CheckCold());
             Application.logMessageReceived += OnLog;
@@ -234,9 +234,19 @@ namespace ArcaneArchive.Visuals.Editor
                 yield return Until(()=>pen.GetComponent<CanvasGroup>().alpha>.95f,"Knock insert appears after speech",25);
                 yield return Shot(tag+"_pen",.2f);
             }
-            for (int page = 0; page < 20 && FindButton(B("下一格","Next")); page++)
+            for (int page = 0; page < 20; page++)
             {
-                FindButton(B("下一格","Next")).onClick.Invoke();
+                var image=GameObject.Find("Comic page illustration")?.GetComponent<RawImage>();
+                if (image)
+                {
+                    Check(image.texture,tag+" page "+(page+1)+" has its imported panel texture");
+                    Log("  Panel="+image.texture.name);
+                    if (new[]{"anchorWell","burnedManual","repeatedRecord","gateRelay","coreDais","coreDanger","lastStroke","ledgerSigned","dawnDesk"}.Contains(image.texture.name))
+                        yield return Shot("plate-"+tag+"-"+(page+1)+"-"+image.texture.name,.12f);
+                }
+                Button next=FindButton(B("下一格","Next"));
+                if (!next) break;
+                next.onClick.Invoke();
                 yield return WaitReal(.15f);
             }
             string label = live.ContinueLabel;
@@ -293,6 +303,65 @@ namespace ArcaneArchive.Visuals.Editor
             Log("Simulated pause click "+chapter+" at "+point);
         }
 
+        // A live ordinary-input trial before the route's explicit F6 shortcut. No health or AI mutation.
+        private static IEnumerator TrialSoulbinder(SoulbinderLevel level)
+        {
+            yield return Until(()=>level.Model.Phase==EncounterPhase.Combat,"normal first battle begins",15);
+            Vector3 before=level.player.transform.position;
+            Keys(Key.W);yield return WaitReal(.5f);Keys();yield return WaitReal(.2f);
+            Check(Vector3.Distance(before,level.player.transform.position)>.4f,"W moves the player in the live arena");
+            // Place next to the active boss for a repeatable real sword-contact test.
+            Vector3 feet=level.boss.position+Vector3.back*2.45f+Vector3.up*.1f;
+            Check(level.player.TryReturnToSpawn(feet,Quaternion.identity),"Combat contact fixture is on free floor");
+            yield return WaitReal(.4f);
+            float health=level.Model.BossHealth;
+            var mouse=InputSystem.AddDevice<Mouse>("NormalCombatProbeMouse");
+            try
+            {
+                for(int attack=0;attack<3 && level.Model.BossHealth>=health;attack++)
+                {
+                    InputSystem.QueueStateEvent(mouse,new MouseState().WithButton(MouseButton.Left,true));
+                    yield return WaitReal(.2f);
+                    InputSystem.QueueStateEvent(mouse,new MouseState());
+                    yield return WaitReal(.65f);
+                }
+                Check(level.Model.BossHealth<health,"Actual left mouse sword input reduces boss HP from "+health+" to "+level.Model.BossHealth);
+                yield return Shot("normal-first-hit");
+                yield return Press(Key.Escape);
+                Check(level.Paused,"Escape opens the first arena pause");
+                float clock=level.Model.Time;
+                yield return WaitReal(.6f);
+                Check(level.Model.Time==clock,"Pause stops the first arena combat clock");
+                yield return Press(Key.Escape);
+                Check(!level.Paused,"Escape resumes active first arena");
+                float playerHealth=level.Model.PlayerHealth;
+                double end=Time.realtimeSinceStartupAsDouble+35;
+                while(level.Model.Phase==EncounterPhase.Combat && Time.realtimeSinceStartupAsDouble<end)
+                    yield return null;
+                Log("Ordinary-input trial: player HP "+playerHealth+" -> "+level.Model.PlayerHealth+", phase "+level.Model.Phase);
+                if(level.Model.Phase==EncounterPhase.Lost)
+                {
+                    yield return WaitReal(.4f);
+                    yield return Shot("normal-first-defeat");
+                    yield return Press(Key.Enter);
+                    yield return Until(()=>level.Model.Phase==EncounterPhase.Intro || level.Model.Phase==EncounterPhase.Combat,"retry from ordinary defeat",8);
+                    Check(level.Model.PlayerHealth==100 && level.Model.AnchorHealth.All(h=>h==EncounterModel.AnchorMaxHealth),"Retry restores the player and all three anchors");
+                    yield return Shot("normal-first-retry");
+                }
+                else Check(level.Model.PlayerHealth<playerHealth,"Live enemy AI inflicts player damage");
+            }
+            finally { InputSystem.RemoveDevice(mouse); }
+        }
+
+        private static IEnumerator OpenNorthConsole(SoulbinderLevel level)
+        {
+            yield return Until(()=>level && level.Model.Phase==EncounterPhase.Won && !level.DefeatPlaying,"Won arena available",20);
+            Vector3 feet=level.console.position-Vector3.forward*2.15f;feet.y=.12f;
+            Check(level.player.TryReturnToSpawn(feet,Quaternion.identity),"Fixture approaches the physical north console");
+            yield return WaitReal(.35f);yield return Press(Key.E);
+            yield return Until(()=>level.ConsoleOpen,"North console E did not open",8);
+        }
+
         private static IEnumerator CheckCold()
         {
             inputScope = new BossTestInputScope();
@@ -312,8 +381,9 @@ namespace ArcaneArchive.Visuals.Editor
             }
             yield return Until(()=>campaign.ShowingStory,"briefing",20);
             yield return AdvanceStory(campaign,"cold-briefing");
-            yield return Until(()=>Object.FindFirstObjectByType<SoulbinderLevel>()?.ConsoleOpen==true,"cold console",25);
+            yield return Until(()=>Object.FindFirstObjectByType<SoulbinderLevel>()?.Started==true,"cold soulbinder",25);
             var level=Object.FindFirstObjectByType<SoulbinderLevel>();
+            yield return OpenNorthConsole(level);
             Check(SoulbinderCampaignBridge.SequentialStory && !level.boss.gameObject.activeSelf,"restored story console without reviving the boss");
             if(Cold=="1"){
                 Check(level.Record.decision=="Pending","pending decision preserved");
@@ -397,7 +467,15 @@ namespace ArcaneArchive.Visuals.Editor
             Log("after handoff: mainLine=" + campaign.MainLineRun + " sequential=" + campaign.Sequential +
                 " chapter=" + campaign.ChapterIndex + " story=" + campaign.StoryTitle + " pollution=" + WorldMergeProgress.Pollution);
             yield return WaitReal(0.8f);
-
+            yield return Until(()=>!campaign.CinematicPlaying && FindButton(B("下一格","Next")),"First comic ready",25);
+            FindButton(B("下一格","Next")).onClick.Invoke();yield return WaitReal(.25f);
+            Check(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text=="2 / 4"),"Comic advanced to its second page");
+            yield return Press(Key.Escape);yield return Until(()=>FindButton(B("设置","Settings")),"Comic pause available");
+            FindButton(B("设置","Settings")).onClick.Invoke();yield return WaitReal(.35f);yield return Press(Key.Escape);
+            yield return Until(()=>FindButton(B("继续","Continue")),"Settings returns to story pause");
+            FindButton(B("继续","Continue")).onClick.Invoke();yield return WaitReal(.25f);
+            Check(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t=>t.text=="2 / 4"),"Comic pause restores the same page");
+            yield return Shot("m2a-comic-restored");
             yield return AdvanceStory(campaign, "m2_prologue");
             // Prologue -> archive relay station inside the hall.
             yield return Until(() => campaign.FieldActive, "archive station appears", 10f);
@@ -408,7 +486,9 @@ namespace ArcaneArchive.Visuals.Editor
                 Log("ART PREVIEW ONLY - no combat or ending checks");
                 yield break;
             }
-            yield return AdvanceStory(campaign, "m5_manual");         // Manual -> chapter 1 briefing (cinematic)
+            yield return AdvanceStory(campaign, "m5_manual");         // Manual -> physical well station
+            yield return Until(()=>campaign.FieldActive,"Well station appears",10);
+            yield return PressRelayAndCheck(campaign,player,"m5_well",100);
             yield return AdvanceStory(campaign, "m5b_briefing");      // Briefing -> Soulbinder external scene
             Log("chapter 1 started: pollution=" + WorldMergeProgress.Pollution);
 
@@ -438,11 +518,14 @@ namespace ArcaneArchive.Visuals.Editor
             // Preserve the active story slot checkpoint path.
             yield return WaitReal(1.2f);
             yield return Shot("m6_ch1_soulbinder");
+            if(Environment.GetEnvironmentVariable("CHIME_NORMAL_TRIAL")=="1") yield return TrialSoulbinder(level);
             yield return SkipInput(1);
             double skipEnd = Time.realtimeSinceStartupAsDouble + 6;
             while (level && !level.DefeatPlaying && !level.ConsoleOpen && Time.realtimeSinceStartupAsDouble < skipEnd) yield return null;
             Log("soulbinder skip: defeatPlaying=" + level.DefeatPlaying + " console=" + level.ConsoleOpen + " defeat=" + level.Model.Phase);
-            yield return Until(() => level != null && level.ConsoleOpen, "Soulbinder skip reaches the soul console", 25f);
+            yield return Until(() => level != null && level.Model.Phase==EncounterPhase.Won && !level.DefeatPlaying, "Soulbinder victory settles", 25f);
+            Check(!level.ConsoleOpen,"Skipping the fight preserves the physical console interaction.");
+            yield return OpenNorthConsole(level);
             yield return Shot("m7_ch1_console");
             if(Cold=="0"){
                 Check(level.Record.decision=="Pending" && level.SaveError==null,"pending victory persisted");
@@ -493,6 +576,11 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => encounter.IsActive, "chapter 2 encounter begins", 20f);
             yield return WaitReal(1.4f);
             yield return Shot("m12_ch2_combat");
+            yield return Press(Key.Escape);yield return Until(()=>FindButton(B("设置","Settings")),"Combat pause menu");
+            FindButton(B("设置","Settings")).onClick.Invoke();yield return WaitReal(.35f);
+            yield return Press(Key.F6);Check(!encounter.FightSkipped && !encounter.IsFinished,"F6 cannot bypass the battle from Settings");
+            yield return Press(Key.Escape);yield return WaitReal(.3f);
+            yield return Press(Key.Escape);yield return WaitReal(.35f);
             yield return SkipInput(2);
             yield return Until(() => encounter.FightSkipped && encounter.CurrentState == BossEncounter.State.Won,
                 "chapter 2 fight skips to victory", 20f);
@@ -566,6 +654,15 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Shot("m24_recovered_prompt", 0.2f);
             yield return WaitReal(6f);
             Check(!FindButton(B("接续《纸桥》","Continue Paper Bridge")), "Recovered library waits for player invitation");
+            var visitor = Object.FindFirstObjectByType<FirstPersonController>();
+            var visitorScreen = Object.FindFirstObjectByType<MemoryLibraryScreen>();
+            var terminal = (Collider)typeof(MemoryLibraryScreen).GetField("terminal", Private).GetValue(visitorScreen);
+            Vector3 registerCenter = terminal.bounds.center;
+            Vector3 feet = registerCenter + Vector3.back * 1.25f;
+            feet.y = terminal.bounds.min.y - 1f;
+            Vector3 facing = registerCenter - feet; facing.y = 0;
+            Check(visitor.TryReturnToSpawn(feet, Quaternion.LookRotation(facing)), "Fixture approaches physical visitor registration desk");
+            yield return WaitReal(.4f);
             yield return Press(Key.E);
             yield return Until(() => FindButton(B("接续《纸桥》","Continue Paper Bridge")) != null, "recovered library entrance panel", 12f);
             yield return WaitReal(0.4f);

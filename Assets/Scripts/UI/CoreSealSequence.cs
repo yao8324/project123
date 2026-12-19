@@ -14,6 +14,7 @@ namespace ArcaneArchive.UI
     public sealed class CoreSealSequence : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         private static CoreSealSequence active;
+        public static bool IsActive => active;
         private readonly Vector2[] route = { new(-290, -68), new(-205, 45), new(-98, 85), new(12, -55), new(135, 32), new(280, -68) };
         private readonly List<Image> traces = new();
         private readonly List<AudioSource> pausedSources = new();

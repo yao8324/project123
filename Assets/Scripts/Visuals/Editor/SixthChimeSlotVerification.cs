@@ -102,16 +102,54 @@ namespace ArcaneArchive.Visuals.Editor
                 File.WriteAllText(corrupt,invalid);
                 Check(StorySlots.All().Count==1 && File.ReadAllText(corrupt)==invalid,"Unreadable record isolated without rewriting");
             }
-            string healthy=Path.Combine(root,"Stories",first.id,"story.json");
-            string previous=File.ReadAllText(healthy);
-            bool refused=false;
-            using(var locked=File.Open(healthy,FileMode.Open,FileAccess.Read,FileShare.None))
+            if(Application.platform==RuntimePlatform.WindowsEditor)
             {
-                try { StorySlots.Record(StoryCheckpoint.Ending,2,true); }
-                catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { refused=true; }
+                string healthy=Path.Combine(root,"Stories",first.id,"story.json");
+                string previous=File.ReadAllText(healthy);
+                bool refused=false;
+                using(var locked=File.Open(healthy,FileMode.Open,FileAccess.Read,FileShare.None))
+                {
+                    try { StorySlots.Record(StoryCheckpoint.Ending,2,true); }
+                    catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { refused=true; }
+                }
+                Check(refused && File.ReadAllText(healthy)==previous && StorySlots.Running.checkpoint==StoryCheckpoint.RelayStory,
+                    "Locked Windows save retains previous disk and running checkpoint");
             }
-            Check(refused && File.ReadAllText(healthy)==previous && StorySlots.Running.checkpoint==StoryCheckpoint.RelayStory,
-                "Locked Windows save retains previous disk and running checkpoint");
+            else File.AppendAllText(result,"SKIP Windows file-sharing lock semantics; deterministic atomic write injection follows.\n");
+            var previousCheckpoint=StorySlots.Running.checkpoint;
+            string currentPath=Path.Combine(StorySlots.RunRoot,"story.json");
+            string oldContents=File.ReadAllText(currentPath);
+            StorySlots.SetWriteFailureForTest(true);
+            try
+            {
+                Check(!StorySlots.TryRecord(StoryCheckpoint.Aftermath,1,true) && StorySlots.Running.checkpoint==previousCheckpoint && !string.IsNullOrEmpty(StorySlots.WriteError),"Injected checkpoint failure leaves the running durable state and exposes a retry.");
+                Check(File.ReadAllText(currentPath)==oldContents && !StorySlots.Flush(),"Failed write and repeated retry preserve previous disk bytes.");
+            }
+            finally { StorySlots.SetWriteFailureForTest(false); }
+            Check(StorySlots.Flush() && StorySlots.Selected.checkpoint==StoryCheckpoint.Aftermath,"Retry persists the pending checkpoint exactly once.");
+            File.WriteAllText(Path.Combine(root,"Stories","selected-slot.txt"),"invalid-id");
+            Check(StorySlots.Selected==null && !string.IsNullOrEmpty(StorySlots.ReadError) && StorySlots.All().Count==1 && StorySlots.UnreadableCount==1,"Invalid selection and malformed slot preserve the remaining healthy slot.");
+            Check(StorySlots.TrySelect(first.id) && StorySlots.Selected.checkpoint==StoryCheckpoint.Aftermath,"A valid slot can be selected after recovery.");
+            StorySlots.Record(StoryCheckpoint.Ending,2,true);
+            WorldMergeProgress.Load(null);
+            WorldMergeProgress.MarkRepair(0); WorldMergeProgress.MarkRepair(1); WorldMergeProgress.MarkRepair(2);
+            Check(WorldMergeProgress.Pollution==10,"Before signature pollution remains ten.");
+            StorySlots.SetWriteFailureForTest(true);
+            try
+            {
+                Check(!WorldMergeProgress.CommitEnding(2,true) && WorldMergeProgress.Pollution==10 && StorySlots.Selected.checkpoint==StoryCheckpoint.Ending,"Failed final checkpoint rolls back pollution and retains unsigned ending.");
+                WorldMergeProgress.ReloadFromDisk();
+                Check(WorldMergeProgress.Pollution==10,"Cold progress after failed signature remains ten.");
+            }
+            finally { StorySlots.SetWriteFailureForTest(false); }
+            Check(WorldMergeProgress.CommitEnding(2,true) && WorldMergeProgress.Pollution==0 && StorySlots.Selected.checkpoint==StoryCheckpoint.Complete,"Successful retry commits zero and completed story.");
+            WorldMergeProgress.ReloadFromDisk();
+            Check(WorldMergeProgress.Pollution==0,"Completed story reload keeps final seal.");
+            StorySlots.Create();
+            Directory.CreateDirectory(Path.GetDirectoryName(WorldMergeProgress.SaveFilePath));
+            File.WriteAllText(WorldMergeProgress.SaveFilePath,"{broken progress");
+            WorldMergeProgress.Load(null);
+            Check(!WorldMergeProgress.Collect(0) && File.ReadAllText(WorldMergeProgress.SaveFilePath)=="{broken progress","Unreadable progress rejects writes and preserves source bytes.");
             File.AppendAllText(result, "RESULT PASS (checkpoint and isolation logic)\n");
         }
     }

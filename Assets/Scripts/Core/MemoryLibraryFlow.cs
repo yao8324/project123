@@ -59,13 +59,17 @@ namespace ArcaneArchive.Core
             SceneManager.LoadScene(Bedroom);
         }
 
-        public static void ReturnToMenu()
+        public static void ReturnToMenu() => TryReturnToMenu();
+
+        public static bool TryReturnToMenu()
         {
+            if(!StorySlots.Flush()) return false;
             StorySlots.EndRun();
             enteredFromBedroom = false;
             enteredFromMenu = false;
             arrival = Arrival.None;
             SceneManager.LoadScene(Menu);
+            return true;
         }
 
         // Shared handoff for a natural opening finish and every skip: both enter the same campaign start.

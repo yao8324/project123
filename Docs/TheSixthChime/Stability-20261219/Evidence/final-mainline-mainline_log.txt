@@ -1,0 +1,210 @@
+Partial F6 integration probe with position fixtures and UI callbacks, english=True, isolated profile: /Users/jack/Desktop/虚拟环境团队/CloudMemoryLibrary/Logs/TheSixthChime/stability-20261219/profiles/mainline-en-final-retest
+keyboard added=WorldMergeMainlineProbeKeyboard current=WorldMergeMainlineProbeKeyboard
+scene=MemoryLibraryMenu pollution(start)=100 save=/Users/jack/Desktop/虚拟环境团队/CloudMemoryLibrary/Logs/TheSixthChime/stability-20261219/profiles/mainline-en-final-retest/WorldMerge/purify-progress.json saveExists=False
+PASS  Main menu scene opens
+PASS  Fresh save starts at pollution 100
+PASS  Main menu exposes the single primary button 开始游戏
+PASS  Opening director owns the screen
+Opening skipped through real input
+PASS  Opening handoff starts the sequential main line at chapter 1
+PASS  Main line starts with pollution 100
+after handoff: mainLine=True sequential=True chapter=0 story=Watchtower Records · The Night of the Disaster pollution=100
+PASS  Comic advanced to its second page
+PASS  Comic pause restores the same page
+PASS  m2_prologue page 1 has its imported panel texture
+  Panel=quake
+PASS  m2_prologue page 2 has its imported panel texture
+  Panel=hall
+PASS  m2_prologue page 3 has its imported panel texture
+  Panel=chief
+m2_prologue: story=[Watchtower Records · The Night of the Disaster] continue=[Enter the Watchtower] button=[Enter the Watchtower]
+PASS  m2_prologue has a visible, usable story button
+m2_prologue: after click showing=False cinematic=False field=True chapter=0 story=[Watchtower Records · The Night of the Disaster] error=[]
+  station at (0.00, 0.02, 3.75) feet (0.00, 0.05, 5.00) placed=True
+  fieldActive=True objective=Inspect the manual on the desk player=(0.00, 0.07, 5.00)
+m3_archive: pollution=100 expected=100 story=The Third Knock repairs=False/False/False
+PASS  m3_archive lowers pollution to 100
+PASS  m4_archive_panel page 1 has its imported panel texture
+  Panel=door
+PASS  m4_archive_panel page 2 has its imported panel texture
+  Panel=keeper
+PASS  m4_archive_panel page 3 has its imported panel texture
+  Panel=signal
+PASS  m4_archive_panel page 4 has its imported panel texture
+  Panel=one
+PASS  m4_archive_panel page 5 has its imported panel texture
+  Panel=quill
+m4_archive_panel: story=[The Third Knock] continue=[Read the manual] button=[Read the manual]
+PASS  m4_archive_panel has a visible, usable story button
+m4_archive_panel: after click showing=True cinematic=False field=False chapter=0 story=[First Seal Maintenance Manual] error=[]
+PASS  m5_manual page 1 has its imported panel texture
+  Panel=anchorWell
+PASS  m5_manual page 2 has its imported panel texture
+  Panel=lever
+PASS  m5_manual page 3 has its imported panel texture
+  Panel=burnedManual
+m5_manual: story=[First Seal Maintenance Manual] continue=[Enter the Well] button=[Enter the Well]
+PASS  m5_manual has a visible, usable story button
+m5_manual: after click showing=False cinematic=False field=True chapter=0 story=[First Seal Maintenance Manual] error=[]
+  station at (-2.40, 0.02, 5.45) feet (-1.51, 0.05, 6.32) placed=True
+  fieldActive=True objective=Inspect the well player=(-1.51, 0.07, 6.32)
+m5_well: pollution=100 expected=100 story=Chapter I · The Call from the Well repairs=False/False/False
+PASS  m5_well lowers pollution to 100
+PASS  m5b_briefing page 1 has its imported panel texture
+  Panel=anchorWell
+PASS  m5b_briefing page 2 has its imported panel texture
+  Panel=door
+m5b_briefing: story=[Chapter I · The Call from the Well] continue=[Continue] button=[Continue]
+PASS  m5b_briefing has a visible, usable story button
+chapter 1 started: pollution=100
+  waiting soulbinder: scene=IMMonster_ThreeBoss_Book bridge=True/True level=False started=False campaign=False
+soulbinder loaded: started=True automated=False
+PASS  W moves the player in the live arena
+PASS  Combat contact fixture is on free floor
+PASS  Actual left mouse sword input reduces boss HP from 1800 to 1770
+PASS  Escape opens the first arena pause
+PASS  Pause stops the first arena combat clock
+PASS  Escape resumes active first arena
+Ordinary-input trial: player HP 100 -> 0, phase Lost
+PASS  Retry restores the player and all three anchors
+soulbinder skip: defeatPlaying=True console=False defeat=Won
+PASS  Skipping the fight preserves the physical console interaction.
+PASS  Fixture approaches the physical north console
+PASS  Contract choice records exactly one future assistance entitlement
+chapter 1 aftermath: victories=1 pollution=100 story=[Chapter I · The Call from the Well · Aftermath]
+PASS  m8b_ch1_aftermath_continue page 1 has its imported panel texture
+  Panel=lich
+PASS  m8b_ch1_aftermath_continue page 2 has its imported panel texture
+  Panel=signal
+PASS  m8b_ch1_aftermath_continue page 3 has its imported panel texture
+  Panel=one
+m8b_ch1_aftermath_continue: story=[Chapter I · The Call from the Well · Aftermath] continue=[Collect the field record] button=[Collect the field record]
+PASS  m8b_ch1_aftermath_continue has a visible, usable story button
+m8b_ch1_aftermath_continue: after click showing=False cinematic=False field=False chapter=0 story=[Chapter I · The Call from the Well · Aftermath] error=[]
+PASS  Chapter 1 aftermath opens archive exploration
+PASS  Fixture positions player at field-record circle
+PASS  Confirmation manifests a carried field record
+PASS  Fixture positions player at archive stand
+PASS  Field record sealed and ward awarded
+  station at (-2.40, 0.02, 5.45) feet (-1.51, 0.05, 6.32) placed=True
+  fieldActive=True objective=Outer Ring Relay player=(-1.51, 0.07, 6.32)
+m10_repair1: pollution=70 expected=70 story=Outer Ring Connected repairs=True/False/False
+PASS  m10_repair1 lowers pollution to 70
+PASS  m10b_outer_relay page 1 has its imported panel texture
+  Panel=chief
+PASS  m10b_outer_relay page 2 has its imported panel texture
+  Panel=dark
+PASS  m10b_outer_relay page 3 has its imported panel texture
+  Panel=door
+PASS  m10b_outer_relay page 4 has its imported panel texture
+  Panel=keeper
+m10b_outer_relay: story=[Outer Ring Connected] continue=[Go to the next rift] button=[Go to the next rift]
+PASS  m10b_outer_relay has a visible, usable story button
+m10b_outer_relay: after click showing=True cinematic=False field=False chapter=1 story=[Chapter II · Restart the Lock Ring] error=[]
+PASS  m11_ch2_briefing page 1 has its imported panel texture
+  Panel=repeatedRecord
+PASS  m11_ch2_briefing page 2 has its imported panel texture
+  Panel=warden
+PASS  m11_ch2_briefing page 3 has its imported panel texture
+  Panel=repeatedRecord
+PASS  m11_ch2_briefing page 4 has its imported panel texture
+  Panel=lever
+m11_ch2_briefing: story=[Chapter II · Restart the Lock Ring] continue=[Continue] button=[Continue]
+PASS  m11_ch2_briefing has a visible, usable story button
+m11_ch2_briefing: after click showing=False cinematic=False field=False chapter=1 story=[Chapter II · Restart the Lock Ring] error=[]
+PASS  F6 cannot bypass the battle from Settings
+PASS  No chapter menu or skip on defeat
+PASS  Retry reactivates battle 2
+PASS  Chapter 2 directly enters aftermath without results
+chapter 2 aftermath: victories=2 pollution=70 story=[Chapter II · Restart the Lock Ring · Aftermath]
+PASS  m14_ch2_aftermath page 1 has its imported panel texture
+  Panel=warden
+PASS  m14_ch2_aftermath page 2 has its imported panel texture
+  Panel=quake
+m14_ch2_aftermath: story=[Chapter II · Restart the Lock Ring · Aftermath] continue=[Repair the relay] button=[Repair the relay]
+PASS  m14_ch2_aftermath has a visible, usable story button
+m14_ch2_aftermath: after click showing=False cinematic=False field=True chapter=1 story=[Chapter II · Restart the Lock Ring · Aftermath] error=[]
+  station at (2.40, 0.02, 5.45) feet (1.51, 0.05, 6.32) placed=True
+  fieldActive=True objective=Inner Ring Relay player=(1.51, 0.07, 6.32)
+m15_repair2: pollution=40 expected=40 story=The Handle repairs=True/True/False
+PASS  m15_repair2 lowers pollution to 40
+PASS  m15b_ch2_relay page 1 has its imported panel texture
+  Panel=lever
+PASS  m15b_ch2_relay page 2 has its imported panel texture
+  Panel=pull
+PASS  m15b_ch2_relay page 3 has its imported panel texture
+  Panel=chief
+PASS  m15b_ch2_relay page 4 has its imported panel texture
+  Panel=lever
+PASS  m15b_ch2_relay page 5 has its imported panel texture
+  Panel=keeper
+PASS  m15b_ch2_relay page 6 has its imported panel texture
+  Panel=reports
+PASS  m15b_ch2_relay page 7 has its imported panel texture
+  Panel=keeper
+PASS  m15b_ch2_relay page 8 has its imported panel texture
+  Panel=gateRelay
+m15b_ch2_relay: story=[The Handle] continue=[Go to the next rift] button=[Go to the next rift]
+PASS  m15b_ch2_relay has a visible, usable story button
+m15b_ch2_relay: after click showing=True cinematic=False field=False chapter=2 story=[Chapter III · Hold the Core] error=[]
+PASS  m16_ch3_briefing page 1 has its imported panel texture
+  Panel=coreDais
+PASS  m16_ch3_briefing page 2 has its imported panel texture
+  Panel=knight
+PASS  m16_ch3_briefing page 3 has its imported panel texture
+  Panel=coreDanger
+PASS  m16_ch3_briefing page 4 has its imported panel texture
+  Panel=door
+PASS  m16_ch3_briefing page 5 has its imported panel texture
+  Panel=knight
+m16_ch3_briefing: story=[Chapter III · Hold the Core] continue=[Continue] button=[Continue]
+PASS  m16_ch3_briefing has a visible, usable story button
+m16_ch3_briefing: after click showing=True cinematic=True field=False chapter=2 story=[The Rift Avatar appears] error=[]
+PASS  No chapter menu or skip on defeat
+PASS  Retry reactivates battle 3
+PASS  Chapter 3 directly enters aftermath without results
+chapter 3 aftermath: victories=3 pollution=40 story=[Chapter III · Hold the Core · Aftermath]
+PASS  m18_ch3_aftermath page 1 has its imported panel texture
+  Panel=tower
+PASS  m18_ch3_aftermath page 2 has its imported panel texture
+  Panel=hall
+PASS  m18_ch3_aftermath page 3 has its imported panel texture
+  Panel=lever
+PASS  m18_ch3_aftermath page 4 has its imported panel texture
+  Panel=chief
+PASS  m18_ch3_aftermath page 5 has its imported panel texture
+  Panel=door
+m18_ch3_aftermath: story=[Chapter III · Hold the Core · Aftermath] continue=[Repair the relay] button=[Repair the relay]
+PASS  m18_ch3_aftermath has a visible, usable story button
+m18_ch3_aftermath: after click showing=False cinematic=False field=True chapter=2 story=[Chapter III · Hold the Core · Aftermath] error=[]
+  station at (0.00, 0.02, 3.55) feet (0.00, 0.05, 4.80) placed=True
+  fieldActive=True objective=Core Register player=(0.00, 0.07, 4.80)
+repair 3: pollution=10 repairs=True
+PASS  Third repair lowers pollution to 10
+PASS  m19b_repair3_relay page 1 has its imported panel texture
+  Panel=open
+PASS  m19b_repair3_relay page 2 has its imported panel texture
+  Panel=saved
+PASS  m19b_repair3_relay page 3 has its imported panel texture
+  Panel=open
+PASS  m19b_repair3_relay page 4 has its imported panel texture
+  Panel=lastStroke
+PASS  m19b_repair3_relay page 5 has its imported panel texture
+  Panel=ledgerSigned
+PASS  m19b_repair3_relay page 6 has its imported panel texture
+  Panel=gateRelay
+m19b_repair3_relay: story=[The Library Door Opens · Moments Earlier] continue=[Seal the core] button=[Seal the core]
+PASS  m19b_repair3_relay has a visible, usable story button
+m19b_repair3_relay: after click showing=True cinematic=False field=False chapter=2 story=[The Library Door Opens · Moments Earlier] error=[]
+ending panel: story=[Handover at 06:01] complete=True pollution=10
+ending: continueLabel=[Welcome the Dawn] button=True
+PASS  Ending has a visible, usable confirmation button
+rebirth started: pollution=0 finalSeal=True complete=True
+PASS  Final seal lowers pollution to 0
+PASS  Recovered library waits for player invitation
+PASS  Fixture approaches physical visitor registration desk
+recovered library: buttons=Browse samples,Settings,Continue Paper Bridge,Main menu,Resume visit,Less motion,Iris guide,My library,Read the repair report
+PASS  Recovered library shows the original entrance choices without clearing the collection
+PASS  Final pollution 0 is persisted on disk
+final: pollution=0 save={     "shelvesPurified": [         false,         false,         false     ],     "shardCollected": [         false,         false,         false     ],     "shardUsed": [         false,         false,         false     ],     "selected": -1,     "repair1": true,     "repair2": true,     "repair3": true,     "finalSeal": true }
+RESULT PASS

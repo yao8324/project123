@@ -27,10 +27,14 @@ namespace ArcaneArchive.Core
     public static class StorySlots
     {
         private static StorySlot running;
+        private static StorySlot pending;
         private static string practiceRoot;
         private static string Folder => Path.Combine(LibraryDataPaths.Root, "Stories");
         private static string SelectedPath => Path.Combine(Folder, "selected-slot.txt");
         public static string ReadError { get; private set; }
+        public static string WriteError { get; private set; }
+        public static int UnreadableCount { get; private set; }
+        public static string SaveFailureMessage => LibraryLanguage.L("保存失败。旧存档保留，请重试。", "Save failed. The previous checkpoint is retained. Try again.");
         public static StorySlot Running => running;
         public static string RunRoot => running != null ? Path.Combine(Folder, running.id) : practiceRoot ?? LibraryDataPaths.Root;
         public static string SelectedReportPath => Selected is StorySlot slot ? Path.Combine(Folder, slot.id, "Riftwatch", "seal-repair-report.txt") : Path.Combine(LibraryDataPaths.Root,"Riftwatch","seal-repair-report.txt");
@@ -56,8 +60,16 @@ namespace ArcaneArchive.Core
             Save(slot);
             Select(slot.id);
             running = slot;
+            pending = null;
+            WriteError = null;
             practiceRoot = null;
             return slot;
+        }
+
+        public static bool TryCreate(out StorySlot slot)
+        {
+            try { slot=Create(); return true; }
+            catch(Exception error) when(IsStorageError(error)) { WriteError=error.Message; slot=null; return false; }
         }
 
         public static bool ContinueSelected()
@@ -65,6 +77,7 @@ namespace ArcaneArchive.Core
             var slot = Selected;
             if (slot == null) return false;
             running = slot;
+            pending = null; WriteError = null;
             practiceRoot = null;
             return true;
         }
@@ -85,19 +98,27 @@ namespace ArcaneArchive.Core
             WriteAtomic(SelectedPath, id);
         }
 
+        public static bool TrySelect(string id)
+        {
+            try { Select(id); WriteError=null; return true; }
+            catch(Exception error) when(IsStorageError(error)) { WriteError=error.Message; return false; }
+        }
+
         public static IReadOnlyList<StorySlot> All()
         {
+            UnreadableCount=0;
             if (!Directory.Exists(Folder)) return Array.Empty<StorySlot>();
             var slots = new List<StorySlot>();
             string[] folders;
             try { folders = Directory.GetDirectories(Folder); }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-            { ReadError = error.Message; return slots; }
+            { ReadError = error.Message; UnreadableCount=1; return slots; }
             foreach (string directory in folders)
             {
                 try { slots.Add(Read(Path.GetFileName(directory))); }
                 catch (Exception error) when (error is InvalidDataException || error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
                 {
+                    UnreadableCount++;
                     // Keep corrupt directories available for recovery. Never guess their chapter from pollution.
                     Debug.LogWarning("[The Sixth Chime] Story slot cannot be read: " + Path.GetFileName(directory));
                 }
@@ -111,17 +132,47 @@ namespace ArcaneArchive.Core
             var next = new StorySlot { id = running.id, created = running.created, checkpoint = checkpoint, chapter = chapter, ward = ward };
             Save(next);
             running = next;
+            pending = null;
+            WriteError = null;
         }
+
+        // Live story actions can retry a failed atomic checkpoint without advancing the disk record.
+        public static bool TryRecord(StoryCheckpoint checkpoint, int chapter, bool ward)
+        {
+            if (running == null) return false;
+            if (running.checkpoint == StoryCheckpoint.Complete) return true;
+            pending=new StorySlot { id=running.id, created=running.created, checkpoint=checkpoint, chapter=chapter, ward=ward, farewellSeen=running.farewellSeen };
+            return Flush();
+        }
+
+        public static bool Flush()
+        {
+            if (pending == null) return true;
+            try
+            {
+                Save(pending);
+                running=pending; pending=null; WriteError=null;
+                return true;
+            }
+            catch(Exception error) when(IsStorageError(error))
+            {
+                WriteError=error.Message;
+                Debug.LogWarning("[The Sixth Chime] Story checkpoint not saved: " + error.GetType().Name);
+                return false;
+            }
+        }
+
+        private static bool IsStorageError(Exception error) => error is IOException || error is InvalidDataException || error is ArgumentException || error is UnauthorizedAccessException;
 
         public static void BeginPractice()
         {
-            running = null;
+            running = pending = null; WriteError = null;
             practiceRoot = Path.Combine(LibraryDataPaths.Root, "Practice", Guid.NewGuid().ToString("N"));
         }
 
         public static void EndRun()
         {
-            running = null;
+            running = pending = null; WriteError = null;
             practiceRoot = null;
         }
 
@@ -183,12 +234,24 @@ namespace ArcaneArchive.Core
             WriteAtomic(Path.Combine(directory, "story.json"), JsonUtility.ToJson(slot, true));
         }
 
+#if UNITY_EDITOR
+        private static bool failWriteForTest;
+        public static void SetWriteFailureForTest(bool enabled)
+        {
+            LibraryDataPaths.RequireIsolatedTestRoot();
+            failWriteForTest=enabled;
+        }
+#endif
+
         private static void WriteAtomic(string path, string contents)
         {
             string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
                 File.WriteAllText(temp, contents);
+#if UNITY_EDITOR
+                if(failWriteForTest && LibraryDataPaths.IsTest)throw new IOException("Injected isolated atomic write failure.");
+#endif
                 if (!File.Exists(path)) { File.Move(temp, path); return; }
                 // A scanner can momentarily hold the just-written checkpoint on Windows.
                 // Retry only while both files still exist. Never delete the previous slot.

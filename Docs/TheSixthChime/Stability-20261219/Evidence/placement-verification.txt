@@ -1,0 +1,11 @@
+PASS All 3655 count pairs / 204680 book assignments unique, format-correct, order independent and minimal.
+PASS 83 consecutive TXT additions: 0 existing addresses moved (previously 66).
+PASS 83 consecutive mixed-format additions including alphabetically earlier titles: 0 existing addresses moved.
+PASS Legacy four-book catalogue retains the old G01 T04 address.
+PASS Legacy read leaves original JSON unchanged.
+PASS Appending an earlier title fills G01 T01 without relocating G01 T04.
+PASS Versioned catalogue retains exact addresses after reload.
+PASS Duplicate import leaves addresses and saved bytes unchanged.
+PASS Capacity rejection names every overflow file and does not rewrite catalogue bytes.
+PASS Duplicate address in a versioned catalogue is rejected and original bytes retained.
+RESULT PASS
