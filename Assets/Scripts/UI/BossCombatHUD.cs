@@ -17,7 +17,7 @@ namespace ArcaneArchive.UI
         private TMP_Text staminaText;
         private ArcaneArchive.Player.PlayerMelee melee;
         private TMP_Text bossName, life, power, instruction, message,staminaStatus;
-        private Image bossFill, playerFill, hurt;
+        private Image bossFill, playerFill, hurt, hurtLeft, hurtRight;
         private Image entryFade, narrativeBackdrop;
         private TMP_Text narrative;
         private Sprite barSprite;
@@ -60,6 +60,8 @@ namespace ArcaneArchive.UI
                 if(melee && melee.loadout)skillBadges[i].Initialize(melee.loadout.skills[i],i+1,font,melee.loadout.skillTimerRing);
             }
             hurt = Box("HurtEdge", new Vector2(.5f, 0), new Vector2(0, 4), new Vector2(1280, 8), Color.clear);
+            hurtLeft=Box("Injury left",new Vector2(0,.5f),new Vector2(4,0),new Vector2(8,2000),Color.clear);
+            hurtRight=Box("Injury right",new Vector2(1,.5f),new Vector2(-4,0),new Vector2(8,2000),Color.clear);
             entryFade=Box("EntryFade",new Vector2(.5f,.5f),Vector2.zero,Vector2.zero,Color.black);
             var fadeRect=entryFade.rectTransform;fadeRect.anchorMin=Vector2.zero;fadeRect.anchorMax=Vector2.one;fadeRect.offsetMin=fadeRect.offsetMax=Vector2.zero;
         }
@@ -98,9 +100,18 @@ namespace ArcaneArchive.UI
             message.gameObject.SetActive(showHints);
             bool volley = encounter is ArcaneArchive.Soulbinder.SoulbinderLevel first && first.MagicCharging;
             if (volley) message.text = ArcaneArchive.Core.LibraryLanguage.L("魔法齐射 · 向侧面闪避","Magic volley · Dodge sideways");
-            instruction.gameObject.SetActive(showHints && !volley);
+            var opponent=encounter as BossEncounter;
+            bool phase=opponent && opponent.CurrentState==BossEncounter.State.PhaseBreak;
+            bool danger=volley || (opponent && opponent.CurrentState==BossEncounter.State.Telegraph);
+            message.color=phase?Gold:danger?new Color(1,.68f,.32f):Paper;
+            message.fontStyle=phase||danger?FontStyles.Bold:FontStyles.Normal;
+            float pulse=phase && !WorldMergeSettings.ReducedMotion?Mathf.Sin(encounter.BattleTime*5)*.035f+.055f:0;
+            message.transform.localScale=Vector3.one*(1+pulse);
+            bossFill.color=phase?new Color(1,.8f,.43f):Gold;
+            instruction.alpha=1-Mathf.SmoothStep(0,1,(encounter.BattleTime-11)/2);
+            instruction.gameObject.SetActive(showHints && !danger && !phase && instruction.alpha>0);
             if(!showHints && !(melee && melee.Exhausted) && !combat.GuardBroken)staminaStatus.text="";
-            hurt.color = new Color(.85f, .15f, .12f, Mathf.Clamp01(1 - (Time.unscaledTime - hurtAt) / .35f));
+            hurt.color = hurtLeft.color = hurtRight.color = new Color(.85f,.15f,.12f,.62f*Mathf.Clamp01(1-(Time.unscaledTime-hurtAt)/.42f));
         }
         public void Hurt() => hurtAt = Time.unscaledTime;
         public void Hide() { if (root) root.SetActive(false); }

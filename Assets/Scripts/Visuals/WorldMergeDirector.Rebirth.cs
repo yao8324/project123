@@ -54,7 +54,9 @@ namespace ArcaneArchive.Visuals
             float distort = settle * (reduced ? 0.10f : 0.5f);
             float split = settle * (reduced ? 0f : 0.35f);
             float tear = settle * (reduced ? 0f : 0.4f);
-            float brightness = Mathf.Lerp(0.95f, 1.04f, reveal);
+            float titleAlpha = Ease(config.rebirthTitleIn, config.rebirthTitleIn + 0.6f, t) *
+                               (1f - Ease(config.rebirthTitleOut - 0.8f, config.rebirthTitleOut, t));
+            float brightness = Mathf.Lerp(.95f, 1f, reveal) - .17f*titleAlpha;
             overlay.SetComposite(mix, 0f, distort, split, tear, 0f, 0f, brightness, 0f, 0.3f);
 
             if (!rebirthSweepStarted)
@@ -67,8 +69,6 @@ namespace ArcaneArchive.Visuals
                              (1f - Ease(duration - 0.9f, duration - 0.35f, t));
             overlay.SetSubtitle(text, new Color(.085f,.057f,.039f), subAlpha);
 
-            float titleAlpha = Ease(config.rebirthTitleIn, config.rebirthTitleIn + 0.6f, t) *
-                               (1f - Ease(config.rebirthTitleOut - 0.8f, config.rebirthTitleOut, t));
             overlay.SetTitle(config.GloriousTitle(english), titleAlpha, new Color(.95f,.68f,.24f), t-config.rebirthTitleIn, true);
 
             if (t >= duration)

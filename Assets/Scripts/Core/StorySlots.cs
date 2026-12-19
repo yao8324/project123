@@ -37,6 +37,7 @@ namespace ArcaneArchive.Core
         public static string SaveFailureMessage => LibraryLanguage.L("保存失败。旧存档保留，请重试。", "Save failed. The previous checkpoint is retained. Try again.");
         public static StorySlot Running => running;
         public static string RunRoot => running != null ? Path.Combine(Folder, running.id) : practiceRoot ?? LibraryDataPaths.Root;
+        internal static string SelectedRoot => Selected is StorySlot story ? Path.Combine(Folder,story.id) : null;
         public static string SelectedReportPath => Selected is StorySlot slot ? Path.Combine(Folder, slot.id, "Riftwatch", "seal-repair-report.txt") : Path.Combine(LibraryDataPaths.Root,"Riftwatch","seal-repair-report.txt");
 
         public static StorySlot Selected

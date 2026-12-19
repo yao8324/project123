@@ -127,6 +127,7 @@ namespace ArcaneArchive.Visuals
             BrightModel.localRotation = Quaternion.identity;
             BrightModel.localScale = Vector3.one;
             var daylightMaterial = Own(new Material(sunlit));
+            daylightMaterial.SetFloat("_Drift",ArcaneArchive.Core.WorldMergeSettings.ReducedMotion?0:1);
             daylightMaterial.SetTexture("_Daylight", daylight);
             daylightMaterial.SetTexture("_Sun", hallSun);
             daylightMaterial.SetTexture("_Atlas", atlas);

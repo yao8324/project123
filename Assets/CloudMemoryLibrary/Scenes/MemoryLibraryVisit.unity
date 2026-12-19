@@ -1557,6 +1557,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0acafd6a54e8be443b551009b4f6ce67, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ArcaneArchive.UI.MemoryLibraryScreen
+  memories: {fileID: 11400000, guid: 6348630a0a57845bcb6e11285481d62e, type: 2}
   heldBookPrefab: {fileID: 307866520853959798, guid: b47d1934d739bdf429afdf289d42cb55, type: 3}
   bookCamera: {fileID: 2065104634}
   chair: {fileID: 0}

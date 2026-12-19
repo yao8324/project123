@@ -3,14 +3,15 @@ using UnityEngine;
 
 namespace ArcaneArchive.Visuals
 {
-    internal sealed class BossDefeatCinematic : MonoBehaviour
+    internal sealed partial class BossDefeatCinematic : MonoBehaviour
     {
         internal enum Subject { Soulbinder, Warden, Knight }
 
         internal static BossDefeatCinematic Play(Camera camera, Transform boss, Subject subject,
-            Material sparks, Action<float> pose, Action finished)
+            Material sparks, Action<float> pose, Action finished, Transform destination = null)
         {
             var shot = new GameObject("Boss defeat cinematic").AddComponent<BossDefeatCinematic>();
+            shot.destination = destination;
             shot.Setup(camera, boss, subject, sparks, pose, finished);
             return shot;
         }
@@ -30,7 +31,7 @@ namespace ArcaneArchive.Visuals
         bool still, shakeEnabled;
         readonly RaycastHit[] obstacles=new RaycastHit[24];
         GameObject weapon;
-        float Duration => subject == Subject.Warden ? 3.35f : subject == Subject.Knight ? 3f : 2.8f;
+        float Duration => subject == Subject.Warden ? 3.8f : subject == Subject.Knight ? 5.6f : 3.65f;
 
         void Setup(Camera camera, Transform target, Subject kind, Material material, Action<float> samplePose, Action onFinished)
         {
@@ -60,6 +61,7 @@ namespace ArcaneArchive.Visuals
                 kind==Subject.Warden?new Color(.53f,.85f,1):new Color(1,.69f,.31f);
             rim.intensity=0;
             transform.position=bossPosition-approach*1.2f+Vector3.up*2.3f;
+            PrepareFinale(material);
             if (!material) return;
             traces = new LineRenderer[14];
             for (int i = 0; i < traces.Length; i++)
@@ -87,7 +89,9 @@ namespace ArcaneArchive.Visuals
             float dt = Mathf.Min(.1f, Time.unscaledDeltaTime);
             elapsed += dt;
             float progress = Mathf.Clamp01(elapsed / Duration);
-            pose?.Invoke(dt);
+            RestoreBones();
+            pose?.Invoke(dt * Mathf.SmoothStep(.02f, 1, elapsed / .42f));
+            SampleFinale(progress);
             SampleBoss(progress);
             SampleCamera(progress);
             SampleTraces(progress);
@@ -98,19 +102,12 @@ namespace ArcaneArchive.Visuals
         {
             if (subject == Subject.Soulbinder)
             {
-                float release = Ease(progress, .32f, .94f);
+                float release = Ease(progress, .34f, .74f);
                 float recoil = Mathf.Sin(Mathf.Clamp01(progress / .28f) * Mathf.PI);
                 boss.SetPositionAndRotation(bossPosition + Vector3.up * (.2f * recoil + 1.6f * release),
                     bossRotation * Quaternion.Euler(-19 * recoil, 28 * release, 15 * release));
                 boss.localScale = bossScale * Mathf.Lerp(1, .02f, release);
             }
-            else if (subject == Subject.Knight)
-            {
-                float collapse = Ease(progress, .18f, .72f);
-                boss.SetPositionAndRotation(bossPosition + Vector3.down * (.35f * collapse),
-                    bossRotation * Quaternion.Euler(15 * collapse, 0, 12 * collapse));
-            }
-            // The Warden's authored skeletal defeat clip already supplies its fall.
         }
 
         void SampleCamera(float progress)
@@ -137,7 +134,7 @@ namespace ArcaneArchive.Visuals
                     fov=49-6*move;
                     break;
                 default:
-                    height=2.18f-.22f*Ease(progress,.2f,.75f);
+                    height=2.18f-.68f*Ease(progress,.2f,.75f);
                     yaw=Mathf.Lerp(-14,9,move);
                     distance=7.25f+2.5f*move;
                     lift=-1.24f+1.58f*move;
@@ -145,6 +142,11 @@ namespace ArcaneArchive.Visuals
                     break;
             }
             var focus=bossPosition+Vector3.up*height;
+            if (destination && !still)
+            {
+                var toward = Vector3.ProjectOnPlane(destination.position-bossPosition, Vector3.up);
+                focus += Vector3.ClampMagnitude(toward, 2.3f)*Ease(progress,.58f,.98f);
+            }
             var bearing=Quaternion.AngleAxis(yaw,Vector3.up)*approach;
             var offset=bearing*distance+Vector3.up*lift;
             float limit=offset.magnitude;
@@ -219,6 +221,7 @@ namespace ArcaneArchive.Visuals
 
         void RestoreCamera()
         {
+            RestoreFinale();
             if(weapon){weapon.SetActive(true);weapon=null;}
             if (!cameraMoved || !view) return;
             view.transform.SetLocalPositionAndRotation(cameraPosition, cameraRotation);

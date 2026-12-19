@@ -248,6 +248,11 @@ namespace ArcaneArchive.UI
 
         private void UpdateMarker()
         {
+            if(destination==Stop.Terminal && !Registering)
+            {
+                marker.gameObject.SetActive(false);
+                return;
+            }
             var screen=view.WorldToViewportPoint(focal+Vector3.up*.60f);
             bool visible=destination!=Stop.None && screen.z>.02f && screen.x>.09f && screen.x<.91f &&
                 screen.y>.18f && screen.y<.87f && goalDistance<10 &&

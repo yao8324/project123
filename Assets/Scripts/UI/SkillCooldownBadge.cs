@@ -65,7 +65,7 @@ namespace ArcaneArchive.UI
             statusLabel.color=Cooling?new Color(.76f,.72f,.66f):affordable?accent:new Color(.94f,.59f,.36f);
             if(wasCooling && !Cooling)readyAt=clock;
             float pulse=Cooling?0:Mathf.Clamp01(1-(clock-readyAt)/.35f);
-            flashRing.color=new Color(accent.r,accent.g,accent.b,pulse*.8f);flashRing.rectTransform.localScale=Vector3.one*(1+(1-pulse)*.10f);
+            flashRing.color=new Color(1,.81f,.39f,pulse*.88f);flashRing.rectTransform.localScale=Vector3.one*(1+(1-pulse)*.10f);
             wasCooling=Cooling;
         }
         Image Picture(string name,Vector2 position,Vector2 size,Sprite sprite,Color color)

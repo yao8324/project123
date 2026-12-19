@@ -18,6 +18,7 @@ namespace ArcaneArchive.UI
         private Mesh recoveredLampMesh, recoveredDesk;
         private Material recoveredLampMaterial;
 
+        private string soulChoice;
         private void BuildRecoveredLamps()
         {
             if (!arrival) return;
@@ -34,6 +35,7 @@ namespace ArcaneArchive.UI
             var bounds=table.GetComponent<BoxCollider>();
             bounds.center=new Vector3(0,.40f,0);
             bounds.size=new Vector3(1.24f,.80f,.68f);
+            soulChoice=ArcaneArchive.Soulbinder.SoulbinderCheckpoint.ForStory(ArcaneArchive.Core.StorySlots.SelectedRoot)?.decision;
             foreach (float x in new[] { -1.8f, -1.25f })
             {
                 var lamp = new GameObject("Recovered copper lantern", typeof(MeshFilter), typeof(MeshRenderer));
@@ -46,6 +48,12 @@ namespace ArcaneArchive.UI
                 lightObject.transform.localPosition = Vector3.up*.25f;
                 var light = lightObject.AddComponent<Light>();
                 light.type = LightType.Point; light.color = new Color(1f,.66f,.27f); light.intensity = .5f; light.range = 1.6f;
+                if(soulChoice=="Contain" && x < -1.5f)
+                {
+                    light.color=new Color(.66f,.47f,1);light.intensity=1.4f;
+                    lamp.AddComponent<ArcaneArchive.Visuals.LibraryAtmosphere>().Motes(lightObject.transform.position,
+                        Quaternion.identity,new Vector3(.19f,.26f,.19f),new Color(.65f,.44f,1),.065f,12);
+                }
             }
         }
 

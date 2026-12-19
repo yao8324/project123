@@ -71,7 +71,7 @@ namespace ArcaneArchive.Soulbinder {
    public LineRenderer landingWarning;
   }
   class Transient {public GameObject obj;public float until;}
-  void Start(){gameObject.AddComponent<SoulbinderHallDetail>().Install(anchorLocks);
+  void Start(){gameObject.AddComponent<LibraryAtmosphere>().Install(boss);gameObject.AddComponent<SoulbinderHallDetail>().Install(anchorLocks);
    audioSource=gameObject.AddComponent<AudioSource>();audioSource.spatialBlend=0;cameraBase=view.transform.localPosition;PrepareSwordShield();
    if(CampaignMode)gameObject.AddComponent<BossFightSkip>().Bind(() => CanSkipFight && !IsPaused, () => player.CursorIsLocked, SkipFight, font);
    Model.Reset();player.SetGameplayInputEnabled(false);player.SetCursorLocked(false);player.enabled=false;SoulbinderCheckpoint.Read(ArcaneArchive.Core.LibraryDataPaths.ReadPath(savePath),out var r,out var err);Record=r;SaveError=err;
@@ -374,7 +374,7 @@ namespace ArcaneArchive.Soulbinder {
     HideConsoleGuide();
     Play(breakSound, .6f);
     defeatShot = BossDefeatCinematic.Play(view, boss, BossDefeatCinematic.Subject.Soulbinder, violet,
-        null, FinishVictory);
+        null, FinishVictory, console);
    }
    else Message="你被军团击败 · 重试会重置锚点、军团和生命";
   }
@@ -475,7 +475,7 @@ namespace ArcaneArchive.Soulbinder {
    var title=new GUIStyle(heading){alignment=TextAnchor.MiddleCenter};
    var note=new GUIStyle(label){alignment=TextAnchor.MiddleCenter,fontSize=18};
    GUI.Label(new Rect(405,y+57,630,55),L("残留的灵魂","The remaining soul"),title);
-   GUI.Label(new Rect(405,y+111,630,48),contract ? L("契约已立。灵魂将与你同行。","Bound. The soul will travel with you.") :
+   GUI.Label(new Rect(405,y+111,630,48),contract ? L("契约已立。后续主线战斗生命降至 20% 时，灵魂会救你一次。","Bound. Once in a later story fight, at 20% HP the soul will save you.") :
     contain ? L("灵魂已在灯中安歇。","The soul rests in the lantern.") :
     L("让它在灯中安歇，还是与你同行？","Let it rest in the lamp, or take it with you?"),note);
    if(Button(405,y+175,300,(contain?"◆  ":"")+L("安置灵魂","Let it rest")))Choose("Contain");

@@ -1,0 +1,29 @@
+The Sixth Chime Windows x64 build
+time=2026-12-20 02:26:43
+folder=E:\ChimeQA_20261220_0223\Builds\TheSixthChime\win64-20261220-022643
+scenes=Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity; Assets/CloudMemoryLibrary/Scenes/MemoryLibraryVisit.unity; Assets/CloudMemoryLibrary/Scenes/MemoryLibraryRoom.unity; Assets/Scenes/IMMonster_ThreeBoss_Book.unity; Assets/Scenes/SoulbinderComplete.unity
+result=Succeeded
+totalSize=1491737428
+totalTime=00:01:36.5274621
+totalErrors=0 totalWarnings=7
+step=Build player seconds=96.3
+step=Preprocess Player seconds=5.2
+step=Prepare For Build seconds=0.0
+step=ProducePlayerScriptAssemblies seconds=14.7
+step=Prebuild Cleanup and Recompile seconds=12.4
+step=Compile scripts seconds=12.4
+step=Generate and validate platform script types seconds=0.0
+step=Verify Build setup seconds=2.6
+step=GetUnityAssemblies seconds=0.0
+step=GetPlayerAssemblies seconds=0.0
+step=Check old data build seconds=2.5
+step=Set up scripts only build seconds=0.0
+step=Prepare assets for target platform seconds=0.0
+step=Prepare splash screen seconds=0.0
+step=Run script only build seconds=0.0
+step=Build scripts DLLs seconds=0.0
+step=GetSystemAssemblies seconds=0.0
+step=Postprocess built player seconds=59.7
+step=Setup incremental player build seconds=0.1
+step=Incremental player build seconds=57.1
+step=Report output files seconds=0.0

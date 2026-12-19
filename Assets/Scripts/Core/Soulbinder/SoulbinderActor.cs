@@ -9,12 +9,47 @@ namespace ArcaneArchive.Soulbinder {
   bool attacking,recoveringAttack,heavy,shieldBroken;float liveSince,guardTime,guardCooldown;
   LineRenderer attackWarning;
   SoulbinderMotion motion;
+  Renderer[] surfaces;
+  Material[] fadeMaterials;
+  float previousAlpha=1;
+  void LateUpdate()
+  {
+   if(!level || !level.view || surfaces==null)return;
+   var eye=level.view.transform;
+   var delta=transform.position+Vector3.up*1.46f-eye.position;
+   float distance=delta.magnitude;
+   float alpha=Vector3.Dot(eye.forward,delta)>-.15f?Mathf.Lerp(.16f,1,Mathf.SmoothStep(0,1,(distance-.39f)/1.12f)):1;
+   if(Mathf.Abs(alpha-previousAlpha)<.012f && (alpha!=1 || previousAlpha==1))return;
+   previousAlpha=alpha;
+   if(fadeMaterials==null)
+   {
+    var all=new System.Collections.Generic.List<Material>();
+    foreach(var surface in surfaces)
+     foreach(var mat in surface.materials)
+      if(mat)all.Add(mat);
+    fadeMaterials=all.ToArray();
+   }
+   foreach(var mat in fadeMaterials)
+   {
+    if(!mat || !mat.HasProperty("_BaseColor") || !mat.HasProperty("_Surface"))continue;
+    bool blend=alpha<1;
+    mat.SetFloat("_Surface",blend?1:0);
+    mat.SetInt("_SrcBlend",blend?5:1);
+    mat.SetInt("_DstBlend",blend?10:0);
+    mat.SetInt("_ZWrite",blend?0:1);
+    if(blend)mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");else mat.DisableKeyword("_SURFACE_TYPE_TRANSPARENT");
+    mat.renderQueue=blend?3000:2000;
+    var color=mat.GetColor("_BaseColor");color.a=alpha;mat.SetColor("_BaseColor",color);
+   }
+  }
+  void ReleaseFade(){if(fadeMaterials!=null)foreach(var mat in fadeMaterials)if(mat)Destroy(mat);}
   static readonly int[] LightHits={1,2,2,3,1};
   static readonly float[] Windup={SoulbinderMotion.Windup,1.1f,3,3,1.4f}, Recover={1.1f,1.2f,2.7f,2.2f,2};
   public void Initialize(SoulbinderLevel owner,int index,GameObject model){
    level=owner;Index=index;Health=owner.LightDamage*LightHits[index];heavy=index>=3;var facing=owner.player.transform.position-transform.position;facing.y=0;if(facing.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(facing);
    var go=Instantiate(model,transform);go.name=SoulbinderLevel.Names[index]+"_Visual";visual=go.transform;originalPosition=visual.localPosition;
    motion=new SoulbinderMotion(visual,index);
+   surfaces=visual.GetComponentsInChildren<Renderer>();
    if(index==2)motion.SetDrawnArrow(level.CreateArrowModel(visual).transform);
    agent=gameObject.AddComponent<NavMeshAgent>();agent.radius=index==3?.6f:.42f;agent.height=2.2f;agent.speed=index==3?1.4f:2;agent.acceleration=8;agent.angularSpeed=180;agent.stoppingDistance=index==2?8:index==3?1.8f:1.4f;
    var capsule=gameObject.AddComponent<CapsuleCollider>();capsule.center=Vector3.up*1.1f;capsule.height=2.2f;capsule.radius=index==3?.65f:.5f;capsule.isTrigger=true;
@@ -96,6 +131,6 @@ namespace ArcaneArchive.Soulbinder {
   bool Sight(){var from=transform.position+Vector3.up*1.4f;var delta=level.player.transform.position+Vector3.up-from;return !Physics.Raycast(from,delta.normalized,out var h,delta.magnitude,~0,QueryTriggerInteraction.Ignore)||h.collider.GetComponent<ArcaneArchive.Player.FirstPersonController>();}
   void FinishAttack(){attacking=false;recoveringAttack=true;recovery=Recover[Index];cooldown=Index==2?2.7f:recovery+.5f;agent.updateRotation=true;level.Release(Index);}
   void OnDisable(){if(attackWarning)attackWarning.enabled=false;}
-  void OnDestroy(){if(level)level.Release(Index);}
+  void OnDestroy(){ReleaseFade();if(level)level.Release(Index);}
  }
 }

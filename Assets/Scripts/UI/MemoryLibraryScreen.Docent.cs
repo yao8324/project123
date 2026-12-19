@@ -87,7 +87,25 @@ namespace ArcaneArchive.UI
         {
             if(!iris) return;
             visible=visible && guided && destination!=Stop.None && trail.Count>=2;
-            if(!visible){iris.gameObject.SetActive(false);return;}
+            if(!visible)
+            {
+                if(!cleanShot && guided && !modal && !handlingBook && !seatMoving && !seated &&
+                    destination==Stop.None && bookObjects.Count>0 && !reducedMotion)
+                {
+                    var target=bookObjects[Mathf.Clamp(lastRead,0,bookObjects.Count-1)].transform;
+                    var spot=target.position+(-target.forward)*.68f+Vector3.up*.23f;
+                    float distance=Vector3.Distance(view.transform.position,spot);
+                    if(distance>1.25f && distance<6 && !Physics.CheckSphere(spot,.14f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                    {
+                        iris.gameObject.SetActive(true);
+                        iris.position=spot+Vector3.up*Mathf.Sin(Time.unscaledTime*1.7f)*.026f;
+                        iris.rotation=Quaternion.LookRotation(target.position-iris.position);
+                        iris.localScale=Vector3.one*.74f;
+                        return;
+                    }
+                }
+                iris.gameObject.SetActive(false);return;
+            }
             var now=Time.unscaledTime;
             var dt = Mathf.Min(Time.unscaledDeltaTime, .08f);
             if(!iris.gameObject.activeSelf)

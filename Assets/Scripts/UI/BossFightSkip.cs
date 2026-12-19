@@ -21,11 +21,25 @@ namespace ArcaneArchive.UI
             this.font = font;
         }
 
+        public const float HoldSeconds=.72f;
+        internal float Progress { get; private set; }
+        bool armed;
         void Update()
         {
-            if (available?.Invoke() == true && cursorLocked?.Invoke() == true && Keyboard.current?.f6Key.wasPressedThisFrame == true)
-                skip();
+            var key=Keyboard.current?.f6Key;
+            if(key==null || !key.isPressed || available?.Invoke()!=true || cursorLocked?.Invoke()!=true)
+            {
+                armed=false;
+                Progress=0;
+                return;
+            }
+            if(key.wasPressedThisFrame)armed=true;
+            if(!armed)return;
+            Progress=Mathf.Clamp01(Progress+Mathf.Min(.1f,Time.unscaledDeltaTime)/HoldSeconds);
+            if(Progress<1)return;
+            armed=false;
+            Progress=0;
+            skip();
         }
-
     }
 }

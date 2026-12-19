@@ -64,24 +64,27 @@ namespace ArcaneArchive.UI
         private (TMP_Text line, float start, float end)[] WriteFarewell(RectTransform root)
         {
             TMP_Text Verse(string zh, string en) => LetterLine(root, L(zh,en), 0, 0, 26, LetterPaper);
+            var memory = soulChoice=="Contract" ? L("IRIS · 它陪你走到了天亮。","IRIS · The soul walked with you until dawn.") :
+                soulChoice=="Contain" ? L("IRIS · 你看，它在灯里睡得很安稳。","IRIS · Look, it sleeps peacefully in the lamp.") : "";
             return new[]
             {
                 (Verse("我曾以为，\n只要记住所有的过去，\n就不会再失去任何东西。",
-                    "I thought that if I remembered everything,\nI would never lose anything again."), 19.65f, 23.15f),
+                    "I thought that if I remembered everything,\nI would never lose anything again."), 19.65f, 25.38f),
                 (Verse("可我守着整座图书馆的记忆，\n却从未见过六点零一分的阳光。",
-                    "I kept every memory in this library.\nYet I had never seen the light of 6:01."), 23.15f, 27.85f),
+                    "I kept every memory in this library.\nYet I had never seen the light of 6:01."), 25.38f, 32.53f),
                 (Verse("谢谢你，来自另一个世界的旅人。\n你让我第一次，开始期待一件\n还没有发生的事情。",
-                    "Thank you, traveler from another world.\nFor the first time, I look forward to something\nthat hasn't happened yet."), 27.85f, 33.55f),
+                    "Thank you, traveler from another world.\nFor the first time, I look forward to something\nthat hasn't happened yet."), 32.53f, 41.73f),
                 (Verse("原来，人们在分别的时候，\n可以如此自然地说出那三个字。",
-                    "How easily people say these words\nwhen they part."), 33.55f, 36.45f),
-                (LetterLine(root, L("明天见。","See you tomorrow."), 0, 8, 42, MorningGold, spacing: 6), 37.5f, 40.8f),
-                (LetterLine(root, "— IRIS", 152, -68, 17, LetterPaper, true, 8), 38.55f, 40.8f),
-                (LetterLine(root, L("第六声钟响","THE SIXTH CHIME"), 0, 55, 44, MorningGold, spacing: 10), 41f, 44.9f),
-                (LetterLine(root, L("THE SIXTH CHIME","06:01"), 0, 2, 16, LetterPaper, !IsEnglish, 16), 41.35f, 44.9f),
+                    "How easily people say these words\nwhen they part."), 41.73f, 45.72f),
+                (LetterLine(root, L("明天见。","See you tomorrow."), 0, 8, 42, MorningGold, spacing: 6), 46.6f, 49.9f),
+                (LetterLine(root, "— IRIS", 152, -68, 17, LetterPaper, true, 8), 47.65f, 49.9f),
+                (LetterLine(root, L("第六声钟响","THE SIXTH CHIME"), 0, 55, 44, MorningGold, spacing: 10), 50.1f, 54f),
+                (LetterLine(root, L("THE SIXTH CHIME","06:01"), 0, 2, 16, LetterPaper, !IsEnglish, 16), 50.45f, 54f),
                 (LetterLine(root, L("故事已经结束，而这里的时间，仍在继续。",
-                    "The story ends here. Time goes on."), 0, -76, 22, LetterPaper), 41.8f, 44.9f),
+                    "The story ends here. Time goes on."), 0, -76, 22, LetterPaper), 50.9f, 54f),
                 (Verse("图书馆已重新开放。\n现在，你可以自由探索，书写属于自己的记忆。",
-                    "The library is open again.\nExplore freely and write memories of your own."), 45f, 48.7f)
+                    "The library is open again.\nExplore freely and write memories of your own."), 54.1f, 57.8f),
+                (LetterLine(root,memory,0,-137,21,MorningGold),14.7f,18.7f)
             };
         }
 
@@ -138,7 +141,7 @@ namespace ArcaneArchive.UI
                     var keys = Keyboard.current;
                     if (keys?.spaceKey.wasPressedThisFrame == true || keys?.enterKey.wasPressedThisFrame == true) break;
                     float t = farewellTime = (float)(Time.realtimeSinceStartupAsDouble - start);
-                    if (t >= 49.65f) break;
+                    if (t >= 58.75f) break;
                     if (t < 20) FilmMorning(t, eye, facing, fov);
                     else
                     {
@@ -147,7 +150,7 @@ namespace ArcaneArchive.UI
                         view.fieldOfView = fov;
                         if (iris)
                         {
-                            iris.gameObject.SetActive(t > 48 && guided && !cleanShot);
+                            iris.gameObject.SetActive(t > 57 && guided && !cleanShot);
                             if (iris.gameObject.activeSelf) SitWithIris();
                         }
                     }
@@ -165,15 +168,15 @@ namespace ArcaneArchive.UI
                     }
                     score.volume=Mathf.MoveTowards(score.volume,voice.isPlaying?.39f:.82f,Time.unscaledDeltaTime*2);
                     if (!turned && t >= 14.55f) { turned = true; if (flip) score.PlayOneShot(flip,.28f); }
-                    if (!signed && t >= 39.85f) { signed = true; if (flip) score.PlayOneShot(flip,.22f); }
-                    float black = Exposure(t,18.85f,49.65f,1.15f);
+                    if (!signed && t >= 48.95f) { signed = true; if (flip) score.PlayOneShot(flip,.22f); }
+                    float black = Exposure(t,18.85f,58.75f,1.15f);
                     foreach (var word in words)
                         word.line.alpha = Exposure(t,word.start,word.end,.49f);
                     // Return to the clock behind the last signature.
-                    if (t >= 35.5f && t < 41f)
+                    if (t >= 44.6f && t < 50.1f)
                     {
                         Shot(ClockCenter + new Vector3(0,0,-3.08f),ClockCenter + Vector3.down*.55f,42);
-                        black -= .23f * Exposure(t,35.5f,41f,.85f);
+                        black -= .23f * Exposure(t,44.6f,50.1f,.85f);
                     }
                     fade.color = new Color(0,0,0,black);
                     yield return null;
@@ -202,6 +205,7 @@ namespace ArcaneArchive.UI
                 noticeUntil = 0;
                 if (player && this && isActiveAndEnabled) CloseCard();
             }
+            if(revisiting)yield break;
             farewellRestUntil = Time.unscaledTime + 3.2f;
             farewellDone = true;
             if (directBridge)
@@ -212,6 +216,7 @@ namespace ArcaneArchive.UI
                 bookObjects[lastRead].transform.SetPositionAndRotation(originalShelf, Quaternion.identity);
                 addresses[lastRead]=originalAddress;
                 registrationAvailable=true;
+                OpenVolumes(false);
                 if(!seated)LeadTo(Stop.Terminal,false);
                 Announce(L("图书馆已开放 · Esc 起身后再次按 Esc 打开馆藏","Library open · Esc to stand, then Esc for your collection"));
             }

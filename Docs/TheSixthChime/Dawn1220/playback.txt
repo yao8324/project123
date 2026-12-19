@@ -1,0 +1,82 @@
+m0_menu | audio: cover@9728 0.34, room@9728 0.07
+m1_opening | audio: paper@34816 0.11
+m2a-comic-restored | audio: paper@173568 0.20, room@98560 0.02
+m2_prologue_first_page | audio: paper@198656 0.20, room@123648 0.02
+m2_prologue_story | audio: paper@212480 0.20, room@137472 0.02
+m3_archive_station | audio: stacks@17408 0.27, room@164608 0.07
+m4_archive_panel_first_page | audio: paper@17408 0.20, room@191744 0.02
+m4_archive_panel_story | audio: paper@37376 0.20, room@211712 0.02
+m5_manual_first_page | audio: paper@61952 0.20, room@236288 0.02
+m5_manual_story | audio: paper@81920 0.20, room@256256 0.02
+m5_well_station | audio: stacks@16384 0.26, room@280832 0.07
+m5b_briefing_first_page | audio: paper@67584 0.20, room@69632 0.02
+m5b_briefing_story | audio: paper@79872 0.20, room@81920 0.02
+m6_ch1_soulbinder | audio: chains@35840 0.36
+victory-1-A | audio: chains@76800 0.08
+victory-1-B | audio: 
+victory-1-C | audio: 
+m7_ch1_console | audio: stacks@12800 0.24, room@12800 0.07
+m7b_contract_selected | audio: stacks@22016 0.27, room@22016 0.07
+m8_ch1_aftermath | audio: paper@14848 0.20, room@50688 0.02
+m8b_ch1_aftermath_continue_first_page | audio: paper@40448 0.20, room@76288 0.02
+m8b_ch1_aftermath_continue_story | audio: paper@52736 0.20, room@88576 0.02
+m9_archive_exploration | audio: stacks@20992 0.27, room@118272 0.07
+m9b_field_record | audio: stacks@48128 0.27, room@145408 0.07
+m10_repair1_station | audio: stacks@112640 0.27, room@209920 0.07
+m10b_outer_relay_first_page | audio: paper@16896 0.20, room@236544 0.02
+m10b_outer_relay_story | audio: paper@34304 0.20, room@253952 0.02
+m11_ch2_briefing_first_page | audio: paper@57856 0.20, room@277504 0.02
+m11_ch2_briefing_story | audio: paper@80384 0.20, room@12032 0.02
+m12_ch2_combat | audio: watch@36864 0.36
+victory-2-A | audio: watch@110080 0.08
+victory-2-B | audio: 
+victory-2-C | audio: 
+m13_ch2_result | audio: paper@12288 0.20, room@12288 0.02
+m14_ch2_aftermath_first_page | audio: paper@35840 0.20, room@35840 0.02
+m14_ch2_aftermath_story | audio: paper@45056 0.20, room@45056 0.02
+m15_repair2_station | audio: stacks@16384 0.27, room@71680 0.07
+m15b_ch2_relay_first_page | audio: paper@16384 0.20, room@97792 0.02
+m15b_ch2_relay_story | audio: paper@51712 0.20, room@133120 0.02
+m16_ch3_briefing_first_page | audio: paper@74240 0.20, room@155648 0.02
+m16_ch3_briefing_story | audio: paper@101888 0.20, room@183296 0.02
+m17_ch3_knight | audio: oath@106496 0.36
+victory-3-A | audio: 
+victory-3-B | audio: 
+victory-3-C | audio: 
+m18_ch3_aftermath_first_page | audio: paper@27648 0.20, room@27648 0.02
+m18_ch3_aftermath_story | audio: paper@48128 0.20, room@48128 0.02
+m19_repair3_station | audio: stacks@19456 0.27, room@77824 0.07
+m19b_repair3_relay_first_page | audio: paper@17408 0.20, room@104960 0.02
+m19b_repair3_relay_story | audio: paper@51200 0.20, room@138752 0.02
+m20a_trace | audio: paper@64000 0.20, room@151552 0.02
+m20b_fifth_chime | audio: paper@231424 0.20, room@30976 0.02
+m20c_sixth_chime | audio: paper@297472 0.20, room@97024 0.02
+m20d_0601 | audio: paper@361984 0.20, room@161536 0.02
+m20_ending | audio: paper@581120 0.20, room@92672 0.02
+PASS  Final seal lowers pollution to 0
+m21_rebirth_early | audio: dawn@26112 0.24
+m22_rebirth_reignite | audio: dawn@79872 0.24
+m23_rebirth_white | audio: dawn@137728 0.24
+m24_recovered_prompt | audio: dawn@30720 0.29, room@46080 0.09
+reading | audio: dawn@231936 0.14, room@247296 0.05
+Letter 21 / iris_farewell_0 29943
+letter-21 | audio: 
+Letter 27 / iris_farewell_1 36387
+letter-27 | audio: 
+Letter 35 / iris_farewell_2 56054
+letter-35 | audio: 
+Letter 43 / iris_farewell_3 27943
+letter-43 | audio: 
+Letter 47 / iris_farewell_4 7691
+letter-47 | audio: 
+Letter 52 / iris_farewell_4 127499
+letter-52 | audio: 
+Letter 56 / iris_farewell_4 223755
+letter-56 | audio: 
+PASS  Memory volumes available
+m25_recovered_menu | audio: dawn@26624 0.25, room@26624 0.05
+memories | audio: dawn@35840 0.14, room@35840 0.05
+comic-replay | audio: dawn@53760 0.14, room@53760 0.05
+memory-shelf | audio: dawn@16384 0.25, room@16384 0.09
+PASS  Final pollution 0 is persisted on disk
+RESULT PASS

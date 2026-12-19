@@ -307,7 +307,11 @@ namespace ArcaneArchive.UI
             subtitle.text = text ?? "";
             var c=color; c.a=alpha;
             subtitle.color = c;
-            if (color.r<.5f && subtitle.outlineWidth>.01f)subtitle.outlineWidth=0;
+            if(color.r<.5f && subtitle.outlineWidth<.15f)
+            {
+                subtitle.outlineWidth=.16f;
+                subtitle.outlineColor=new Color32(255,246,220,228);
+            }
             var rt = subtitle.rectTransform;
             rt.anchoredPosition = new Vector2(0, color.r>.5f ? 5 : 29);
 

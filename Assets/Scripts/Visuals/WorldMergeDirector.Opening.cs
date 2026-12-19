@@ -82,7 +82,7 @@ namespace ArcaneArchive.Visuals
             float collapse = Mathf.Clamp01((t - config.collapseStart) / Mathf.Max(0.1f, config.collapseEnd - config.collapseStart));
 
             // Camera pushes slowly toward the glass; reduced motion removes the handheld tremor.
-            float push = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 26f));
+            float push = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / Mathf.Max(1,config.warningStart)));
             Vector3 camPos = Vector3.Lerp(new Vector3(0f, 2.15f, -8.95f), new Vector3(0f, 2.24f, -7.05f), push);
             Vector3 look = WorldMergeStage.ScreenCenter;
             if (!reduced && glitch > 0f)
@@ -163,7 +163,7 @@ namespace ArcaneArchive.Visuals
 
             overlay.SetHoloSignal(t >= config.warningStart
                 ? (english ? "SIGNAL UNSTABLE" : "信号不稳定")
-                : config.IrisRole(english), 0.9f);
+                : config.IrisRole(english), .9f*(1-Ease(config.glitchStart-.25f,config.glitchStart,t)));
             overlay.SetHoloHeartbeat(t >= config.warningStart
                 ? (english ? "LINK LOST  //  RECONNECTING..." : "链路中断  //  正在重连……")
                 : (english ? "SIGNAL 98%  ·  CHANNEL STABLE" : "信号强度 98%  ·  通道稳定"));

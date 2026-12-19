@@ -47,6 +47,10 @@ namespace ArcaneArchive.UI
         private string importNotice;
         private const int PageCharacters = 1800;
 
+        internal bool LetterPlaying => farewellPlaying;
+        internal bool QuietReading => seated || readingIndex>=0;
+        internal bool VisitingMenu => modal;
+
         private void Start()
         {
             font = ChooseFont();
@@ -94,7 +98,7 @@ namespace ArcaneArchive.UI
                     catalogue = new VisitorCatalogue(Path.Combine(ArcaneArchive.Core.LibraryDataPaths.Root, "MemoryLibrary"));
                     readingProgress = new VisitorReadingProgress(Path.Combine(ArcaneArchive.Core.LibraryDataPaths.Root, "MemoryLibrary"));
                     reducedMotion = WorldMergeSettings.ReducedMotion;
-                    if (arrival) SetBooks(Array.Empty<VisitorBook>());
+                    if (arrival) { SetBooks(Array.Empty<VisitorBook>()); LightReadingRoom(); }
                     if (MemoryLibraryFlow.ConsumeRecoveredLibraryArrival()) { BuildRecoveredLamps(); PrepareFarewell(); ShowRecoveredArrival(); }
                     else if (arrival) ShowRecoveredArrival();
                     else ShowVisitMenu();
@@ -119,7 +123,8 @@ namespace ArcaneArchive.UI
 
         private void Update()
         {
-            if (farewellPlaying) return;
+            if (farewellPlaying || replayOpening) return;
+            if(mode==Mode.Visitor && daylight)daylight.SetFloat("_Reading",Mathf.MoveTowards(daylight.GetFloat("_Reading"),seated || readingIndex>=0?1:0,Time.unscaledDeltaTime*1.45f));
             if (settingsBindings && settingsBindings.IsRebinding) return;
             if (controlsSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true) { ShowLanguageSettings(); return; }
             if (languageSettings && Keyboard.current?.escapeKey.wasPressedThisFrame == true)
@@ -205,6 +210,7 @@ namespace ArcaneArchive.UI
             }
             SetBooks(imported, personal: true, append: append);
             if (!append) HighlightBook(imported.Length - 1);
+            if(!reducedMotion && arrival)StartCoroutine(SendToShelf(bookObjects[^1]));
             importNotice = null;
             if (skipped>0 || !string.IsNullOrEmpty(details))ShowImportResult(summary,details,CloseCard);
             else Announce(summary + "  ·  " + addresses[^1]);

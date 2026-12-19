@@ -35,6 +35,9 @@ namespace ArcaneArchive.Visuals
         public static bool Busy => running != null;
         internal static WorldMergeDirector Active => running;
         internal float Elapsed => elapsed;
+        internal bool Dawn => sequence==Sequence.Rebirth;
+        internal bool SignalLost => config!=null && elapsed>=config.warningStart && elapsed<config.reformStart;
+        internal bool Reformed => config!=null && elapsed>=config.reformStart;
         internal WorldMergeOverlay Overlay => overlay;
         internal WorldMergeStage Stage => stage;
 

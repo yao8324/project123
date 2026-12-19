@@ -199,7 +199,7 @@ namespace ArcaneArchive.Visuals
             supportBones[3].rotation=rightRotation;supportBones[6].rotation=leftRotation;
             supportApplied=true;
         }
-        static void SolveArm(Transform swordArm,Transform swordForearm,Transform swordHand,Vector3 target,Vector3 elbowHint,float reachFraction=.98f)
+        internal static void SolveArm(Transform swordArm,Transform swordForearm,Transform swordHand,Vector3 target,Vector3 elbowHint,float reachFraction=.98f)
         {
             Vector3 shoulder=swordArm.position;
             float upper=Vector3.Distance(shoulder,swordForearm.position),lower=Vector3.Distance(swordForearm.position,swordHand.position);

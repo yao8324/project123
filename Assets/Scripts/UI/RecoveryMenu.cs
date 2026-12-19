@@ -141,11 +141,12 @@ namespace ArcaneArchive.UI
         private UnityEngine.UI.Button fightShortcut;
         private TMP_Text shortcutLabel;
         private bool aimingAtShortcut;
+        private BossFightSkip holdSkip;
 
         void UpdateFightShortcut()
         {
             bool canSkip=soulbinder ? soulbinder.CanSkipFight : Encounter && Encounter.CanSkipFight;
-            bool active=canSkip && (!IsOpen || CurrentPage==Page.Menu) &&
+            bool active=canSkip && !IsOpen &&
                 (soulbinder ? soulbinder.CanFight || soulbinder.Paused : Encounter.CanFight || CurrentPage==Page.Menu);
             if (!active)
             {
@@ -192,7 +193,10 @@ namespace ArcaneArchive.UI
                 }
             }
             shortcutLabel.text=IsOpen||pointer?ArcaneArchive.Core.LibraryLanguage.L("跳过本场战斗","Skip this battle"):
-                ArcaneArchive.Core.LibraryLanguage.L("F6 跳过  ·  Alt 鼠标","F6 Skip  ·  Alt Cursor");
+                ArcaneArchive.Core.LibraryLanguage.L("长按 F6 跳过 · 左Alt 鼠标","Hold F6 · Skip / LAlt · Cursor");
+            if(!holdSkip)holdSkip=soulbinder?soulbinder.GetComponent<BossFightSkip>():Encounter.GetComponent<BossFightSkip>();
+            if(holdSkip && holdSkip.Progress>0)
+                shortcutLabel.text=ArcaneArchive.Core.LibraryLanguage.L("跳过战斗  ","Skipping  ")+Mathf.FloorToInt(holdSkip.Progress*100)+"%";
         }
 
         private void LateUpdate()

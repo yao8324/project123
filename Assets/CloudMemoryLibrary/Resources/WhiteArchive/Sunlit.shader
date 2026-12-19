@@ -4,6 +4,8 @@ Shader "CloudMemory/Sunlit Archive"
   _Daylight("Cloud panorama",2D)="white"{}
   _Sun("Depth, occlusion and penumbra",2D)="black"{}
   _Chosen("Selection",Float)=0
+  _Drift("Cloud drift",Float)=0
+  _Reading("Reading",Float)=0
   _Morning("Seconds past 06:01",Float)=-1
   _Atlas("Artwork",2D)="white"{}
   _Part("Finish",Float)=0
@@ -23,7 +25,7 @@ Shader "CloudMemory/Sunlit Archive"
    TEXTURE2D(_Atlas); SAMPLER(sampler_Atlas);
    TEXTURE2D(_Sun); SAMPLER(sampler_Sun);
    CBUFFER_START(UnityPerMaterial)
-    float _Part,_Origin,_Wing,_Chosen,_Morning;
+    float _Part,_Origin,_Wing,_Chosen,_Morning,_Drift,_Reading;
    CBUFFER_END
    struct A {float3 pos:POSITION;float3 n:NORMAL;float4 col:COLOR;};
    struct V {float4 pos:SV_POSITION;float3 p:TEXCOORD0;float3 n:TEXCOORD1;float3 col:TEXCOORD2;};
@@ -45,10 +47,10 @@ Shader "CloudMemory/Sunlit Archive"
    }
    float3 sky(float3 dir){
     float2 uv=float2(atan2(dir.x,dir.z)*.15915494+.27,(asin(clamp(dir.y,-1,1))+.47+.69*(1-abs(dir.y)))/2.05);
-    uv.x=frac(uv.x);
+    uv.x=frac(uv.x+_Time.y*.0011*_Drift);
     float3 s=SAMPLE_TEXTURE2D_LOD(_Daylight,sampler_Daylight,uv,0).rgb;
     float haze=1-smoothstep(.0,.18,abs(dir.y));
-    return lerp(s,float3(.93,.957,1),haze*.9)+float3(.45,.31,.14)*pow(saturate(dot(dir,normalize(float3(-.52,1,-.39)))),14);
+    return lerp(s,float3(.78,.88,.99),haze*.75)+float3(.45,.31,.14)*pow(saturate(dot(dir,normalize(float3(-.52,1,-.39)))),14);
    }
    float depthTest(float2 uv,float y){
     return smoothstep(-.04,.04,y+.065-SAMPLE_TEXTURE2D_LOD(_Sun,sampler_Sun,uv,0).r*8);
@@ -167,8 +169,11 @@ Shader "CloudMemory/Sunlit Archive"
     light*=1-.81*frame;
     float cosine=saturate(dot(n,sunDir));
     float ao=lerp(.46,1.0,saturate(sqrt(lum)*1.13));
-    float3 ambient=float3(.54,.55,.62)*(.87+.16*n.y+.05*n.x);
-    float3 direct=float3(.89,.706,.503)*light*(.17+.94*cosine);
+    float3 ambient=lerp(float3(.54,.55,.62),float3(.54,.49,.46),_Reading)*(.87+.16*n.y+.05*n.x);
+    float2 pane=p.xz+p.y*float2(.52,.39);
+    float shade=smoothstep(.19,.85,noise2(pane*.23+_Time.y*_Drift*.027));
+    float3 direct=float3(.84,.655,.46)*light*(.17+.94*cosine)*(.80+.20*shade)*(1-.15*_Reading);
+    ambient*=float3(.90,.955,1.04);
     float3 col=float3(.94,.872,.806);
     float3 emit=0;
     float spec=pow(saturate(dot(normalize(sunDir-d),n)),28);
@@ -297,6 +302,7 @@ Shader "CloudMemory/Sunlit Archive"
     }
     if(k==16||k==18)shaded+=float3(.22,.14,.06)*pow(saturate(1-abs(dot(n,d))),3);
     shaded=lerp(shaded,float3(.935,.853,.774),saturate((distance(i.p,_WorldSpaceCameraPos)-4)*.011));
+    if(plaster)shaded-=.33*max(0,shaded-.71);
     return half4(shaded,1);
    }
    ENDHLSL

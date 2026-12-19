@@ -14,6 +14,7 @@ namespace ArcaneArchive.UI
             gallerySun = Resources.Load<Texture2D>(ArchiveResources + "GallerySun");
             if (!shader || !shader.isSupported || !sky || !hallSun || !gallerySun) return;
             daylight = new Material(shader);
+            daylight.SetFloat("_Drift",ArcaneArchive.Core.WorldMergeSettings.ReducedMotion?0:1);
             daylight.SetTexture("_Daylight", sky);
             daylight.SetTexture("_Atlas",Resources.Load<Texture2D>(ArchiveResources+"Illuminated"));
         }

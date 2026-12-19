@@ -13,6 +13,7 @@ namespace ArcaneArchive.Player
         float parryRemaining,parryCooldown,shotCooldown,absorbCooldown,absorbRemaining,invulnerability,guardBreakRemaining;
         bool waitForRelease,guardReleaseRequired;
         private bool archiveWardReady;
+        private string assistFolder;
         public bool ParryReady => parryRemaining>0;
         public float Health { get; private set; }
         public float Power { get; private set; }
@@ -29,6 +30,10 @@ namespace ArcaneArchive.Player
         {
             player=GetComponent<FirstPersonController>();Encounter=owner;melee=GetComponent<PlayerMelee>();
             var campaign = (owner as BossEncounter)?.GetComponent<BookCampaign>();
+            assistFolder=null;
+            if(campaign && campaign.MainLineRun && campaign.ChapterIndex>=1 && StorySlots.Running!=null &&
+                Soulbinder.SoulbinderCheckpoint.ForStory(StorySlots.RunRoot)?.assistTokens==1)
+                assistFolder=StorySlots.RunRoot;
             archiveWardReady = campaign && campaign.AwardWardInCurrentChapter;
             Guarding=false;guardReleaseRequired=false;guardBreakRemaining=0;
             if(melee)melee.ResetCombat();
@@ -124,6 +129,30 @@ namespace ArcaneArchive.Player
                 invulnerability = hitProtection >= 0 ? hitProtection : encounter.Definition.hurtProtection;
                 encounter.Feedback("封藏护印 · 抵消首次伤害", 1.2f);
                 return false;
+            }
+            if(assistFolder!=null && damage>0 && Health-damage<=encounter.Definition.playerHealth*.2f)
+            {
+                var folder=assistFolder;
+                assistFolder=null;
+                if(Soulbinder.SoulbinderCheckpoint.TryAssist(folder,out var error))
+                {
+                    Health=encounter.Definition.playerHealth*.5f;
+                    invulnerability=2;
+                    encounter.Feedback(LibraryLanguage.L("契约回应 · 恢复至半血，守护 2 秒","Soul pact · Half health restored, protected for 2s"),2.4f);
+                    var clip=Resources.Load<AudioClip>("WorldMerge/Audio/lullaby_fourth");
+                    if(clip)AudioSource.PlayClipAtPoint(clip,transform.position,.72f);
+                    var glow=new GameObject("Soul pact");
+                    glow.transform.SetParent(transform,false);
+                    glow.transform.localPosition=new Vector3(.38f,1.52f,.93f);
+                    var light=glow.AddComponent<Light>();
+                    light.color=new Color(.61f,.43f,1);
+                    light.range=4;light.intensity=4;
+                    glow.AddComponent<ArcaneArchive.Visuals.LibraryAtmosphere>().Motes(glow.transform.position,
+                        Quaternion.identity,Vector3.one*.25f,new Color(.57f,.34f,1),.12f,16);
+                    Destroy(glow,2);
+                    return false;
+                }
+                if(!string.IsNullOrEmpty(error))encounter.Feedback(StorySlots.SaveFailureMessage,2);
             }
             Health=Mathf.Max(0,Health-damage);invulnerability=hitProtection>=0?hitProtection:encounter.Definition.hurtProtection;
             if(melee)melee.Interrupt();encounter.OnPlayerDamaged(damage, Health<=0,showDirection?source:(Vector3?)null);return true;

@@ -154,6 +154,10 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator Shot(string name, float settle = 0.35f)
         {
+            var score=GameObject.Find("Sixth Chime · Score");
+            if(score)
+                Log(name+" | audio: "+string.Join(", ",score.GetComponents<AudioSource>().Where(x=>x.isPlaying && x.clip)
+                    .Select(x=>x.clip.name+"@"+x.timeSamples+" "+x.volume.ToString("F2"))));
             ScreenCapture.CaptureScreenshot(Path.GetFullPath(Output + "/" + name + ".png"));
             yield return WaitReal(settle);
         }
@@ -278,7 +282,13 @@ namespace ArcaneArchive.Visuals.Editor
                 Check(encounter.IsActive && !encounter.IsFinished,"Retry reactivates battle "+chapter);
             }
             if(Environment.GetEnvironmentVariable("CHIME_PAUSE_ROUTE")!="1"){
-                yield return Press(Key.F6,4);
+                Keys(Key.F6);
+                yield return WaitReal(1.25f);
+                Keys();
+                yield return Shot("victory-"+chapter+"-A",chapter==3?1.9f:.98f);
+                yield return Shot("victory-"+chapter+"-B",chapter==3?1.8f:1.15f);
+                yield return Shot("victory-"+chapter+"-C",.12f);
+                yield return null;
                 yield break;
             }
             yield return Press(Key.Escape,4);
@@ -656,21 +666,54 @@ namespace ArcaneArchive.Visuals.Editor
             Check(!FindButton(B("接续《纸桥》","Continue Paper Bridge")), "Recovered library waits for player invitation");
             var visitor = Object.FindFirstObjectByType<FirstPersonController>();
             var visitorScreen = Object.FindFirstObjectByType<MemoryLibraryScreen>();
-            var terminal = (Collider)typeof(MemoryLibraryScreen).GetField("terminal", Private).GetValue(visitorScreen);
-            Vector3 registerCenter = terminal.bounds.center;
-            Vector3 feet = registerCenter + Vector3.back * 1.25f;
-            feet.y = terminal.bounds.min.y - 1f;
-            Vector3 facing = registerCenter - feet; facing.y = 0;
-            Check(visitor.TryReturnToSpawn(feet, Quaternion.LookRotation(facing)), "Fixture approaches physical visitor registration desk");
-            yield return WaitReal(.4f);
+            object Field(string id)=>typeof(MemoryLibraryScreen).GetField(id,Private).GetValue(visitorScreen);
+            Check((bool)Field("directBridge"),"First visit leads straight to the reading corner");
+            var seat=((Collider)Field("lounge")).bounds.center;
+            var table=((Collider)Field("readingTable")).bounds.center;
+            var feet=seat+new Vector3(-1.15f,0,1.39f);feet.y=.08f;
+            Check(visitor.TryReturnToSpawn(feet,Quaternion.LookRotation(Vector3.ProjectOnPlane(table-feet,Vector3.up))),"Approached the lounge");
+            yield return WaitReal(.55f);
             yield return Press(Key.E);
-            yield return Until(() => FindButton(B("接续《纸桥》","Continue Paper Bridge")) != null, "recovered library entrance panel", 12f);
-            yield return WaitReal(0.4f);
+            yield return Until(()=>FindButton(B("合上书","Close")),"Book opens when seated",9);
+            yield return Shot("reading");
+            FindButton(B("合上书","Close")).onClick.Invoke();
+            yield return Until(()=>(bool)Field("farewellPlaying"),"Letter starts",6);
+            foreach(float time in new[]{21f,27f,35f,43f,47f,52f,56f})
+            {
+                yield return Until(()=>(float)Field("farewellTime")>time,"Letter "+time,32);
+                var voice=GameObject.Find("Tomorrow").GetComponents<AudioSource>()[1];
+                Log("Letter "+time+" / "+(voice.clip?voice.clip.name:"none")+" "+voice.timeSamples);
+                yield return Shot("letter-"+time,.12f);
+            }
+            yield return Until(()=>StorySlots.Selected.farewellSeen,"Farewell saved",8);
+            yield return WaitReal(.45f);
+            Check(((Array)Field("books")).Length>=4,"Memory volumes available");
+            yield return Press(Key.Escape);
+            yield return WaitReal(.45f);
+            yield return Press(Key.Escape);
+            yield return Until(()=>FindButton(B("接续《纸桥》","Continue Paper Bridge")),"Visitor menu after farewell",6);
             yield return Shot("m25_recovered_menu");
             Log("recovered library: buttons=" + string.Join(",", Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Select(b => b.GetComponentInChildren<TMP_Text>()?.text ?? b.name).Where(t => !string.IsNullOrEmpty(t)).Distinct().Take(14)));
             Check(FindButton(B("我的馆藏","My library")) && FindButton(B("浏览示例","Browse samples")) && FindButton(B("返回主菜单","Main menu")),
                 "Recovered library shows the original entrance choices without clearing the collection");
+            FindButton(B("记忆档案 · 剧情回放","Memories & replays")).onClick.Invoke();
+            yield return Shot("memories");
+            FindButton(B("章节漫画","Illustrated chapters")).onClick.Invoke();
+            yield return WaitReal(.3f);
+            FindButton(B("序章","Prologue")).onClick.Invoke();
+            yield return Shot("comic-replay");
+            FindButton(B("返回章节","Chapters")).onClick.Invoke();
+            yield return WaitReal(.25f);
+            FindButton(B("返回档案","Back")).onClick.Invoke();
+            yield return WaitReal(.25f);
+            FindButton(B("重温《明天见》","Replay See You Tomorrow")).onClick.Invoke();
+            yield return WaitReal(1.5f);
+            yield return Press(Key.Space);
+            yield return Until(()=>FindButton(B("四本记忆之书","Four memory volumes")),"Letter replay returns to archive",6);
+            FindButton(B("四本记忆之书","Four memory volumes")).onClick.Invoke();
+            yield return WaitReal(.6f);
+            yield return Shot("memory-shelf");
             Check(WorldMergeProgress.Pollution == 0 && File.Exists(WorldMergeProgress.SaveFilePath),
                 "Final pollution 0 is persisted on disk");
             Log("final: pollution=" + WorldMergeProgress.Pollution + " save=" + File.ReadAllText(WorldMergeProgress.SaveFilePath).Replace("\n", " ").Replace("\r", ""));

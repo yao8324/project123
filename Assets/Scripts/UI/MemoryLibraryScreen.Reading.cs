@@ -213,6 +213,7 @@ namespace ArcaneArchive.UI
             pose.localScale = Vector3.one;
             movingCover.localRotation = Quaternion.Euler(0, CoverOpen, 0);
             UpdateGrip(1);
+            ArcaneArchive.Visuals.LibraryScore.TurnPage();
             readingIndex = index;
             handlingBook = false;
             ReadBook(index, bookmarks.TryGetValue(books[index],out var page) ? page : 0);

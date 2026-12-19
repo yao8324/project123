@@ -368,17 +368,17 @@ namespace ArcaneArchive.Visuals.Editor
             if(how=="skip") {yield return Wait(2); yield return Click(B("跳过演出","Skip"));}
             else if(how=="space"){ yield return Wait(1); yield return Press(Key.Space); }
             else {
-                foreach(float time in new float[]{.65f,2.4f,4.9f,7.4f,8.6f,10.85f,13,15.1f,16,18.4f,21.75f,25,29.7f,33.6f,36.6f,39.4f,43,47,49.3f}){
+                foreach(float time in new float[]{.65f,2.4f,4.9f,7.4f,8.6f,10.85f,13,15.1f,16,18.4f,21.75f,27,31,35.7f,39.6f,43.2f,48.5f,52,56,58.3f}){
                     yield return Until(()=>!Playing() || (float)VisitorField(screen,"farewellTime")>=time,"waiting for shot",9);
                     Check(Playing(),"time "+time+" FOV "+camera.fieldOfView);
                     if(English){
                         var tomorrow=GameObject.Find("Tomorrow");
                         bool Has(string fragment)=>tomorrow && System.Linq.Enumerable.Any(tomorrow.GetComponentsInChildren<TMP_Text>(true),t=>t.text!=null&&t.text.Contains(fragment));
-                        if(Mathf.Abs(time-25f)<.01f) Check(Has("I kept every memory in this library."),"English verse two is on screen.");
-                        if(Mathf.Abs(time-29.7f)<.01f) Check(Has("Thank you, traveler from another world."),"English verse three is on screen.");
-                        if(Mathf.Abs(time-39.4f)<.01f) Check(Has("See you tomorrow."),"English farewell line is on screen.");
-                        if(Mathf.Abs(time-43f)<.01f) Check(Has("THE SIXTH CHIME")&&Has("The story ends here. Time goes on."),"English title card is on screen.");
-                        if(Mathf.Abs(time-47f)<.01f) Check(Has("The library is open again."),"English free-exploration prompt is on screen.");
+                        if(Mathf.Abs(time-27f)<.01f) Check(Has("I kept every memory in this library."),"English verse two is on screen.");
+                        if(Mathf.Abs(time-35.7f)<.01f) Check(Has("Thank you, traveler from another world."),"English verse three is on screen.");
+                        if(Mathf.Abs(time-48.5f)<.01f) Check(Has("See you tomorrow."),"English farewell line is on screen.");
+                        if(Mathf.Abs(time-52f)<.01f) Check(Has("THE SIXTH CHIME")&&Has("The story ends here. Time goes on."),"English title card is on screen.");
+                        if(Mathf.Abs(time-56f)<.01f) Check(Has("The library is open again."),"English free-exploration prompt is on screen.");
                     }
                     var src=GameObject.Find("Tomorrow").GetComponent<AudioSource>();
                     Write("audio "+src.clip.name+" sample "+src.timeSamples+" playing "+src.isPlaying);

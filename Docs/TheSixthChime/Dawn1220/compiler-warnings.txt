@@ -1,0 +1,8 @@
+Assets\Scripts\Core\Soulbinder\SoulbinderLevel.cs(56,53): warning CS0414: The field 'SoulbinderLevel.fightSkipped' is assigned but its value is never used
+Assets\Scripts\UI\CoverClock.cs(11,17): warning CS0108: 'CoverClock.depth' hides inherited member 'Graphic.depth'. Use the new keyword if hiding was intended.
+Assets\Scripts\UI\RecoveryMenu.ArchiveStory.cs(24,22): warning CS0414: The field 'RecoveryMenu.archiveRelicsPrepared' is assigned but its value is never used
+Assets\Scripts\Visuals\Editor\SixthChimeOpeningRevision.cs(55,33): warning CS0618: 'PlayerSettings.GetIconSizesForTargetGroup(BuildTargetGroup)' is obsolete: 'Use GetIconSizes(NamedBuildTarget) instead'
+Assets\Scripts\Visuals\Editor\SixthChimeOpeningRevision.cs(56,43): warning CS0618: 'PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup, Texture2D[])' is obsolete: 'Use SetIcons(NamedBuildTarget, Texture2D[], IconKind) instead'
+Assets\Scripts\Visuals\SealRepairCinematic.cs(18,45): warning CS0108: 'SealRepairCinematic.light' hides inherited member 'Component.light'. Use the new keyword if hiding was intended.
+Assets\Scripts\Visuals\WorldMergePurifier.cs(70,17): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'
+Assets\Scripts\Visuals\WorldMergePurifier.cs(71,30): warning CS0618: 'Object.FindObjectOfType<T>()' is obsolete: 'Object.FindObjectOfType has been deprecated. Use Object.FindFirstObjectByType instead or if finding any instance is acceptable the faster Object.FindAnyObjectByType'

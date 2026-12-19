@@ -38,6 +38,9 @@ namespace ArcaneArchive.UI
             var fit = poster.gameObject.AddComponent<AspectRatioFitter>();
             fit.aspectRatio = (float)texture.width/texture.height;
             fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            var lightLayer=Area(poster,"Clock and door",Vector2.zero,Vector2.zero);
+            Fill(lightLayer);
+            lightLayer.gameObject.AddComponent<CoverClock>().raycastTarget=false;
         }
 
         void CoverChoice(string text, float y, Action click, bool primary=false)
@@ -57,6 +60,8 @@ namespace ArcaneArchive.UI
             colors.fadeDuration=.12f;
             button.colors=colors;
             button.onClick.AddListener(()=>click());
+            var underline=Box(row,"Gold leaf",0,-20,primary?139:92,1,new Color32(190,123,34,220));
+            row.gameObject.AddComponent<CoverHover>().Bind(underline);
         }
 
         private void ShowMainChoices()

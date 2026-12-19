@@ -1,5 +1,5 @@
 {
-  "openingDuration": 51.8,
+  "openingDuration": 62.0,
   "warningZh": "污染值增高！传送中...",
   "warningEn": "Contamination rising! Transferring...",
   "corruptedTitleZh": "污染后的图书馆",
@@ -13,66 +13,66 @@
   "lines": [
     {
       "id": "01",
-      "start": 4.0,
-      "end": 6.75,
+      "start": 4,
+      "end": 8.11,
       "zh": "……连上了。屏幕前的你，能听见吗？",
       "en": "Connection established. Can you hear me, out there?"
     },
     {
       "id": "02",
-      "start": 6.8,
-      "end": 9.48,
+      "start": 8.15,
+      "end": 12.24,
       "zh": "我是 IRIS，图书馆最后的管理者。",
       "en": "I am IRIS, the last keeper of the library."
     },
     {
       "id": "03",
-      "start": 9.54,
-      "end": 15.42,
+      "start": 12.28,
+      "end": 20.32,
       "zh": "很久以前，裂隙摧毁了这里。污染渗进每一页书，连时间也被扭曲了。",
       "en": "Long ago, the rift destroyed this place. Corruption seeped into every page, and even time was twisted."
     },
     {
       "id": "04",
-      "start": 15.46,
-      "end": 18.68,
+      "start": 20.36,
+      "end": 24.86,
       "zh": "有时，我还能看见阳光照在从前的书架上。",
       "en": "Sometimes I can still see sunlight on the shelves as they were."
     },
     {
       "id": "05",
-      "start": 18.74,
-      "end": 22.88,
+      "start": 24.9,
+      "end": 30.04,
       "zh": "你来自另一个世界。只有你能进入两界交汇的地方。",
       "en": "You come from another world. Only you can enter where the two worlds meet."
     },
     {
       "id": "06",
-      "start": 22.92,
-      "end": 26.56,
+      "start": 30.08,
+      "end": 35.65,
       "zh": "请净化这里，让图书馆重现昔日的辉煌。",
       "en": "Please cleanse this place, and let the library shine as it once did."
     },
     {
       "id": "07",
-      "start": 26.64,
-      "end": 32,
+      "start": 35.69,
+      "end": 42.2,
       "zh": "等等，信号……请别断开！我还……在……这……",
       "en": "Wait, the signal... please do not disconnect! I am still... here..."
     }
   ],
-  "warningStart": 26.3,
-  "glitchStart": 28.78,
-  "collapseStart": 28.8,
-  "collapseEnd": 31.85,
-  "blackoutStart": 32.0,
-  "blackoutEnd": 33.0,
-  "reformStart": 33.0,
+  "warningStart": 35.48,
+  "glitchStart": 39.6,
+  "collapseStart": 39.62,
+  "collapseEnd": 42.13,
+  "blackoutStart": 42.2,
+  "blackoutEnd": 43.2,
+  "reformStart": 43.2,
   "reformDuration": 6.5,
-  "twistStart": 40.6,
+  "twistStart": 50.8,
   "twistDuration": 6.65,
-  "darkHoldEnd": 51.2,
-  "fadeOutEnd": 51.8,
+  "darkHoldEnd": 61.4,
+  "fadeOutEnd": 62.0,
   "rebirthDuration": 11.9,
   "rebirthBrightStart": 3.0,
   "rebirthBrightEnd": 7.6,

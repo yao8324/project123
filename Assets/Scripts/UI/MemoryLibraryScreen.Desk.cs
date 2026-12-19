@@ -201,6 +201,7 @@ namespace ArcaneArchive.UI
         private void ShowRecoveredArrival()
         {
             if (PrepareLastPage()) return;
+            if(farewellDone && memories){registrationAvailable=true;OpenVolumes(false);return;}
             registrationAvailable = true;
             LeadTo(Stop.Terminal, false);
         }
@@ -219,8 +220,7 @@ namespace ArcaneArchive.UI
             registrationAvailable = true;
             // Reserve space for feedback only after an import or a failed load.
             float noticeShift = string.IsNullOrEmpty(importNotice) ? 0 : 31;
-            string reportPath = LibraryDataPaths.ReadPath(StorySlots.SelectedReportPath);
-            bool hasReport = StorySlots.Selected?.checkpoint == StoryCheckpoint.Complete && File.Exists(reportPath);
+            bool hasReport = StorySlots.Selected?.checkpoint == StoryCheckpoint.Complete;
             float reportShift = hasReport ? 22 : 0;
             float shift = noticeShift + reportShift;
             OpenClipboard(492, 410 + shift * 2);
@@ -232,7 +232,7 @@ namespace ArcaneArchive.UI
             Rule(card, 0, -2 + shift, RegisterWidth);
             RegisterRow(L("浏览示例", "Browse samples"), Symbol.Book, -24 + shift, LoadIslandTour);
             if (hasReport)
-                RegisterRow(L("查阅修复报告","Read the repair report"), Symbol.Book, -68 + shift, () => ShowRepairReport(reportPath));
+                RegisterRow(L("记忆档案 · 剧情回放","Memories & replays"), Symbol.Book, -68 + shift, ShowMemories);
             ToggleChoice(-100, -75 + shift - reportShift * 2, L("IRIS 向导", "Iris guide"), guided, () => { ToggleTour(); ShowVisitMenu(); });
             ToggleChoice(100, -75 + shift - reportShift * 2, L("减少动效", "Less motion"), reducedMotion, () => { reducedMotion = !reducedMotion; ArcaneArchive.Core.WorldMergeSettings.SetReducedMotion(reducedMotion); ShowVisitMenu(); });
             if (noticeShift > 0)

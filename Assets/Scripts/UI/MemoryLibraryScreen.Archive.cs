@@ -178,6 +178,40 @@ namespace ArcaneArchive.UI
             return points;
         }
 
+        void LightReadingRoom()
+        {
+            var air=gameObject.AddComponent<ArcaneArchive.Visuals.LibraryAtmosphere>();
+            air.Motes(arrival.position+new Vector3(.1f,2.4f,4),Quaternion.identity,
+                new Vector3(9,5,10),new Color(1,.8f,.39f,.61f),.048f,23);
+            if(readingTable)
+            {
+                var top=readingTable.bounds;
+                air.Motes(new Vector3(top.center.x-.146f,top.max.y+.088f,top.center.z-.062f),
+                    Quaternion.identity,new Vector3(.04f,.022f,.035f),new Color(.96f,.92f,.8f,.20f),.09f,17,true);
+            }
+        }
+
+        System.Collections.IEnumerator SendToShelf(GameObject target)
+        {
+            // A visual copy keeps the actual shelf collider and reading target stable.
+            var copy=Instantiate(target);
+            foreach(var collider in copy.GetComponentsInChildren<Collider>())collider.enabled=false;
+            var start=view.transform.TransformPoint(new Vector3(.16f,-.12f,.83f));
+            var facing=view.transform.rotation*Quaternion.Euler(-12,-22,9);
+            var size=target.transform.localScale;
+            var clip=Resources.Load<AudioClip>("WorldMerge/Audio/sfx_pageflip");
+            if(clip)AudioSource.PlayClipAtPoint(clip,start,.36f);
+            for(float u=0;u<1 && target && target.activeSelf && !handlingBook;u+=Time.unscaledDeltaTime/1.3f)
+            {
+                float t=Ease(Mathf.Clamp01((u-.17f)/.83f));
+                copy.transform.position=Vector3.Lerp(start,target.transform.position,t)+Vector3.up*(Mathf.Sin(Mathf.PI*t)*.76f);
+                copy.transform.rotation=Quaternion.Slerp(facing,target.transform.rotation,t);
+                copy.transform.localScale=size*Mathf.Lerp(.06f,.84f,Ease(Mathf.Clamp01(u*6)))*(1-Ease(Mathf.Clamp01((u-.83f)/.17f)));
+                yield return null;
+            }
+            if(copy)Destroy(copy);
+        }
+
         private void PlaceFiles(bool append)
         {
             var points = arrival ? ExpandArchive(append) : shelfSlots;

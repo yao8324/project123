@@ -7,6 +7,10 @@ namespace ArcaneArchive.Knowledge
     {
         private static readonly Dictionary<string, (string title, string body)> Entries = new()
         {
+            ["被束缚的灵魂"] = ("The Bound Soul", "When the anchors went dark, I waited for another summons.\n\nSomeone bent down. Would I like to stay in the lamp, or go with them?\n\nFor the first time in years, someone waited for my answer."),
+            ["典狱长的巡检记录"] = ("The Warden’s Log", "05:58   Outer seal intact.\n05:59   Inner seal intact.\n06:00   Duplicate entry.\n06:00   Duplicate entry.\n\nThe last line is lost under ink. A fingernail scratched two words on the reverse.\n\nLet through."),
+            ["最后的誓言"] = ("The Last Oath", "I swore nobody would pass the gate before the bell fell silent.\n\nBut the clock had stopped long ago. Dawn found a crack in my shield.\n\nI loosened my grip on the sword and heard footsteps hurry past."),
+            ["明天见"] = ("See You Tomorrow", "Borrowed at 06:01\nDue tomorrow\n\nYesterday this little box could only hold a date. Today I left room for a promise.\n\nSee you tomorrow.\n\n— IRIS"),
             ["01 第一封信"] = ("01 The First Letter", "The First Letter\n\nFather sent a blank postcard. When I hold it up to the light, a faint seal appears in the top right corner. A small island rests on an open book."),
             ["02 离岸"] = ("02 Leaving Shore", "Leaving Shore\n\nThe ferry sails once each morning. Today the only passengers were a bird and me. The ferryman told me the bird had a library card, too."),
             ["03 借书证"] = ("03 A Library Card", "A Library Card\n\nThe front desk drawer holds old cards in alphabetical order. I found Father's. The last return date is tomorrow."),
