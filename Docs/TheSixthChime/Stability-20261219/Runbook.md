@@ -25,3 +25,5 @@ python3 Tools/TheSixthChime/prepare_test_profile.py stability-20261219-retest ca
 - 检查三书架近距离与远距离导引、碰撞、白馆楼梯/通道、个人书架。
 - 实际从本机文件选择器导入混合格式；追加到第 4 与第 11 本 TXT，核对原地址不变；退出重进复查。
 - 读取封印修复报告，验证英文和中文，最终尾声近景、音频和手工截图。
+
+交接包 `TheSixthChime_Stability_Windows_x64_WIP_20261219.zip` 包含完整 `win64-20261219-223702` 目录；解压后启动 `TheSixthChime.exe`。日志和 SHA-256 见 Evidence/windows-build.txt。

@@ -1,0 +1,51 @@
+The Sixth Chime Windows x64 build
+time=2026-12-19 22:37:02
+folder=/Users/jack/Desktop/虚拟环境团队/CloudMemoryLibrary/Builds/TheSixthChime/win64-20261219-223702
+scenes=Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity; Assets/CloudMemoryLibrary/Scenes/MemoryLibraryVisit.unity; Assets/CloudMemoryLibrary/Scenes/MemoryLibraryRoom.unity; Assets/Scenes/IMMonster_ThreeBoss_Book.unity; Assets/Scenes/SoulbinderComplete.unity
+result=Succeeded
+totalSize=1485406891
+totalTime=00:00:43.0040540
+totalErrors=0 totalWarnings=6
+step=Build player seconds=42.9
+step=Preprocess Player seconds=3.5
+step=Prepare For Build seconds=0.0
+step=ProducePlayerScriptAssemblies seconds=4.6
+step=Prebuild Cleanup and Recompile seconds=3.9
+step=Compile scripts seconds=3.7
+step=Generate and validate platform script types seconds=0.0
+step=Verify Build setup seconds=0.1
+step=GetUnityAssemblies seconds=0.0
+step=GetPlayerAssemblies seconds=0.0
+step=Check old data build seconds=0.1
+step=Prepare assets for target platform seconds=0.0
+step=Prepare splash screen seconds=0.0
+step=Building scenes seconds=6.7
+step=Building scene Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity seconds=1.5
+step=Building scene Assets/CloudMemoryLibrary/Scenes/MemoryLibraryVisit.unity seconds=0.2
+step=Building scene Assets/CloudMemoryLibrary/Scenes/MemoryLibraryRoom.unity seconds=0.2
+step=Building scene Assets/Scenes/IMMonster_ThreeBoss_Book.unity seconds=4.1
+step=Building scene Assets/Scenes/SoulbinderComplete.unity seconds=0.8
+step=Build scripts DLLs seconds=0.0
+step=GetSystemAssemblies seconds=0.0
+step=Build GlobalGameManagers file seconds=0.1
+step=Writing asset files seconds=7.7
+step=Packaging assets - globalgamemanagers.assets seconds=2.6
+step=Packaging assets - resources.assets seconds=2.7
+step=Packaging assets - sharedassets0.assets = additional assets for scene 0: Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity seconds=0.0
+step=Packaging assets - sharedassets1.assets = additional assets for scene 1: Assets/CloudMemoryLibrary/Scenes/MemoryLibraryVisit.unity seconds=0.0
+step=Packaging assets - sharedassets2.assets = additional assets for scene 2: Assets/CloudMemoryLibrary/Scenes/MemoryLibraryRoom.unity seconds=0.0
+step=Packaging assets - sharedassets3.assets = additional assets for scene 3: Assets/Scenes/IMMonster_ThreeBoss_Book.unity seconds=1.8
+step=Packaging assets - sharedassets4.assets = additional assets for scene 4: Assets/Scenes/SoulbinderComplete.unity seconds=0.4
+step=Building Resources/unity_builtin_extra seconds=0.1
+step=Creating compressed player package seconds=10.4
+step=Write data build dirty tracking information seconds=1.3
+step=Postprocess built player seconds=6.7
+step=Setup incremental player build seconds=0.1
+step=Incremental player build seconds=3.5
+step=Report output files seconds=0.0
+
+/Users/jack/Desktop/虚拟环境团队/CloudMemoryLibrary/Builds/TheSixthChime/win64-20261219-223702/TheSixthChime.exe: PE32+ executable (GUI) x86-64, for MS Windows
+ZIP TheSixthChime_Stability_Windows_x64_WIP_20261219.zip
+bytes 1053736327
+SHA256 01a29a488f4c1b1a858b5013fec1b60c73507ce5d64244a508ce128fa4f2313f
+ZIP integrity PASS; Windows native runtime not verified.
