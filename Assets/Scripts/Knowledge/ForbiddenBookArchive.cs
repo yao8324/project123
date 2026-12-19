@@ -72,7 +72,7 @@ namespace ArcaneArchive.Knowledge
             alreadyArchived = File.Exists(readableRecord);
             if (!alreadyArchived)
             {
-                var temporary = record + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                var temporary = Path.Combine(directory, Path.GetRandomFileName());
                 try
                 {
                     using (var writer = new BinaryWriter(File.Open(temporary, FileMode.CreateNew), Utf8))

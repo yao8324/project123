@@ -18,6 +18,12 @@ namespace ArcaneArchive.Core
             LibraryPreferences.Save();
         }
 
+        private const string ShakeKey="TheSixthChime.CameraShake";
+        public static bool ShakeEnabled => !ReducedMotion && LibraryPreferences.GetInt(ShakeKey,1)==1;
+        public static void ToggleShake(){
+            LibraryPreferences.SetInt(ShakeKey, ShakeEnabled ? 0 : 1);
+            LibraryPreferences.Save();
+        }
         private const string VolumeKey = "TheSixthChime.Volume";
         private const string SubtitlesKey = "TheSixthChime.Subtitles";
         private const string QualityKey = "TheSixthChime.Quality";
@@ -58,7 +64,12 @@ namespace ArcaneArchive.Core
             LibraryPreferences.Save();
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void ApplyAudio() => AudioListener.volume = Volume / 100f;
+        private static void ApplyAudio()
+        {
+            AudioListener.volume = Volume / 100f;
+            var index=System.Array.IndexOf(QualitySettings.names, Quality);
+            if(index>=0 && QualitySettings.GetQualityLevel()!=index)QualitySettings.SetQualityLevel(index,true);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetCache() { reducedMotion = null; subtitles = null; volume = quality = sensitivity = null; }

@@ -57,11 +57,11 @@ namespace ArcaneArchive.UI
             composite.raycastTarget = false;
 
             // Bottom subtitle block.
-            var subBack = NewRect<Image>(cv, "Subtitle backing", Vector2.zero, new Vector2(1120, 104));
+            var subBack = NewRect<Image>(cv, "Subtitle backing", Vector2.zero, new Vector2(1120, 78));
             subBack.rectTransform.anchorMin = subBack.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             subBack.rectTransform.pivot = new Vector2(0.5f, 0f);
             subBack.rectTransform.anchoredPosition = new Vector2(0, 26);
-            subBack.color = new Color(0.01f, 0.015f, 0.03f, 0f);
+            subBack.color = new Color32(23,28,37,255);
             subBack.raycastTarget = false;
             subBack.gameObject.AddComponent<CanvasGroup>().alpha = 0f;
             subtitleBacking = subBack.GetComponent<CanvasGroup>();
@@ -71,7 +71,7 @@ namespace ArcaneArchive.UI
             warningSubtitle.rectTransform.pivot = new Vector2(0.5f, 1f);
             warningSubtitle.rectTransform.anchoredPosition = new Vector2(0, -25);
 
-            subtitle = NewText(cv, "Subtitle", "", 28, Color.white, false, 1120, 60);
+            subtitle = NewText(cv, "Subtitle", "", 28, Color.white, false, 1072, 60);
             subtitle.rectTransform.anchorMin = subtitle.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             subtitle.rectTransform.pivot = new Vector2(0.5f, 0f);
             subtitle.rectTransform.anchoredPosition = new Vector2(0, 34);
@@ -291,11 +291,11 @@ namespace ArcaneArchive.UI
             if (!ArcaneArchive.Core.WorldMergeSettings.Subtitles) alpha = 0;
             if (!subtitle) return;
             subtitle.text = text ?? "";
-            var c = color; c.a = alpha;
+            var c = new Color(.957f,.906f,.784f,alpha);
             subtitle.color = c;
             var rt = subtitle.rectTransform;
             rt.anchoredPosition = new Vector2(0, 34);
-            if (subtitleBacking) subtitleBacking.alpha = Mathf.Clamp01(alpha * 0.62f) * (string.IsNullOrEmpty(text) ? 0f : 1f);
+            if (subtitleBacking) subtitleBacking.alpha = Mathf.Clamp01(alpha * 0.87f) * (string.IsNullOrEmpty(text) ? 0f : 1f);
         }
 
         public void SetWarningSubtitle(string text, float alpha)

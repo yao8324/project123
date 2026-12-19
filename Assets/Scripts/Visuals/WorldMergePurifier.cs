@@ -138,7 +138,7 @@ namespace ArcaneArchive.Visuals
             bool active = Active;
             ApplyHallAtmosphere();
             if (worldRoot && worldRoot.gameObject.activeSelf != active) worldRoot.gameObject.SetActive(active);
-            bool showHud = Calm && !BlocksGameMenu && !menu.IsOpen;
+            bool showHud = Calm && backpackOpen && !menu.IsOpen;
             if (hudRoot && hudRoot.gameObject.activeSelf != showHud) hudRoot.gameObject.SetActive(showHud);
             if (!active)
             {
@@ -168,6 +168,11 @@ namespace ArcaneArchive.Visuals
             else
             {
                 UpdateWorldInput();
+            }
+            if (Time.unscaledTime >= lastRestoration + 1.4f && lastRestoration > 0 && CanInteract)
+            {
+                lastRestoration=-100f;
+                ShowToast(WorldMergePurifyConfig.Pick("\u7eb8\u6865\u4e0a\u7684\u786c\u5e01\uff0c\u8fd8\u7559\u7740\u90a3\u9053\u7f3a\u53e3\u3002", "The coin on the paper bridge still has that notch."));
             }
             UpdateToast();
             UpdatePrompt();
@@ -384,6 +389,7 @@ namespace ArcaneArchive.Visuals
                 ShowToast(WorldMergePurifyConfig.Pick("已收进记忆背包：", "Stored in memory backpack: ") + config.ShardName(index) +
                           WorldMergePurifyConfig.Pick("    [Tab] 打开记忆背包", "    [Tab] Open backpack"));
             }
+            else ShowToast(WorldMergePurifyConfig.Pick("\u672a\u80fd\u4fdd\u5b58", "Could not save. Try again."));
             CloseInspect(true);
         }
 
@@ -410,6 +416,7 @@ namespace ArcaneArchive.Visuals
             if (!backpackOpen)
             {
                 if (!Active || CombatOrCinematic || menu.IsOpen) return;
+                toastUntil = 0;
                 backpackOpen = true;
                 BlocksGameMenu = true;
                 if (player)
@@ -441,7 +448,12 @@ namespace ArcaneArchive.Visuals
 
         private void UpdateBackpackInput()
         {
-            if (EscapePressed() || TabPressed()) CloseBackpack();
+            if (EscapePressed() || TabPressed()) { CloseBackpack(); return; }
+            var keys = Keyboard.current;
+            if (keys == null) return;
+            int index = keys.digit1Key.wasPressedThisFrame ? 0 : keys.digit2Key.wasPressedThisFrame ? 1 : keys.digit3Key.wasPressedThisFrame ? 2 : -1;
+            if (index >= 0 && index < config.shards.Length && WorldMergeProgress.IsShardAvailable(index))
+                OnBackpackRowClicked(index);
         }
 
         // ---------------- purification ----------------
@@ -474,7 +486,17 @@ namespace ArcaneArchive.Visuals
                 return;
             }
             int before = WorldMergeProgress.Pollution;
-            if (!WorldMergeProgress.Purify(shelfIndex)) return;
+            // Changed is synchronous. Do not let restoration overwrite the initial pose.
+            changingShelf = shelfIndex;
+            try
+            {
+                if (!WorldMergeProgress.Purify(shelfIndex))
+                {
+                    ShowToast(WorldMergePurifyConfig.Pick("未能保存，请重试", "Could not save. Try again."));
+                    return;
+                }
+            }
+            finally { changingShelf = -1; }
             int after = WorldMergeProgress.Pollution;
             if (shelfVisuals != null && shelfIndex < shelfVisuals.Length && shelfVisuals[shelfIndex] != null)
                 BeginPurifyAnimation(shelfVisuals[shelfIndex]);
@@ -493,6 +515,7 @@ namespace ArcaneArchive.Visuals
 
         // ---------------- progress / notifications ----------------
 
+        private int changingShelf = -1;
         private void OnProgressChanged()
         {
             EnsureBuilt();
@@ -509,7 +532,7 @@ namespace ArcaneArchive.Visuals
             {
                 var visual = shelfVisuals[i];
                 if (visual == null) continue;
-                if (skipAnimating && visual.animating) continue;
+                if (skipAnimating && (i == changingShelf || visual.animating)) continue;
                 bool purified = WorldMergeProgress.IsShelfPurified(i);
                 visual.progress = purified ? 1f : 0f;
                 visual.animating = false;
@@ -537,7 +560,7 @@ namespace ArcaneArchive.Visuals
         {
             if (!toastLabel || !toastRoot) return;
             float remaining = toastUntil - Time.unscaledTime;
-            bool visible = remaining > 0f && toastText.Length > 0;
+            bool visible = remaining > 0f && toastText.Length > 0 && !menu.IsOpen && !campaign.ShowingStory && !BlocksGameMenu;
             if (toastRoot.activeSelf != visible) toastRoot.SetActive(visible);
             if (!visible) return;
             float alpha = Mathf.Clamp01(remaining / 0.45f);

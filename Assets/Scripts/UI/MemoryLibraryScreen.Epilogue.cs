@@ -15,7 +15,7 @@ namespace ArcaneArchive.UI
         private bool newWingAwaiting, wingDialogueSpoken, followingPlayer;
         private float wingThresholdZ;
         private Stop beforeWing;
-        private Mesh recoveredLampMesh;
+        private Mesh recoveredLampMesh, recoveredDesk;
         private Material recoveredLampMaterial;
 
         private void BuildRecoveredLamps()
@@ -25,17 +25,20 @@ namespace ArcaneArchive.UI
             if (!shader) return;
             recoveredLampMesh = ArcaneArchive.Visuals.MemoryArtifactGeometry.CopperLantern(true);
             recoveredLampMaterial = new Material(shader);
-            var table = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            table.name = "Copper lantern stand";
-            table.transform.SetParent(arrival.parent, true);
-            table.transform.position = arrival.position + new Vector3(-1.525f,.325f,2f);
-            table.transform.localScale = new Vector3(1.1f,.65f,.65f);
-            table.GetComponent<MeshRenderer>().sharedMaterial = roomPaper;
+            var table = new GameObject("Recovered registration desk",typeof(MeshRenderer),typeof(MeshFilter),typeof(BoxCollider));
+            table.transform.SetParent(arrival.parent,true);
+            table.transform.position=arrival.position+new Vector3(-1.525f,0,2.91f);
+            table.transform.rotation=Quaternion.Euler(0,180,0);
+            table.GetComponent<MeshFilter>().sharedMesh=recoveredDesk=ArcaneArchive.Visuals.CampaignFieldStation.WritingDesk(false);
+            table.GetComponent<MeshRenderer>().sharedMaterial=recoveredLampMaterial;
+            var bounds=table.GetComponent<BoxCollider>();
+            bounds.center=new Vector3(0,.40f,0);
+            bounds.size=new Vector3(1.24f,.80f,.68f);
             foreach (float x in new[] { -1.8f, -1.25f })
             {
                 var lamp = new GameObject("Recovered copper lantern", typeof(MeshFilter), typeof(MeshRenderer));
                 lamp.transform.SetParent(arrival.parent, true);
-                lamp.transform.position = arrival.position + new Vector3(x, .65f, 2f);
+                lamp.transform.position = arrival.position + new Vector3(x, .805f, 2.91f);
                 lamp.GetComponent<MeshFilter>().sharedMesh = recoveredLampMesh;
                 lamp.GetComponent<MeshRenderer>().sharedMaterial = recoveredLampMaterial;
                 var lightObject = new GameObject("Warm lantern light");

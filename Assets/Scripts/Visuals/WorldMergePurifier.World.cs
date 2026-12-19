@@ -18,10 +18,10 @@ namespace ArcaneArchive.Visuals
             public GameObject root;
             public Material material;
             public Material orbMaterial;
-            public MeshRenderer booksBroken;
-            public MeshRenderer booksRestored;
+            public MeshRenderer[] booksBroken;
+            public MeshRenderer[] booksRestored;
             public Light lamp;
-            public Transform restoredObject;
+            public Transform restoredObject, readingDesk, insert;
             public float seed;
             public float progress;
             public bool animating;
@@ -71,9 +71,8 @@ namespace ArcaneArchive.Visuals
         private AudioClip purifyClip;
         private float worldTime;
         private readonly List<(Light light, float intensity, Color color)> hallLights = new();
-        private Transform gateOuterLamp, gateInnerLamp;
-        private Mesh gateLitMesh;
-        private TMP_Text worldClock;
+        private ChimeGate gate;
+
         private bool hallLightsModified;
 
 
@@ -112,28 +111,7 @@ namespace ArcaneArchive.Visuals
             foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 if (light.transform.root.name.StartsWith("Milan Library", System.StringComparison.Ordinal))
                     hallLights.Add((light, light.intensity, light.color));
-            var lanternMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
-            gateLitMesh = Own(MemoryArtifactGeometry.CopperLantern(true));
-            gateOuterLamp = MakeRendererChild(worldRoot.transform, "Outer copper lantern", gateLitMesh, lanternMaterial, Vector3.one);
-            gateOuterLamp.position = new Vector3(-2.15f,.18f,3.55f);
-            gateInnerLamp = MakeRendererChild(worldRoot.transform, "Inner copper lantern", Own(MemoryArtifactGeometry.CopperLantern(false)), lanternMaterial, Vector3.one);
-            gateInnerLamp.position = new Vector3(-2.65f,.18f,3.55f);
-            var clockMesh = new WorldMergeMeshBuilder();
-            clockMesh.Ring(Vector3.zero,.56f,.06f,0,360,new Color(.88f,.67f,.35f),48);
-            var clockFrame = MakeRendererChild(worldRoot.transform,"Tower clock frame",Own(clockMesh.Build("Tower clock frame")),lanternMaterial,Vector3.one);
-            clockFrame.position=new Vector3(0,3.4f,3.48f);
-            var clockText = new GameObject("Tower clock reading",typeof(TextMeshPro));
-            clockText.transform.SetParent(clockFrame,false);
-            clockText.transform.localRotation=Quaternion.Euler(0,180,0);
-            clockText.transform.localPosition=new Vector3(0,0,.035f);
-            clockText.transform.localScale=Vector3.one*.17f;
-            worldClock=clockText.GetComponent<TMP_Text>();
-            worldClock.font=Own(LibraryFonts.Create());
-            worldClock.fontSize=4;
-            worldClock.rectTransform.sizeDelta=new Vector2(5,2);
-            worldClock.alignment=TextAlignmentOptions.Center;
-            worldClock.color=new Color(.98f,.85f,.57f);
-            worldClock.text="05:50";
+            gate = ChimeGate.Mount(worldRoot.transform, "05:50", 0);
             BuildParticles();
             BuildAudio();
             builtWorld = true;
@@ -151,9 +129,9 @@ namespace ArcaneArchive.Visuals
             }
             hallLightsModified = true;
             string clock = StorySlots.Clock(StorySlots.Running);
-            if (worldClock && worldClock.text != clock) worldClock.text = clock;
+            if (gate) gate.SetTime(clock);
             if (hudClock && hudClock.text != clock) hudClock.text = clock;
-            if (gateInnerLamp && repair >= .85f) gateInnerLamp.GetComponent<MeshFilter>().sharedMesh = gateLitMesh;
+
         }
 
         private void RestoreHallLights()
@@ -193,6 +171,17 @@ namespace ArcaneArchive.Visuals
             var outline = MakeRendererChild(root.transform, "Contour", crystal, outlineMat, Vector3.one * .45f);
             var detailMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
             MakeRendererChild(core, "Reverse memory detail", Own(MemoryArtifactGeometry.Reverse(index)), detailMaterial, Vector3.one);
+            var rest = new WorldMergeMeshBuilder();
+            var wood = new Color(.20f,.095f,.048f);
+            var rim = new Color(.62f,.4f,.16f);
+            rest.Beam(new Vector3(0,.05f,0),new Vector3(.44f,.10f,.38f),wood);
+            rest.Beam(new Vector3(0,.425f,0),new Vector3(.18f,.65f,.17f),wood);
+            foreach (float y in new[]{.115f,.66f,.72f})
+                rest.Beam(new Vector3(0,y,0),new Vector3(.215f,.028f,.21f),rim);
+            rest.Beam(new Vector3(0,.756f,0),new Vector3(.46f,.062f,.36f),wood);
+            rest.Beam(new Vector3(0,.792f,0),new Vector3(.415f,.012f,.306f),rim);
+            var pedestal=MakeRendererChild(worldRoot.transform,"Memory lectern",Own(rest.Build("Memory lectern")),detailMaterial,Vector3.one);
+            pedestal.position=new Vector3(def.x,0,def.z);
             var haloBuilder = new WorldMergeMeshBuilder();
             haloBuilder.Quad(Vector3.zero, 0.76f, 0.76f, Color.white);
             Mesh haloMesh = Own(haloBuilder.Build("Shard Rune Halo " + index));
@@ -273,15 +262,20 @@ namespace ArcaneArchive.Visuals
             Mesh cabinetMesh = Own(cabinetBuilder.Build("Shelf Cabinet " + index));
             MakeRendererChild(root.transform, "Cabinet", cabinetMesh, shelfMat, Vector3.one);
 
-            var brokenBuilder = new WorldMergeMeshBuilder();
-            AddBooks(brokenBuilder, index, false);
-            Mesh brokenMesh = Own(brokenBuilder.Build("Broken Books " + index));
-            var broken = MakeRendererChild(root.transform, "Books Broken", brokenMesh, shelfMat, Vector3.one).GetComponent<MeshRenderer>();
-
-            var restoredBuilder = new WorldMergeMeshBuilder();
-            AddBooks(restoredBuilder, index, true);
-            Mesh restoredMesh = Own(restoredBuilder.Build("Restored Books " + index));
-            var restored = MakeRendererChild(root.transform, "Books Restored", restoredMesh, shelfMat, Vector3.one).GetComponent<MeshRenderer>();
+            MeshRenderer[] Rows(bool repaired)
+            {
+                var rows = new MeshRenderer[3];
+                for (int row=0;row<3;row++)
+                {
+                    var builder = new WorldMergeMeshBuilder();
+                    AddBooks(builder,index,repaired,row);
+                    string label=(repaired?"Bound books ":"Damaged books ")+row;
+                    rows[row]=MakeRendererChild(root.transform,label,Own(builder.Build(label)),shelfMat,Vector3.one).GetComponent<MeshRenderer>();
+                }
+                return rows;
+            }
+            var broken=Rows(false);
+            var restored=Rows(true);
 
             var orbMat = Own(new Material(Resources.Load<Shader>("WorldMerge/ShelfLamp")));
             orbMat.SetFloat("_Seed", index * 1.3f + 0.2f);
@@ -292,11 +286,11 @@ namespace ArcaneArchive.Visuals
             var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             var orbCollider = orb.GetComponent<Collider>();
             if (orbCollider) Destroy(orbCollider);
-            orb.name = "Lamp Orb";
+            orb.name = "Recessed lamp";
             orb.layer = 0;
             orb.transform.SetParent(root.transform, false);
             orb.transform.localPosition = new Vector3(0.5f, 2.52f, 0.02f);
-            orb.transform.localScale = Vector3.one * 0.19f;
+            orb.transform.localScale = new Vector3(.14f,.045f,.09f);
             var orbRenderer = orb.GetComponent<MeshRenderer>();
             orbRenderer.sharedMaterial = orbMat;
             orbRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -313,10 +307,29 @@ namespace ArcaneArchive.Visuals
             ornament.Beam(new Vector3(.5f,2.4f,.02f), new Vector3(.28f,.04f,.28f), bronze);
             var propMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
             MakeRendererChild(root.transform, "Copper lantern frame", Own(ornament.Build("Copper lantern frame")), propMaterial, Vector3.one);
-            var memory = MakeRendererChild(root.transform, "Restored childhood object", Own(MemoryArtifactGeometry.Reverse(index)), propMaterial, Vector3.one * .38f);
+            var memory = MakeRendererChild(root.transform,"Restored childhood object",Own(MemoryArtifactGeometry.Body(index)),propMaterial,Vector3.one*.38f);
+            Transform insert=MakeRendererChild(memory,"Returning detail",Own(MemoryArtifactGeometry.Reverse(index)),propMaterial,Vector3.one);
+            if(index==1)
+            {
+                var page=new WorldMergeMeshBuilder();
+                page.Beam(new Vector3(.18f,0,.14f),new Vector3(.36f,.55f,.02f),new Color(.93f,.83f,.64f));
+                for(int line=0;line<5;line++)
+                    page.Beam(new Vector3(.18f,.09f-.04f*line,.154f),new Vector3(.31f,.008f,.006f),new Color(.34f,.21f,.15f));
+                insert=MakeRendererChild(memory,"Missing score leaf",Own(page.Build("Score")),propMaterial,Vector3.one);
+            }
+            else if(index!=2) insert=null;
             memory.localPosition = new Vector3(-.43f, 1.63f, .30f);
             memory.gameObject.SetActive(false);
 
+            Transform table = null;
+            if(index == 0)
+            {
+                table = MakeRendererChild(root.transform,"Window desk",Own(CampaignFieldStation.WritingDesk(false)),propMaterial,Vector3.one*.81f);
+                var marks = new WorldMergeMeshBuilder();
+                for(int i=0;i<5;i++)
+                    marks.Beam(new Vector3(-.93f+i*.017f,.008f,.53f+i*.009f),new Vector3(.39f-i*.048f,.003f,.005f),new Color(.66f,.42f,.24f));
+                MakeRendererChild(root.transform,"Desk scuffs",Own(marks.Build("Drag marks")),propMaterial,Vector3.one);
+            }
             var lightGo = new GameObject("Shelf Lamp Light");
             lightGo.layer = 0;
             lightGo.transform.SetParent(root.transform, false);
@@ -337,7 +350,7 @@ namespace ArcaneArchive.Visuals
                 booksBroken = broken,
                 booksRestored = restored,
                 lamp = lamp,
-                restoredObject = memory,
+                restoredObject = memory, readingDesk = table, insert = insert,
                 seed = seed,
                 progress = 0f,
                 highlight = 0f
@@ -374,6 +387,17 @@ namespace ArcaneArchive.Visuals
             b.Beam(new Vector3(center, bottomY + height * .5f, z), new Vector3(width * .82f, height * .92f, depth * .91f), paper, roll);
             b.Beam(new Vector3(center, bottomY + height * .5f, z + depth * .5f), new Vector3(width, height, .022f), leather, roll);
             b.Beam(new Vector3(center, bottomY + height * .5f, z - depth * .5f), new Vector3(width, height, .013f), leather, roll);
+            if (Mathf.Abs(roll) > .01f)
+            {
+                Vector3 origin=new Vector3(center,bottomY+height*.5f,z+depth*.5f+.014f);
+                Quaternion angle=Quaternion.Euler(0,0,roll);
+                for(int edge=0;edge<5;edge++)
+                {
+                    float y=-height*.44f+edge*.011f;
+                    b.Beam(origin+angle*new Vector3(-width*.18f,y,0),new Vector3(width*(.62f-.09f*edge),.011f,.004f),Color.Lerp(paper,leather,.3f+edge*.14f),roll);
+                }
+                b.Beam(origin+angle*new Vector3(0,.035f,0),new Vector3(.006f,height*.55f,.004f),new Color(.085f,.04f,.018f),roll-9f);
+            }
             if (Mathf.Abs(roll) < .01f)
             {
                 float face = z + depth * .5f + .014f;
@@ -384,13 +408,12 @@ namespace ArcaneArchive.Visuals
 
         }
 
-        private static void AddBooks(WorldMergeMeshBuilder b, int seed, bool restored)
+        private static void AddBooks(WorldMergeMeshBuilder b, int seed, bool restored, int row)
         {
-            var rnd = new System.Random(seed * 131 + 17 + (restored ? 999 : 1));
+            var rnd = new System.Random(seed * 131 + row * 41 + 17 + (restored ? 999 : 1));
             float R() => (float)rnd.NextDouble();
             float[] bottoms = { 0.225f, 0.845f, 1.465f };
             Color page = new Color(0.84f, 0.79f, 0.66f);
-            for (int row = 0; row < bottoms.Length; row++)
             {
                 float bottom = bottoms[row];
                 if (restored)
@@ -423,7 +446,7 @@ namespace ArcaneArchive.Visuals
                         float h = 0.24f + R() * 0.16f;
                         Color color = BookPalette[(int)(R() * BookPalette.Length)] * 0.82f;
                         color.a = 1f;
-                        float roll = R() < 0.24f ? (R() < 0.5f ? -0.28f : 0.28f) : 0f;
+                        float roll = R() < 0.24f ? (R() < 0.5f ? -10f : 10f) : 0f;
                         AddBook(b, x, bottom, w, h, 0.2f, color, roll, 0.04f);
                         x += w + (roll != 0f ? 0.055f : 0.01f);
                         if (!stacked && row == 1 && x > 0.15f)
@@ -437,7 +460,7 @@ namespace ArcaneArchive.Visuals
                     }
                 }
             }
-            if (!restored)
+            if (!restored && row==0)
             {
                 // A fallen book and loose pages on the floor in front of the shelf.
                 b.Beam(new Vector3(0.2f, 0.035f, 0.62f), new Vector3(0.34f, 0.055f, 0.24f), new Color(0.55f, 0.34f, 0.22f), 0.32f);
@@ -546,6 +569,8 @@ namespace ArcaneArchive.Visuals
         private void UpdateWorld(float dt)
         {
             worldTime += dt;
+            int guided = WorldMergeProgress.Selected >= 0 && CanInteract ? config.ShelfIndexForShard(WorldMergeProgress.Selected) : -1;
+            ShowShelfRoute(guided);
             bool reduced = WorldMergeSettings.ReducedMotion;
             Vector3 camPos = view ? view.transform.position : Vector3.zero;
 
@@ -555,9 +580,9 @@ namespace ArcaneArchive.Visuals
                 {
                     var shard = shardVisuals[i];
                     if (shard == null || !shard.root.activeSelf) continue;
-                    float bob = reduced ? 0f : Mathf.Sin(worldTime * 1.15f + shard.phase) * 0.05f;
+                    float bob = reduced || hoverShard!=i ? 0f : Mathf.Sin(worldTime * 1.15f + shard.phase) * 0.05f;
                     shard.root.transform.position = shard.basePos + Vector3.up * bob;
-                    float spin = reduced ? 0f : worldTime * 22f + shard.phase * 30f;
+                    float spin = reduced ? 0f : Mathf.Sin(worldTime*.52f)*7f;
                     Quaternion tilt = Quaternion.Euler(reduced ? 0f : Mathf.Sin(worldTime * 0.7f + shard.phase) * 5f, spin, 0f);
                     shard.core.localRotation = tilt;
                     shard.outline.localRotation = tilt;
@@ -569,11 +594,13 @@ namespace ArcaneArchive.Visuals
                     }
                     bool on = hoverShard == i && !BlocksGameMenu;
                     shard.coreMaterial.SetFloat("_Highlight", on ? 1f : 0f);
+                    shard.coreMaterial.SetFloat("_Glow", on ? 1.1f : .46f);
+                    if(shard.halo && shard.halo.gameObject.activeSelf!=on) shard.halo.gameObject.SetActive(on);
                     shard.outlineMaterial.SetFloat("_Highlight", on ? 1f : 0f);
                     shard.haloMaterial.SetFloat("_Highlight", on ? 1f : 0f);
                     if (shard.glow)
                     {
-                        shard.glow.enabled = Calm;
+                        shard.glow.enabled = Calm && on;
                         shard.glow.intensity = (on ? 1.5f : 0.95f) * (0.85f + 0.15f * Mathf.Sin(worldTime * 2.6f + shard.phase));
                     }
                 }
@@ -586,7 +613,7 @@ namespace ArcaneArchive.Visuals
                 {
                     var shelf = shelfVisuals[s];
                     if (shelf == null) continue;
-                    float target = hoverShelf == s && !BlocksGameMenu && CanInteract ? (hoverReady ? 1f : 0.4f) : 0f;
+                    float target = guided == s ? 1f : hoverShelf == s && !BlocksGameMenu && CanInteract ? (hoverReady ? 1f : 0.4f) : 0f;
                     shelf.highlight = Mathf.MoveTowards(shelf.highlight, target, dt * 5f);
                     if (shelf.animating)
                     {
@@ -601,28 +628,54 @@ namespace ArcaneArchive.Visuals
             UpdateGold(dt);
         }
 
+        private float lastRestoration = -100f;
+
         private void ApplyShelfVisual(ShelfVisual shelf, bool reduced)
         {
             float p = Mathf.Clamp01(shelf.progress);
+            if (shelf.readingDesk) shelf.readingDesk.localPosition = new Vector3(-1.31f-.19f*Mathf.SmoothStep(0,1,p),0,.33f);
             shelf.material.SetFloat("_Purify", p);
             shelf.material.SetFloat("_Highlight", shelf.highlight);
             float corruptPart = Mathf.Clamp01(1f - p * 2f);
             float warmPart = Mathf.Clamp01(p * 2f - 1f);
             shelf.orbMaterial.SetFloat("_Purify", warmPart);
             shelf.orbMaterial.SetFloat("_Intensity", Mathf.Lerp(1.5f, 1.9f, warmPart));
-            bool restored = p >= 0.5f;
-            if (shelf.booksBroken) shelf.booksBroken.enabled = !restored;
-            if (shelf.booksRestored) shelf.booksRestored.enabled = restored;
-            if (shelf.restoredObject) { shelf.restoredObject.gameObject.SetActive(restored); shelf.restoredObject.localPosition = new Vector3(-.43f, Mathf.Lerp(1.42f, 1.63f, p), .30f); }
+            for (int row=0;row<3;row++)
+            {
+                float slide=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f+.16f*row,.52f+.16f*row,p));
+                var old=shelf.booksBroken[row];
+                var bound=shelf.booksRestored[row];
+                old.enabled=slide<.5f;
+                bound.enabled=!old.enabled;
+                float inset=reduced?0:.26f*(1-Mathf.Abs(2*slide-1));
+                var moving=old.enabled?old:bound;
+                moving.transform.localPosition=Vector3.back*inset;
+            }
+            if (shelf.restoredObject)
+            {
+                var relic=shelf.restoredObject;
+                relic.gameObject.SetActive(p>.01f);
+                float fit=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.01f,.36f,p));
+                relic.localPosition=new Vector3(-.43f,1.65f,.30f+(reduced?0:.4f*(1-fit)));
+                relic.localScale=Vector3.one*(.38f*fit);
+                relic.localRotation=Quaternion.Euler(0,reduced?0:(1-fit)*60,0);
+            }
+            if(shelf.insert)
+            {
+                float unfold=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.42f,.91f,p));
+                shelf.insert.localRotation=Quaternion.Euler(0,0,reduced?0:168*(1-unfold));
+            }
             if (shelf.lamp)
             {
-                bool lit = Calm;
+                bool lit = Calm && (p > 0 || shelf.highlight > .01f);
                 shelf.lamp.enabled = lit;
                 if (lit)
                 {
                     float pulse = 0.82f + 0.18f * Mathf.Sin(worldTime * 3.0f + shelf.seed);
                     shelf.lamp.color = Color.Lerp(new Color(1f, 0.16f, 0.22f, 1f), new Color(1f, 0.82f, 0.55f, 1f), warmPart);
-                    shelf.lamp.intensity = 1.75f * corruptPart * pulse + 2.35f * warmPart;
+                    float beat = (Time.unscaledTime - lastRestoration - shelf.index*.36f)/.62f;
+                    float accent = !reduced && beat>0 && beat<1 ? Mathf.Sin(beat*Mathf.PI) : 0;
+                    shelf.lamp.intensity = 1.75f * corruptPart * pulse + (2.35f + accent*2.7f) * warmPart;
                 }
             }
         }
@@ -633,6 +686,8 @@ namespace ArcaneArchive.Visuals
             shelf.animStart = Time.unscaledTime;
             shelf.animDuration = WorldMergeSettings.ReducedMotion ? 0.5f : 1.9f;
             shelf.animating = true;
+            if (WorldMergeProgress.PurifiedShelfCount == 3)
+                lastRestoration = Time.unscaledTime + shelf.animDuration;
         }
 
         private void UpdateAsh(float pollution01, bool calm)

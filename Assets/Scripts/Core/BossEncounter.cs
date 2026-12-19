@@ -28,7 +28,7 @@ namespace ArcaneArchive.Core
         private BossDefeatCinematic defeatShot;
         public bool DefeatPlaying => defeatShot && defeatShot.isActiveAndEnabled;
         public bool FightSkipped { get; private set; }
-        private bool CanSkipFight => IsActive && CurrentState != State.Won && !DefeatPlaying &&
+        internal bool CanSkipFight => IsActive && !IsFinished && !DefeatPlaying &&
             campaign && campaign.Active && !campaign.ShowingStory;
         private Vector3 returnPosition;
         private Quaternion returnRotation;
@@ -427,7 +427,7 @@ namespace ArcaneArchive.Core
             ConcludeBattle(won);
         }
 
-        private void SkipFight()
+        internal void SkipFight()
         {
             if (!CanSkipFight) return;
             FightSkipped = true;
@@ -456,7 +456,10 @@ namespace ArcaneArchive.Core
             var subject = KnightMode ? BossDefeatCinematic.Subject.Knight : BossDefeatCinematic.Subject.Warden;
             PlaySound(definition.impactSound, .55f);
             defeatShot = BossDefeatCinematic.Play(View, arena.boss, subject, sparks, PresentBoss,
-                () => menu.ShowPage(RecoveryMenu.Page.BattleResult));
+                () => {
+                    if (campaign && campaign.MainLineRun && campaign.AdvanceAfterVictory()) return;
+                    menu.ShowPage(RecoveryMenu.Page.BattleResult);
+                });
         }
 
         private void SetState(State value)

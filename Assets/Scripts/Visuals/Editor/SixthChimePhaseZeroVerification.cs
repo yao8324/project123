@@ -42,7 +42,8 @@ namespace ArcaneArchive.Visuals.Editor
                 string legacy = Path.Combine(root, ".legacy-player-data");
                 string OldFile(string relative, string contents)
                 {
-                    string path = Path.Combine(legacy, relative);
+                    // Match the canonical separators used by LegacyPath on Windows.
+                    string path = Path.GetFullPath(Path.Combine(legacy, relative));
                     Directory.CreateDirectory(Path.GetDirectoryName(path));
                     File.WriteAllText(path, contents);
                     return path;

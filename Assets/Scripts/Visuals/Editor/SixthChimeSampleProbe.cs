@@ -41,6 +41,10 @@ namespace ArcaneArchive.Visuals.Editor
         public static void RunContinue() => Begin("cold-continue");
         public static void RunCoreTrace() => Begin("core-trace");
         public static void RunVisitor() => Begin("white-hall");
+        public static void RunWindow() => Begin("white-hall-window");
+        public static void RunLamps() => Begin("white-hall-lamps");
+        public static void RunGallery() => Begin("white-hall-gallery");
+        public static void RunSurvey() => Begin("white-hall-survey");
         public static void RunVisitorRetest() => Begin("white-hall-retest");
         public static void RunAllShelves() => Begin("all-shelves");
         public static void RunAllShelvesRetest() => Begin("all-shelves-retest");
@@ -97,10 +101,10 @@ namespace ArcaneArchive.Visuals.Editor
                 double now = EditorApplication.timeSinceStartup;
                 if (now - began > 220) throw new TimeoutException("Sample probe exceeded 220 seconds.");
                 EditorApplication.QueuePlayerLoopUpdate();
-                if (mode == "first-shelf-sample" && now >= nextFrame && Time.frameCount > 5)
+                if ((mode == "first-shelf-sample" || mode.StartsWith("all-shelves")) && now >= nextFrame && Time.frameCount > 5)
                 {
                     ScreenCapture.CaptureScreenshot(Path.Combine(output, "frames", (frameIndex++).ToString("D5") + ".png"));
-                    nextFrame = now + .2;
+                    nextFrame = now + (System.Environment.GetEnvironmentVariable("CHIME_LIGHT_CAPTURE")=="1" ? 2 : .2);
                 }
                 if (Steps.Count == 0) { Finish(null); return; }
                 var step = Steps.Peek();
@@ -217,6 +221,43 @@ namespace ArcaneArchive.Visuals.Editor
             }
             throw new InvalidOperationException("Could not position at interaction collider " + target.name);
         }
+        private static void Survey(Camera source, Vector3 desk, float yaw)
+        {
+            if(Environment.GetEnvironmentVariable("CHIME_SURVEY")!="1") return;
+            var go = new GameObject("Survey lens");
+            var lens=go.AddComponent<Camera>();
+            lens.CopyFrom(source);
+            lens.enabled=false;
+            lens.fieldOfView=62;
+            var rt=RenderTexture.GetTemporary(1280,720,24);
+            var previous=RenderTexture.active;
+            var tex=new Texture2D(1280,720,TextureFormat.RGB24,false);
+            try
+            {
+                lens.targetTexture=rt;
+                lens.aspect=1280f/720;
+                for(int i=0;i<11;i++)
+                {
+                    var q=Quaternion.Euler(0,yaw,0);
+                    var delta=i==0?2.72f:i==1?2f:i==2?.5f:1.65f;
+                    go.transform.position=desk+q*Vector3.forward*delta+Vector3.up*(i==2?1.08f:1.58f);
+                    go.transform.rotation=Quaternion.Euler(i==2?21:i==1?12:0,yaw+180+(i>2?(i-3)*45:0),0);
+                    lens.Render();
+                    RenderTexture.active=rt;
+                    tex.ReadPixels(new Rect(0,0,1280,720),0,0);
+                    tex.Apply();
+                    File.WriteAllBytes(Path.Combine(output,"survey-"+i+".jpg"),tex.EncodeToJPG(90));
+                }
+            }
+            finally
+            {
+                RenderTexture.active=previous;
+                lens.targetTexture=null;
+                RenderTexture.ReleaseTemporary(rt);
+                Object.Destroy(tex);Object.Destroy(go);
+            }
+        }
+
         private static IEnumerator ReviewVisitor()
         {
             yield return Until(() => Button("回到图书馆"), "Completed slot title unavailable",25);
@@ -228,6 +269,9 @@ namespace ArcaneArchive.Visuals.Editor
             var player = Object.FindFirstObjectByType<FirstPersonController>();
             Camera camera = (Camera)VisitorField(screen,"view");
             Check(!(bool)VisitorField(screen,"modal"), "Recovered visit remains freely explorable after invitation.");
+            if(Environment.GetEnvironmentVariable("CHIME_SURVEY")=="1")
+                Survey(camera, GameObject.Find("Recovered registration desk").transform.position,180);
+            if(mode=="white-hall-survey" || mode=="white-hall-window") yield break;
             Screenshot("02-white-hall-free"); yield return Wait(.3);
             yield return Press(Key.E);
             yield return Until(() => Button("接续《纸桥》"), "Registration unavailable via E");
@@ -281,8 +325,8 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator ReviewAllShelves()
         {
-            yield return Until(() => Button("继续故事"), "First-shelf checkpoint unavailable", 25);
-            yield return Click("继续故事");
+            yield return Until(() => Button("继续"), "First-shelf checkpoint unavailable", 25);
+            yield return Click("继续");
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Could not cold-load first-shelf campaign",25);
             var campaign=Object.FindFirstObjectByType<BookCampaign>();
             var player=Object.FindFirstObjectByType<FirstPersonController>();
@@ -293,7 +337,7 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Click("先调查大厅");
             yield return Until(() => campaign.FieldActive && !campaign.ShowingStory, "Hall exploration unavailable");
             Check(WorldMergeProgress.Pollution == 97, "Cold-loaded first shelf retains pollution 97.");
-            for (int index=1; index<3; index++)
+            foreach(int index in new[]{2,1})
             {
                 if (WorldMergeProgress.IsCollected(index)) { Write("Retained previously collected shard " + index); continue; }
                 var shard=WorldMergeProgress.Config.shards[index];
@@ -310,12 +354,19 @@ namespace ArcaneArchive.Visuals.Editor
                 SendMouse(center); yield return Wait(.2);
                 Check(Flag(purifier,"memoryRevealed"), "Distinct shard reverse reveals its memory: " + index);
                 Screenshot("shard-" + index + "-back"); yield return Wait(.25);
+                if(index==2)
+                {
+                    yield return Press(Key.Escape);
+                    Check(!WorldMergeProgress.IsCollected(index),"Reverse cancellation preserves shard");
+                    yield return Press(Key.E);
+                    yield return Until(()=>Flag(purifier,"inspectOpen"),"Resume inspection after cancelling");
+                }
                 yield return Press(Key.F);
                 Check(WorldMergeProgress.IsCollected(index), "F collects shard " + index);
             }
             yield return Press(Key.Tab);
             yield return Until(() => Flag(purifier,"backpackOpen"), "Backpack did not open");
-            yield return Click("Row 1"); yield return Press(Key.Tab);
+            yield return Click("Row 1"); Check(!Flag(purifier,"backpackOpen"),"Selection closes inventory");
             var incorrectShelf=WorldMergeProgress.Config.shelves[2];
             Vector3 incorrectTarget=new Vector3(incorrectShelf.x,1.1f,incorrectShelf.z);
             yield return WalkNear(player,encounter.View,incorrectTarget,2f);
@@ -329,17 +380,18 @@ namespace ArcaneArchive.Visuals.Editor
                 if(index!=1)
                 {
                     yield return Press(Key.Tab); yield return Until(() => Flag(purifier,"backpackOpen"), "Backpack did not reopen");
-                    yield return Click("Row " + index); yield return Press(Key.Tab);
+                    yield return Press(Key.Digit3); Check(WorldMergeProgress.IsSelected(2) && !Flag(purifier,"backpackOpen"),"Keyboard switch closes inventory");
                 }
                 var shelf=WorldMergeProgress.Config.shelves[index];
                 Vector3 target=new Vector3(shelf.x,1.1f,shelf.z);
                 yield return WalkNear(player,encounter.View,target,2.05f);
                 yield return Aim(player,encounter.View,target);
+                Screenshot("before-"+index); yield return Wait(.25);
                 yield return Press(Key.E);
                 yield return Until(() => WorldMergeProgress.IsShelfPurified(index), "Matching shelf did not restore: " + index);
-                yield return Wait(2.4);
+                yield return Wait(.78); Screenshot("middle-"+index); yield return Wait(1.62);
                 Check(WorldMergeProgress.IsUsed(index) && WorldMergeProgress.Pollution==(index==1?94:90), "Matching shelf consumes exactly one shard, pollution " + WorldMergeProgress.Pollution);
-                Screenshot("restored-shelf-" + index); yield return Wait(.2);
+                Screenshot("restored-shelf-" + index); yield return Wait(index==2?2f:.2f);
                 yield return Press(Key.E);
                 Check(WorldMergeProgress.Pollution==(index==1?94:90), "Repeated E leaves restored pollution unchanged.");
             }
@@ -347,8 +399,8 @@ namespace ArcaneArchive.Visuals.Editor
 
         private static IEnumerator ReviewVisitorData()
         {
-            yield return Until(() => Button("回忆档案"), "Title archive unavailable",25);
-            yield return Click("回忆档案"); yield return Click("参观辉煌的图书馆");
+            yield return Until(() => Button("回到图书馆"), "Complete the story in this isolated profile first",25);
+            yield return Click("回到图书馆");
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Visitor, "Visitor scene did not load",25);
             yield return Until(() => Button("我的馆藏"), "Registration page unavailable"); yield return Click("我的馆藏");
             var screen=Object.FindFirstObjectByType<ArcaneArchive.UI.MemoryLibraryScreen>();
@@ -428,7 +480,7 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => Button("设置"), "Settings button unavailable", 25);
             yield return Click("设置");
             Screenshot("01-chinese-settings"); yield return Wait(.3);
-            yield return Click("−");
+            yield return Click("MasterVolumeDown");
             Check(WorldMergeSettings.Volume == 90 && Mathf.Abs(AudioListener.volume - .9f) < .01f, "Menu audio setting changes the actual listener volume.");
             yield return Click("English");
             yield return Until(() => Button("Controls"), "English settings did not display");
@@ -442,24 +494,17 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Click("Back");
             yield return Until(() => Button("Start Game"), "English title not displayed");
             Screenshot("04-english-title"); yield return Wait(.3);
-            yield return Click("Memory Archive");
-            yield return Until(() => Button("Practice and Repair Report"), "Archive panel unavailable");
-            Screenshot("05-memory-archive"); yield return Wait(.3);
-            yield return Click("Practice and Repair Report");
-            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Practice did not open campaign scene",25);
-            yield return Wait(1);
-            Check(!Button("Start Game") && !Button("Start Story") && !Button("开始故事"), "Practice archive contains no second story-start button.");
-            Screenshot("06-practice-archive"); yield return Wait(.3);
-            yield return Click("Main menu");
-            yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Menu, "Practice archive did not return to title",20);
-            Check(StorySlots.Selected == null, "Practice and settings did not create or complete a story slot.");
+            // The practice archive has been retired. Check for bypasses instead of opening it.
+            Check(Button("Quit Game") && Button("Settings") && !Button("Memory Archive") && !Button("Story Slots") &&
+                !Button("Practice and Repair Report") && !Button("Replay IRIS's Call"), "Fresh title exposes no practice, replay or empty slot choices.");
+            Check(StorySlots.Selected == null, "Settings did not create or complete a story slot.");
         }
 
         private static IEnumerator ReviewContinue()
         {
-            yield return Until(() => Button("继续故事"), "Cold title did not show Continue", 25);
+            yield return Until(() => Button("继续"), "Cold title did not show Continue", 25);
             Screenshot("01-continue-title"); yield return Wait(.3);
-            yield return Click("继续故事");
+            yield return Click("继续");
             yield return Until(() => SceneManager.GetActiveScene().name == MemoryLibraryFlow.Riftwatch, "Continue did not reach campaign",25);
             var campaign=Object.FindFirstObjectByType<BookCampaign>();
             yield return Until(() => campaign && campaign.MainLineRun, "The checkpoint did not resume the main story");
@@ -473,6 +518,7 @@ namespace ArcaneArchive.Visuals.Editor
         {
             yield return Until(() => Button("开始游戏"), "New title screen not available", 25);
             yield return Wait(1);
+            if(Environment.GetEnvironmentVariable("CHIME_LOW")=="1") WorldMergeSettings.SetReducedMotion(true);
             Screenshot("01-title");
             yield return Wait(.28);
             yield return Click("开始游戏");
@@ -486,6 +532,7 @@ namespace ArcaneArchive.Visuals.Editor
             Check(campaign && player && encounter && purifier && campaign.MainLineRun, "Opening hands off to the main campaign.");
             yield return PageThrough(campaign, () => campaign.FieldActive);
             yield return Wait(.3);
+            Survey(encounter.View, campaign.FieldTarget, 0);
             Screenshot("02-hall");
             yield return Wait(.28);
             yield return WalkNear(player, encounter.View, campaign.FieldTarget, 1.5f);
@@ -502,6 +549,21 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Aim(player, encounter.View, shardTarget);
             yield return Press(Key.E);
             yield return Until(() => Flag(purifier,"inspectOpen"), "E did not open the real inspection interface");
+            float InspectValue(string name) => (float)typeof(WorldMergePurifier).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(purifier);
+            var inspectPoint=RectTransformUtility.WorldToScreenPoint(null,GameObject.Find("Inspect View").GetComponent<RectTransform>().position);
+            SendMouse(inspectPoint); yield return Wait(.2);
+            SendMouse(inspectPoint,new Vector2(310,0),true); yield return Wait(.14);
+            SendMouse(inspectPoint); yield return Wait(.18);
+            Check(Flag(purifier,"memoryRevealed"),"First reverse before cancelling");
+            float yaw=InspectValue("inspectYaw");
+            SendMouse(inspectPoint,new Vector2(-70,0)); yield return Wait(.12);
+            Check(Mathf.Approximately(yaw,InspectValue("inspectYaw")),"Releasing mouse stops rotation");
+            SendMouse(inspectPoint,scroll:new Vector2(0,4000)); yield return Wait(.15);
+            Check(Mathf.Approximately(.68f,InspectValue("inspectZoom")),"Near zoom bound");
+            SendMouse(inspectPoint,scroll:new Vector2(0,-4000)); yield return Wait(.15);
+            Check(Mathf.Approximately(1.85f,InspectValue("inspectZoom")),"Far zoom bound");
+            SendMouse(inspectPoint);yield return Press(Key.R);
+            Check(InspectValue("inspectYaw")==28 && InspectValue("inspectZoom")==1,"Reset restores camera");
             Screenshot("03-inspect-front");
             yield return Wait(.28);
             yield return Press(Key.Escape);
@@ -521,13 +583,20 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Wait(.28);
             yield return Press(Key.F);
             Check(WorldMergeProgress.IsCollected(0), "F collects the inspected shard.");
+            var destination = WorldMergeProgress.Config.shelves[0];
+            Vector3 behind=encounter.View.transform.position-new Vector3(destination.x,1.1f,destination.z);
+            yield return Aim(player,encounter.View,encounter.View.transform.position+behind);
             yield return Press(Key.Tab);
             yield return Until(() => Flag(purifier,"backpackOpen"), "Tab did not open the real backpack");
             Screenshot("06-backpack");
             yield return Wait(.28);
             yield return Click("Row 0");
             Check(WorldMergeProgress.IsSelected(0), "Pointer click selects the collected shard.");
-            yield return Press(Key.Tab);
+            Check(!Flag(purifier,"backpackOpen"), "Selection closes inventory");
+            yield return Wait(.4);
+            var arrow=GameObject.Find("Inlaid direction").GetComponent<LineRenderer>();
+            Check(arrow.enabled && Vector3.Dot(encounter.View.transform.forward,behind.normalized)>.9f,"Selected shelf behind viewer has a visible turn marker");
+            Screenshot("06b-route");
             yield return Wait(.2);
             var shelf = WorldMergeProgress.Config.shelves[0];
             Vector3 shelfTarget = new Vector3(shelf.x, 1.1f, shelf.z);
@@ -537,7 +606,18 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Wait(.28);
             yield return Press(Key.E);
             yield return Until(() => WorldMergeProgress.IsShelfPurified(0), "E did not purify the matching shelf");
-            yield return Wait(2.4);
+            var shelves=(Array)typeof(WorldMergePurifier).GetField("shelfVisuals",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(purifier);
+            object target=shelves.GetValue(0);
+            var progress=target.GetType().GetField("progress");
+            bool middle=false;
+            double stop=EditorApplication.timeSinceStartup+2.5;
+            while(EditorApplication.timeSinceStartup<stop){
+                float t=(float)progress.GetValue(target);
+                if(!middle && t>.16f && t<.97f){Screenshot("07b-shelf-mid");middle=true;}
+                Write("Shelf progress "+t);
+                yield return Wait(.1);
+            }
+            Check(middle && (float)progress.GetValue(target)>.99f,"Actual shelf has intermediate frames and reaches restored pose");
             Screenshot("08-shelf-after");
             yield return Wait(.28);
             Check(WorldMergeProgress.Pollution == 97 && WorldMergeProgress.IsUsed(0), "First shelf visibly purifies and the matching shard is consumed; pollution is 97.");

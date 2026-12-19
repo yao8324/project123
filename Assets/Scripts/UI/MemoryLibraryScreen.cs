@@ -395,6 +395,7 @@ namespace ArcaneArchive.UI
             if (roomPaper) Destroy(roomPaper);
             ReleaseFinishes();
             if (wallpaper) Destroy(wallpaper);
+            if (recoveredDesk) Destroy(recoveredDesk);
             if (recoveredLampMesh) Destroy(recoveredLampMesh);
             if (recoveredLampMaterial) Destroy(recoveredLampMaterial);
         }

@@ -1,0 +1,99 @@
+<!doctype html><meta charset="utf-8"><title>第六声钟响 · 门后第三下</title><style>body{margin:0;background:#10171e;display:grid;place-items:center;height:100vh;overflow:hidden}canvas{width:min(100vw,177.77778vh);cursor:pointer}</style><canvas width="1280" height="720"></canvas>
+<script>
+let c=document.querySelector("canvas"),g=c.getContext("2d"),I="#15202b",P="#f3e5c9",S="#aca794",A="#df9144",D="#334551",H="#fff0cc",B="#0d151e",T=0;
+const save=()=>g.save(),end=()=>g.restore(),at=(x,y,z=1)=>{save();g.translate(x,y);g.scale(z,z)},r=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)},path=(s,f=null,k=I,w=3)=>{let a=new Path2D(s);if(f){g.fillStyle=f;g.fill(a)}if(k){g.strokeStyle=k;g.lineWidth=w;g.stroke(a)}},line=(x,y,X,Y,k=I,w=2)=>path('M'+x+' '+y+'L'+X+' '+Y,null,k,w),circle=(x,y,t,f,k=null,w=2)=>{g.beginPath();g.arc(x,y,t,0,7);g.fillStyle=f;g.fill();if(k){g.strokeStyle=k;g.lineWidth=w;g.stroke()}},txt=(s,x,y,n,f=I,font="KaiTi",align="left")=>{g.fillStyle=f;g.font=n+'px '+font;g.textAlign=align;g.fillText(s,x,y)},u=x=>Math.max(0,Math.min(1,x)),ease=x=>1-(1-u(x))**3;
+let grain=document.createElement("canvas");grain.width=grain.height=192;let h=grain.getContext('2d'),seed=888,rand=()=>((seed=seed*16807%2147483647)/2147483647);
+for(let i=0;i<10500;i++){h.fillStyle=i%2?'#231a1350':'#ffefd343';h.fillRect(rand()*192,rand()*192,1.4,1.3)}
+let texture=g.createPattern(grain,'repeat');
+function glow(x,y,q,a){let v=g.createRadialGradient(x,y,0,x,y,q);v.addColorStop(0,'rgba(255,164,59,'+a+')');v.addColorStop(1,'rgba(255,149,44,0)');r(x-q,y-q,2*q,2*q,v)}
+function lamp(x,y,z,on){
+ at(x,y,z);if(on)glow(0,-9,146,.56);path('M-17 -54Q-26 -110 0 -111Q26 -110 17 -54',null,I,6);
+ path('M-48 -40L-16 -62H16L48 -40L39 -34V37L47 48H-47L-39 37V-34Z',I);
+ path('M-29 -29H29V33H-29Z',on?'#ffcc63':D);
+ if(on)path('M-8 29Q-21 18 0 -18Q-5 -1 7 3Q19 26 6 29Z',H,null);
+ for(let j of [-20,20])line(j,-31,j,35,I,3);
+ line(-36,-41,33,-41,A);line(-33,41,27,41,A);end()
+}
+function book(t){
+ r(0,0,1280,720,I);at(640,356,1+ease(t/3)*.32);
+ path('M-522 -213L-50 -238L0 -212L52 -233L520 -219L577 244L40 255L0 269L-40 256L-564 245Z','#653b29',B,10);
+ for(let j of [-1,1]){save();g.scale(j,1);path('M0 -209Q56 -244 488 -209L544 218Q98 189 0 250Z',P,I,5);path('M0 -209Q30 -170 44 221L0 250Z','#cfba98',null);
+ for(let k=0;k<5;k++)line(58,232+k*3,540,217+k*3,I,1);
+ for(let k=0;k<13;k++)line(98,-119+21*k,428-k%3*24,-126+21*k,'#857455',1.5);end()}
+ r(75,-157,388,315,P);lamp(187,12,1.17,true);lamp(350,12,1.17,false);
+ r(-436,-95,354,154,P);txt('第 六 声 钟 响',-402,-51,24);txt('门后第三下',-428,32,62);
+ path('M-8 164L-11 292L4 279L19 292L13 164Z','#ac432e',null);end()
+}
+function portrait(t){
+ r(-90,-90,900,800,'#ddd1b6');for(let k=0;k<22;k++)line(22*k,0,22*k-440,520,S,1);
+ at(2,4+Math.sin(t*1.4)*2);
+ path('M18 531Q38 418 165 377L217 338L204 240L340 264L352 375L448 434L496 561Z',D,I,6);
+ path('M190 245L226 332L209 377L345 426L319 289Z','#b88059');
+ path('M230 143L332 72L413 112Q442 156 430 200L421 222L454 265L430 273L425 290L416 295L422 304L408 314Q411 351 389 353L331 342L285 310L213 258Z',P,I,5);
+ path('M251 168L383 100L362 146L398 131L371 167L316 203L308 265L287 292L294 313L251 274Z','#caa784',null);
+ path('M260 247Q233 201 214 236Q204 266 248 285L262 278',P,I,4);path('M225 254Q228 230 245 255L240 266',null,I,3);
+ path('M233 296Q180 312 128 251Q72 217 108 128Q126 45 205 48Q249 -9 333 23Q406 21 449 96L452 146Q424 107 397 115Q369 155 313 178Q274 191 274 249L254 258Q237 213 211 236Q213 292 248 315Z',I,I,5);
+ path('M142 125Q45 88 44 172Q-6 206 45 271Q69 306 143 275L180 218Z',I);path('M66 156Q85 126 126 153M34 217Q54 171 106 177M62 262Q98 290 137 240M133 150Q212 55 288 54M156 176Q292 133 312 49M213 172Q344 109 350 64M329 43Q406 55 431 93',null,'#82725f',3);
+ path('M123 153Q149 208 124 252L107 242Q131 190 108 157Z',A);
+ path('M385 102Q380 155 321 212Q287 253 303 278Q275 246 304 203Q333 170 385 102M409 101Q431 142 401 177Q451 139 409 101',I,null);
+ path('M353 192Q375 179 414 202L380 195Z',I);
+ let blink=Math.exp(-Math.pow((t-12.98)*10,2))+Math.exp(-Math.pow((t-5.5)*11,2));
+ at(390,224);g.scale(1,Math.max(.055,1-blink));path('M-31 -6Q-4 -18 19 -7L11 7L-9 8',H,I,3);circle(5,-1,9,I);circle(8,-5,2,H);path('M-38 -12Q-5 -20 21 -8L-5 -10L-27 -3Z',I);end();
+ path('M352 242L380 245M412 264L420 266M389 296Q406 291 418 295M401 308L412 308',null,I,2.7);
+ for(let i=0;i<6;i++)line(335+i*6,256,328+i*6,266,'#9b785e',1);
+ path('M-42 558Q47 391 199 363L183 320L340 388L377 366L430 437L500 562Z',I);
+ path('M-15 551L81 441L182 390L316 443L208 423L250 510L369 571Z',D);
+ path('M189 328L336 397L344 417L195 353Z','#776454',null);line(196,332,337,400,A,4);
+ path('M51 438L97 414L267 552L205 562Z','#88482e',I,5);circle(128,468,12,A,I,4);circle(246,281,7,A);line(246,284,246,308,A,4);end()
+}
+function door(t){
+ r(-50,-60,900,740,D);for(let i=0;i<10;i++){line(0,i*56,840,i*56,I,3);for(let j=0;j<6;j++)line(j*149+(i%2)*67,i*56,j*149+(i%2)*67,i*56+56,I,2)}
+ for(let j=0;j<4;j++){let w=238-16*j;path('M'+(343-w)+' 600V206Q'+(343-w)+' 67 343 -22Q'+(343+w)+' 67 '+(343+w)+' 206V600Z',j==3?B:j%2?D:I,B,6)}
+ for(let i=0;i<10;i++){let x=169+35*i;r(x,87+Math.abs(i-4.5)*21,32,446,i%2?'#25333c':'#202d37');for(let k=0;k<3;k++)line(x+5+k*9,215+k*21,x+5+k*9,512-k*7,I,1.2)}
+ r(338,94,9,469,B);for(let y of [218,405])for(let j of [165,390]){r(j,y,132,19,B);for(let k=0;k<4;k++)circle(j+17+k*32,y+9,3,S)}
+ circle(391,292,16,I,S,3);circle(391,319,22,'#283239',S,5);
+ for(let j of [73,613]){line(j,0,j,147,I,6);lamp(j,190,.63,j==73)}
+ if(t>12.47&&t<13.42){at(300,338);g.rotate(-.25);txt('沙——',0,0,42,P);end()}
+}
+function hand(t){
+ r(0,0,740,365,P);r(0,276,760,22,'#8b6042');line(0,274,760,274,I,6);
+ for(let k=0;k<24;k++)line(0,26+k*8,156+k*3,0,S,1);
+ let d=Math.min(Math.abs(t-10),Math.abs(t-10.48)),hit=Math.exp(-d*d*240);
+ at(484,81+hit*21);g.rotate(-.24+hit*.24);
+ path('M-209 147L104 -168L125 -147L-194 163L-232 182Z',I);line(-189,145,110,-151,A,3);
+ path('M-230 181L-206 145L-190 161Z',A);
+ path('M307 -79L125 -61L15 -75L-98 -62L-137 -26L-184 37Q-190 62 -165 56L-114 11L-54 -3L-68 47L-106 76Q-106 97 -76 94L-28 76L21 85L110 59L284 72Z',P,I,5);
+ path('M-160 53L-106 0L-45 -13L-53 1L-112 13Z','#b58562',null);
+ path('M-51 37L-89 71Q-132 87 -128 52L-96 29L-49 -25L4 -37',P,I,4);
+ path('M-70 61L-36 41L-20 6M-33 77L3 53L20 26M-83 -60L-59 -46',null,I,3);
+ path('M-87 17L-47 -22Q-14 -44 39 -34L97 4L45 43L-14 18L-60 38Q-99 40 -87 17Z',P,I,4);
+ path('M-79 16L-62 4L-48 21L-66 31Z',null,I,2);
+ path('M116 -97L306 -83L293 115L98 82Z',I);line(142,-79,128,82,A,6);end();
+ if(d<.23){for(let i=0;i<6;i++)line(254+Math.cos(i*.6)*26,269-Math.sin(i*.6)*25,254+Math.cos(i*.6)*49,269-Math.sin(i*.6)*49,I,3);txt('笃',108,210,72)}
+}
+function register(t){r(0,0,740,520,P);for(let i=0;i<7;i++){let y=43+i*69;line(20,y+13,682,y+13,S);txt('05:59',72,y,42,I,'Georgia');for(let k=0;k<5;k++)line(289+k*37,y-31,279+k*37,y+1,I,3);circle(486,y-30,3,I)}
+circle(588,356,75,I,'#99653e',8);circle(588,356,61,D,A,2);for(let i=-9;i<10;i++){let a=3+28*Math.abs(Math.sin(t*8+i*1.7))*Math.cos(i*.16);line(588+i*5,356-a,588+i*5,356+a,A,2)}
+}
+function panel(x,y,w,h,fn,z=1,dx=0,dy=0){if(w<=0||h<=0)return;save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x+dx,y+dy);g.scale(z,z);fn(T);end();g.strokeStyle=I;g.lineWidth=5;g.strokeRect(x,y,w,h)}
+let lines=[[3.25,6.9,'修复领队','侧厅已经空了。书库那扇门卡死的时候，值班馆员还在里面。'],[6.9,9.95,'修复领队','以前她隔着门听见我敲两下，总要补第三下。你听。'],[14,18,'馆员','……书库……别拉……再过十分钟，就该开馆了……'],[18,22,'修复领队','刚才这截，传声印已经放了六遍。我们得弄清她现在在哪儿。'],[22,26.9,'IRIS','很多声音在这里都会重复。先给她留一句，她从来没听过的话。']];
+let photo=new Image();photo.src='../../../Logs/TheSixthChime/p2g/first-shelf-sample/survey-2.jpg';
+function draw(t){T=t;g.lineJoin='round';r(0,0,1280,720,I);
+ if(t<3.7||t>=22){let k=t<4?t:t-22;book(k);if(t<2.4&&photo.naturalWidth){save();g.globalAlpha=1-ease((t-1.1)/1.3);g.drawImage(photo,-120*t,-70*t,1280+240*t,720+140*t);end()}if(t>=22){glow(490,202,325,.2+.18*Math.sin(t*4));r(0,553,1280,167,I)}}
+ if(t>=3&&t<22){save();g.beginPath();g.rect(0,0,1280*ease((t-3)/.65),720);g.clip();r(0,0,1280,720,P);txt('第 六 声 钟 响      /      04    门 后 第 三 下',42,38,20);txt('05 : 59',1232,38,22,I,'Georgia','right');
+ let close=t>=18,pen=t>8.6&&t<14;
+ panel(42,59,481,492,portrait,close?1.61:1.03,close?-226:-10,close?-166:0);
+ panel(538,59,698,492,t>=14?register:door,t>=14?1.055:1.04+u((t-4)/9)*.13,t>=14?-14:-16-u((t-4)/9)*40,t>=14?-4:-25);
+ if(pen)panel(538,551-287*ease((t-8.6)*2.6),698,287,hand,1,0,-10);
+ r(0,572,1280,148,I);end()}
+ for(let [a,b,who,s] of lines)if(t>=a&&t<b){r(68,602,5,69,A);txt(who,96,621,23,'#edb971','Microsoft YaHei');txt(s,94,666,31,P,'Microsoft YaHei')}
+ if(t>=10&&t<14){for(let j=0;j<3;j++)circle(603+j*37,641,7,j==0||j==1&&t>=10.48?A:I,A,2)}
+ g.globalAlpha=.32;r(0,0,1280,720,texture);g.globalAlpha=1;
+ if(t>26.5){g.globalAlpha=u((t-26.5)/.5);r(0,0,1280,720,I);g.globalAlpha=1}
+}
+let music=new Audio("sound.wav");music.controls=true;music.style="position:fixed;bottom:3px;width:min(90vw,640px)";document.body.append(music);
+function play(){if(music.paused){if(music.ended)music.currentTime=0;music.play()}else music.pause()}
+function tick(){draw(music.currentTime);if(!music.paused)requestAnimationFrame(tick)}
+music.onplay=tick;music.onseeked=()=>draw(music.currentTime);music.onended=()=>draw(2.7);
+c.onclick=play;document.onkeydown=e=>{if(e.code=="Space"){e.preventDefault();play()}};
+draw(2.7)
+</script>

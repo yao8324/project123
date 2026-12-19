@@ -9,6 +9,9 @@ namespace ArcaneArchive.UI
     {
         BookCampaign Campaign => GetComponent<BookCampaign>();
         CanvasGroup cinematicTitleGroup;
+        static readonly Color InkNight = new Color32(23,28,37,255);
+        static readonly Color InkPaper = new Color32(244,231,200,255);
+        static readonly Color InkOchre = new Color32(224,173,92,255);
 
         void BuildCampaignCinematic()
         {
@@ -20,7 +23,7 @@ namespace ArcaneArchive.UI
 
             AddCinematicBar(frame,0);
             AddCinematicBar(frame,1);
-            var title=Label(frame,Campaign.StoryTitle,Vector2.zero,new Vector2(880,62),36,paper);
+            var title=Label(frame,Campaign.StoryTitle,Vector2.zero,new Vector2(880,62),32,InkPaper);
             title.rectTransform.anchorMin=title.rectTransform.anchorMax=new Vector2(.5f,0);
             title.rectTransform.anchoredPosition=new Vector2(0,36);
             cinematicTitleGroup=title.gameObject.AddComponent<CanvasGroup>();
@@ -29,12 +32,16 @@ namespace ArcaneArchive.UI
 
         void AddCinematicBar(RectTransform frame,float edge)
         {
-            var bar=(RectTransform)Panel(frame,"Letterbox",Vector2.zero,Vector2.zero,Color.black).transform;
+            var bar=(RectTransform)Panel(frame,"Letterbox",Vector2.zero,Vector2.zero,InkNight).transform;
             bar.anchorMin=new Vector2(0,edge);
             bar.anchorMax=new Vector2(1,edge);
             bar.pivot=new Vector2(.5f,edge);
             bar.sizeDelta=new Vector2(0,72);
             bar.anchoredPosition=Vector2.zero;
+            var rule=(RectTransform)Panel(bar,"Printer rule",Vector2.zero,Vector2.zero,InkOchre).transform;
+            rule.anchorMin=new Vector2(0,1-edge);
+            rule.anchorMax=new Vector2(1,1-edge);
+            rule.sizeDelta=new Vector2(0,2);
         }
         GameObject fieldHud;
         TMPro.TMP_Text fieldTitle, fieldDetail, fieldHint;
@@ -45,6 +52,7 @@ namespace ArcaneArchive.UI
             return player.TryReturnToSpawn(spawnPosition,Quaternion.Euler(0,180,0));
         }
 
+        float objectiveFadeAt;
         public void ShowFieldObjective(string title,string detail,string hint)
         {
             if(!fieldHud)
@@ -59,7 +67,9 @@ namespace ArcaneArchive.UI
                 fieldDetail=BookLabel(fieldHud.transform,"",new Vector2(0,-2),new Vector2(444,47),18,paper);
                 fieldHint=BookLabel(fieldHud.transform,"",new Vector2(0,-41),new Vector2(444,23),18,brass);
             }
-            fieldHud.SetActive(true);
+            if (fieldTitle.text != title) objectiveFadeAt = Time.unscaledTime + 5;
+            bool show = Time.unscaledTime < objectiveFadeAt || (hint != null && !hint.Contains(" · "));
+            if (fieldHud.activeSelf != show) fieldHud.SetActive(show);
             fieldTitle.text=title;
             fieldDetail.text=detail;
             fieldHint.text=hint;
@@ -149,101 +159,33 @@ namespace ArcaneArchive.UI
             return button;
         }
 
-        void BuildCampaignComic(Transform parent, CampaignDefinition.ComicPanel[] panels)
-        {
-            var contents=new GameObject[panels.Length];
-            var frames=new CampaignBookCover[panels.Length];
-            for(int i=0;i<panels.Length;i++)
-            {
-                var panel=panels[i];
-                float x=(i-(panels.Length-1)*.5f)*292;
-                var border=Panel(parent,"Comic frame "+i,new Vector2(x,1),new Vector2(278,288),BookPanelStyle.Surface);
-                frames[i]=BookPanelStyle.Attach(border.transform,BookPanelSize.Small);
-                var inset=Panel(border.transform,"Comic art and caption",Vector2.zero,new Vector2(268,278),BookPanelStyle.Toolbar);
-                contents[i]=inset;
-                var art=new GameObject("Comic illustration",typeof(RectTransform),typeof(RawImage));
-                art.transform.SetParent(inset.transform,false);
-                var rect=(RectTransform)art.transform;
-                rect.anchorMin=rect.anchorMax=new Vector2(.5f,.5f);
-                rect.sizeDelta=new Vector2(268,180);
-                rect.anchoredPosition=new Vector2(0,44);
-                var image=art.GetComponent<RawImage>();
-                image.texture=panel.sheet;
-                image.raycastTarget=false;
-                image.uvRect = ComicUv(panel, 268f / 180f);
-
-                var caption=BookPanel(inset.transform,"Comic caption",new Vector2(0,-92),BookPanelSize.Small,new Vector2(268,92));
-                bool hasSpeaker=!string.IsNullOrEmpty(panel.speaker);
-                if(hasSpeaker)
-                {
-                    var name=Label(caption.transform,T(panel.speaker),new Vector2(0,32),new Vector2(240,16),14,brass);
-                    name.alignment=TextAlignmentOptions.Left;
-                }
-                var text=Label(caption.transform,T(panel.caption),new Vector2(0,hasSpeaker?-10:0),
-                    new Vector2(240,hasSpeaker?60:80),17,paper);
-                text.alignment=hasSpeaker?TextAlignmentOptions.TopLeft:TextAlignmentOptions.MidlineLeft;
-                text.enableAutoSizing=true;
-                text.fontSizeMin=LibraryLanguage.IsEnglish?11:14;
-                text.fontSizeMax=17;
-                contents[i].SetActive(i==0);
-                frames[i].color=i==0?brass:BookPanelStyle.Tooling * .55f;
-            }
-
-            int revealed=1;
-            string finalLabel=Campaign.ContinueLabel;
-            Button advance=null;
-            advance=Button(parent,panels.Length>1?T("下一格"):finalLabel,new Vector2(180,-176),new Vector2(270,46),()=>
-            {
-                if(revealed>=contents.Length){Campaign.ContinueStory();return;}
-                frames[revealed-1].color=new Color(.43f,.34f,.25f);
-                contents[revealed].SetActive(true);
-                frames[revealed++].color=brass;
-                if(revealed==contents.Length)advance.GetComponentInChildren<TMP_Text>().text=finalLabel;
-            });
-        }
-
-        static Rect ComicUv(CampaignDefinition.ComicPanel panel, float artAspect)
-        {
-            if (panel.fullImage && panel.sheet)
-            {
-                float sourceAspect = (float)panel.sheet.width / panel.sheet.height;
-                float cropWidth = Mathf.Min(1, artAspect / sourceAspect);
-                float cropHeight = Mathf.Min(1, sourceAspect / artAspect);
-                return new Rect((1 - cropWidth) * .5f, (1 - cropHeight) * .5f, cropWidth, cropHeight);
-            }
-
-            const float tileWidth = .5f;
-            float visibleHeight = tileWidth / artAspect;
-            return new Rect((panel.frame % 2) * tileWidth + .001f,
-                (1 - panel.frame / 2) * tileWidth + (tileWidth - visibleHeight) * .5f +
-                panel.verticalCropOffset, tileWidth - .002f, visibleHeight);
-        }
-
         private SixthChimeStoryAudio storyAudio;
         internal void StopStoryAudio() { if (storyAudio) storyAudio.Stop(); }
 
         void BuildPagedCampaignComic(Transform parent, CampaignDefinition.ComicPanel[] panels)
         {
-            var matte = BookPanel(parent, "Comic page frame", new Vector2(-153, 1), BookPanelSize.Small, new Vector2(500, 306));
-            var art = new GameObject("Comic page illustration", typeof(RectTransform), typeof(RawImage));
-            art.transform.SetParent(matte.transform, false);
-            var rect = (RectTransform)art.transform;
-            rect.anchorMin = rect.anchorMax = new Vector2(.5f, .5f);
-            rect.sizeDelta = new Vector2(492, 298);
-            var image = art.GetComponent<RawImage>();
-            image.raycastTarget = false;
-            var sheet = BookPanel(parent, "Comic dialogue page", new Vector2(263, 1), BookPanelSize.Medium,
-                new Vector2(290, 306));
-            var textColor = paper;
-            var speaker = Label(sheet.transform, "", new Vector2(0, 112), new Vector2(242, 29), 18, textColor);
-            speaker.alignment = TextAlignmentOptions.Left;
-            speaker.fontStyle = FontStyles.Bold;
-            var caption = Label(sheet.transform, "", new Vector2(0, 14), new Vector2(242, 160), 22, textColor);
-            caption.alignment = TextAlignmentOptions.TopLeft;
-            caption.enableAutoSizing = true;
-            caption.fontSizeMin = LibraryLanguage.IsEnglish ? 14 : 17;
-            caption.fontSizeMax = 22;
-            var pagination = Label(sheet.transform, "", new Vector2(-54, -115), new Vector2(135, 29), 16, textColor);
+            var ink=parent.gameObject.AddComponent<ChimeStoryFrame>();
+            Panel(parent,"Left keyline",new Vector2(-362,59),new Vector2(469,475),InkNight);
+            Panel(parent,"Right keyline",new Vector2(239,59),new Vector2(715,475),InkNight);
+            ink.Initialize();
+            Panel(parent,"Dialogue ink",new Vector2(0,-278),new Vector2(1280,164),InkNight);
+            Panel(parent,"Accent",new Vector2(-586,-275),new Vector2(5,106),InkOchre);
+            var heading=Label(parent,Campaign.StoryTitle,new Vector2(-160,326),new Vector2(860,47),27,InkNight);
+            heading.alignment=TextAlignmentOptions.Left;
+            heading.enableAutoSizing=true;
+            heading.fontSizeMin=17;heading.fontSizeMax=27;
+            var speaker=Label(parent,"",new Vector2(-165,-231),new Vector2(801,32),21,InkOchre);
+            speaker.alignment=TextAlignmentOptions.Left;
+            speaker.fontStyle=FontStyles.Bold;
+            var caption=Label(parent,"",new Vector2(-165,-293),new Vector2(801,92),26,InkPaper);
+            caption.alignment=TextAlignmentOptions.TopLeft;
+            caption.enableAutoSizing=true;
+            caption.fontSizeMin=14;
+            caption.fontSizeMax=26;
+            caption.lineSpacing=4;
+            var pagination=Label(parent,"",new Vector2(277,326),new Vector2(153,34),20,InkNight);
+            if(!Campaign.ReturnsToBook && !Campaign.CanInvestigateHall)
+                Button(parent,Campaign.MainLineRun?LibraryLanguage.L("\u4fdd\u5b58\u9000\u51fa","Save and Exit"):T("\u8fd4\u56de\u4e66\u9875"),new Vector2(488,326),new Vector2(207,42),Campaign.MainLineRun?MemoryLibraryFlow.ReturnToMenu:Campaign.ReturnToBook);
             int page = 0;
             UnityEngine.UI.Button previous = null;
             UnityEngine.UI.Button advance = null;
@@ -254,8 +196,7 @@ namespace ArcaneArchive.UI
                 var panel = panels[page];
                 if (!storyAudio) storyAudio = gameObject.AddComponent<SixthChimeStoryAudio>();
                 storyAudio.Show(panel);
-                image.texture = panel.sheet;
-                image.uvRect = ComicUv(panel, 492f / 298f);
+                ink.Show(Campaign.definition,panel,page,storyAudio.PenDelay);
                 speaker.text = T(panel.speaker);
                 caption.text = T(panel.caption);
                 pagination.text = (page + 1) + " / " + panels.Length;
@@ -265,12 +206,12 @@ namespace ArcaneArchive.UI
                     page == panels.Length - 1 ? Campaign.ContinueLabel : T("下一格");
             }
 
-            previous = Button(sheet.transform, T("上一格"), new Vector2(70, -115), new Vector2(92, 34), () =>
+            previous = Button(parent, T("上一格"), new Vector2(424,-318), new Vector2(326,45), () =>
             {
                 page--;
                 DisplayPage();
             });
-            advance = BookButton(parent, T("下一格"), new Vector2(246, -176), new Vector2(270, 46), () =>
+            advance = BookButton(parent, T("下一格"), new Vector2(424,-249), new Vector2(326,56), () =>
             {
                 if (page == panels.Length - 1)
                 {
@@ -280,7 +221,7 @@ namespace ArcaneArchive.UI
                 page++;
                 DisplayPage();
             }, true, false);
-            if (Campaign.CanInvestigateHall) investigate = BookButton(parent, LibraryLanguage.L("先调查大厅", "Explore the Hall"), new Vector2(-190,-176), new Vector2(270,46), Campaign.InvestigateHall);
+            if (Campaign.CanInvestigateHall) investigate = BookButton(parent, LibraryLanguage.L("先调查大厅", "Explore the Hall"), new Vector2(488,326), new Vector2(207,42), Campaign.InvestigateHall);
             DisplayPage();
         }
 
@@ -289,15 +230,6 @@ namespace ArcaneArchive.UI
             if(!Campaign)return;
             var title=BookLabel(p,Campaign.StoryTitle,new Vector2(12,183),new Vector2(764,52),36,paper);
             title.fontStyle=TMPro.FontStyles.Bold;
-            if(Campaign.StoryPanels!=null && Campaign.StoryPanels.Length>0)
-            {
-                if (Campaign.UsesPagedComic) BuildPagedCampaignComic(p, Campaign.StoryPanels);
-                else BuildCampaignComic(p, Campaign.StoryPanels);
-                if (!Campaign.ReturnsToBook && !Campaign.CanInvestigateHall)
-                    Button(p, Campaign.MainLineRun ? LibraryLanguage.L("保存退出", "Save and Exit") : T("返回书页"), new Vector2(-180,-176), new Vector2(270,46), Campaign.MainLineRun ? MemoryLibraryFlow.ReturnToMenu : Campaign.ReturnToBook);
-                footer.text="";
-                return;
-            }
             var story=BookLabel(p,Campaign.StoryText,new Vector2(12,-7),new Vector2(764,238),24,paper);
             story.alignment=TMPro.TextAlignmentOptions.TopLeft;
             story.lineSpacing=6;
@@ -324,7 +256,7 @@ namespace ArcaneArchive.UI
             Label(p,T(Campaign.Chapter.title)+"\n"+(won?T("修复小组发来了进度。翻到下一页。"):T("观察预警，格挡和侧移；重试会恢复生命与场地。")),new Vector2(0,30),new Vector2(840,110),23,paper);
             if(won)Button(p,Campaign.Sequential?T("查看战后记录"):T("查看战后剧情"),new Vector2(0,-68),new Vector2(440,48),()=>Campaign.AdvanceAfterVictory());
             Button(p,T("重试本关"),new Vector2(-180,-140),new Vector2(270,46),()=>Encounter.Retry());
-            Button(p,T("返回书页"),new Vector2(180,-140),new Vector2(270,46),Campaign.ReturnToBook);
+            Button(p,Campaign.MainLineRun ? LibraryLanguage.L("退出到标题","Exit to title") : T("返回书页"),new Vector2(180,-140),new Vector2(270,46),Campaign.MainLineRun ? MemoryLibraryFlow.ReturnToMenu : Campaign.ReturnToBook);
             footer.text=T("第 ")+(Campaign.ChapterIndex+1)+T(" 章 / 3");
         }
     }

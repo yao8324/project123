@@ -26,6 +26,7 @@ Shader "CloudMemory/WorldMerge/StageComposite"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ChimeInk.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             TEXTURE2D(_DarkTex); SAMPLER(sampler_DarkTex);
             CBUFFER_START(UnityPerMaterial)
@@ -114,6 +115,7 @@ Shader "CloudMemory/WorldMerge/StageComposite"
                 col += _RimColor.rgb * rim * _Rim * (0.65 + 0.35 * sin(t * 11.0));
 
                 // Subtle brightness breathing during the twist so the image destabilises without strobing.
+                col = ChimeInk(col,.42);
                 col *= _Brightness;
                 col *= 1 - _Vignette * saturate(r * r * 1.25);
                 col *= 1 - _Fade;

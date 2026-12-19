@@ -28,7 +28,8 @@ namespace ArcaneArchive.Visuals.Editor
     public static class WorldMergeMainlineProbe
     {
         private const string KeyName = "WorldMergeMainlineProbe";
-        private static string Output => Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), "mainline-probe");
+        private static string Cold => Environment.GetEnvironmentVariable("CHIME_COLD_STEP");
+        private static string Output => Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(), "mainline-probe" + (Cold == null ? "" : "-" + int.Parse(Cold)));
         private static string LogFile => Path.Combine(Output, "mainline_log.txt");
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         private static readonly List<string> Lines = new();
@@ -68,7 +69,7 @@ namespace ArcaneArchive.Visuals.Editor
             Errors.Clear();
             deadline = EditorApplication.timeSinceStartup + 300;
             Stack.Clear();
-            Stack.Push(Review());
+            Stack.Push(Cold == null || Cold == "0" ? Review() : CheckCold());
             Application.logMessageReceived += OnLog;
             EditorApplication.update += Tick;
         }
@@ -223,6 +224,13 @@ namespace ArcaneArchive.Visuals.Editor
             var live = Object.FindFirstObjectByType<BookCampaign>();
             if (!live) { Log(tag + ": campaign gone"); yield break; }
             yield return Shot(tag + "_first_page", .2f);
+            if(tag=="m4_archive_panel" && Environment.GetEnvironmentVariable("CHIME_KNOCK_PREVIEW")=="1")
+            {
+                var pen=GameObject.Find("Pen and table");
+                Check(pen!=null,"Physical knock insert is present");
+                yield return Until(()=>pen.GetComponent<CanvasGroup>().alpha>.95f,"Knock insert appears after speech",25);
+                yield return Shot(tag+"_pen",.2f);
+            }
             for (int page = 0; page < 20 && FindButton("下一格"); page++)
             {
                 FindButton("下一格").onClick.Invoke();
@@ -242,6 +250,91 @@ namespace ArcaneArchive.Visuals.Editor
             var after = Object.FindFirstObjectByType<BookCampaign>();
             if (after) Log(tag + ": after click showing=" + after.ShowingStory + " cinematic=" + after.CinematicPlaying +
                 " field=" + after.FieldActive + " chapter=" + after.ChapterIndex + " story=[" + after.StoryTitle + "] error=[" + after.Error + "]");
+        }
+
+        private static IEnumerator SkipInput(int chapter)
+        {
+            if(chapter>1 && Environment.GetEnvironmentVariable("CHIME_RETRY")=="1"){
+                var encounter=Object.FindFirstObjectByType<BossEncounter>();
+                // Inject defeat only, then exercise the real retry UI and subsequent skip.
+                encounter.Finish(false);
+                yield return Until(()=>FindButton("重试本关"),"retry button",10);
+                Check(!FindButton("返回书页") && !FindButton("跳过本场战斗"),"No chapter menu or skip on defeat");
+                FindButton("重试本关").onClick.Invoke();
+                yield return WaitReal(.6f);
+                Check(encounter.IsActive && !encounter.IsFinished,"Retry reactivates battle "+chapter);
+            }
+            if(Environment.GetEnvironmentVariable("CHIME_PAUSE_ROUTE")!="1"){
+                yield return Press(Key.F6,4);
+                yield break;
+            }
+            yield return Press(Key.Escape,4);
+            yield return WaitReal(.45f);
+            Vector2 point;
+            if(chapter==1){
+                var level=Object.FindFirstObjectByType<SoulbinderLevel>();
+                Check(level && level.Paused,"first arena paused");
+                point=new Vector2(Screen.width*.5f,Screen.height*(1-522f/900));
+            }else{
+                var btn=FindButton("跳过本场战斗");
+                Check(btn && btn.interactable,"pause skip available in arena "+chapter);
+                point=RectTransformUtility.WorldToScreenPoint(null,btn.transform.position);
+            }
+            yield return Shot("pause-"+chapter);
+            var mouse=InputSystem.AddDevice<Mouse>("PauseProbeMouse");
+            foreach(bool down in new[]{false,true,false}){
+                InputSystem.QueueStateEvent(mouse,new MouseState{position=point}.WithButton(MouseButton.Left,down));
+                yield return WaitReal(.2f);
+            }
+            InputSystem.RemoveDevice(mouse);
+            Log("Simulated pause click "+chapter+" at "+point);
+        }
+
+        private static IEnumerator CheckCold()
+        {
+            inputScope = new BossTestInputScope();
+            keyboard = InputSystem.AddDevice<Keyboard>("ColdProbeKeyboard");
+            yield return null;
+            yield return Until(()=>FindButton("继续"),"cold title",25);
+            FindButton("继续").onClick.Invoke();
+            yield return Until(()=>Object.FindFirstObjectByType<BookCampaign>() != null,"campaign",25);
+            var campaign=Object.FindFirstObjectByType<BookCampaign>();
+            if(Cold=="3"){
+                yield return Until(()=>campaign.FilingArchive,"carry scene",15);
+                var menu=Object.FindFirstObjectByType<RecoveryMenu>();
+                var shelf=(Component)typeof(RecoveryMenu).GetField("archiveShelf",Private).GetValue(menu);
+                Check((bool)shelf.GetType().GetProperty("IsPending").GetValue(shelf),"cold start restores carried field book");
+                yield return Shot("carried");
+                yield break;
+            }
+            yield return Until(()=>campaign.ShowingStory,"briefing",20);
+            yield return AdvanceStory(campaign,"cold-briefing");
+            yield return Until(()=>Object.FindFirstObjectByType<SoulbinderLevel>()?.ConsoleOpen==true,"cold console",25);
+            var level=Object.FindFirstObjectByType<SoulbinderLevel>();
+            Check(SoulbinderCampaignBridge.SequentialStory && !level.boss.gameObject.activeSelf,"restored story console without reviving the boss");
+            if(Cold=="1"){
+                Check(level.Record.decision=="Pending","pending decision preserved");
+                level.Choose("Contract");
+                Check(level.Record.assistTokens==1 && level.SaveError==null,"contract saved once");
+                yield break;
+            }
+            Check(level.Record.decision=="Contract" && level.Record.assistTokens==1,"contract restored once");
+            level.ExitDemo();
+            yield return Until(()=>campaign.ShowingStory && campaign.Victories==1,"aftermath",25);
+            yield return AdvanceStory(campaign,"cold-after");
+            yield return Until(()=>campaign.FilingArchive,"archive",15);
+            var recovery=Object.FindFirstObjectByType<RecoveryMenu>();
+            var circle=(Renderer)typeof(RecoveryMenu).GetField("memoryCircle",Private).GetValue(recovery);
+            Vector3 point=circle.bounds.center;point.y=circle.bounds.min.y+.04f;
+            var player=Object.FindFirstObjectByType<FirstPersonController>();
+            Check(player.TryReturnToSpawn(point,Quaternion.identity),"circle position fixture");
+            yield return WaitReal(.6f);
+            yield return Press(Key.E);
+            yield return Until(()=>FindButton("确认现场记录"),"field record",12);
+            FindButton("确认现场记录").onClick.Invoke();
+            yield return WaitReal(.6f);
+            var stand=(Component)typeof(RecoveryMenu).GetField("archiveShelf",Private).GetValue(recovery);
+            Check((bool)stand.GetType().GetProperty("IsPending").GetValue(stand),"book in hand before exit");
         }
 
         private static IEnumerator Review()
@@ -307,6 +400,11 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => campaign.FieldActive, "archive station appears", 10f);
             yield return PressRelayAndCheck(campaign, player, "m3_archive", 100);
             yield return AdvanceStory(campaign, "m4_archive_panel"); // Archive -> Manual
+            if (Environment.GetEnvironmentVariable("CHIME_ART_PREVIEW")=="1")
+            {
+                Log("ART PREVIEW ONLY - no combat or ending checks");
+                yield break;
+            }
             yield return AdvanceStory(campaign, "m5_manual");         // Manual -> chapter 1 briefing (cinematic)
             yield return AdvanceStory(campaign, "m5b_briefing");      // Briefing -> Soulbinder external scene
             Log("chapter 1 started: pollution=" + WorldMergeProgress.Pollution);
@@ -333,16 +431,20 @@ namespace ArcaneArchive.Visuals.Editor
             }
             if (level == null) throw new TimeoutException("Soulbinder chapter did not load");
             Log("soulbinder loaded: started=" + level.Started + " automated=" + level.Automated);
-            level.Automated = true;
+            level.Automated = false;
             // Preserve the active story slot checkpoint path.
             yield return WaitReal(1.2f);
             yield return Shot("m6_ch1_soulbinder");
-            yield return Press(Key.F6, 4);
+            yield return SkipInput(1);
             double skipEnd = Time.realtimeSinceStartupAsDouble + 6;
             while (level && !level.DefeatPlaying && !level.ConsoleOpen && Time.realtimeSinceStartupAsDouble < skipEnd) yield return null;
             Log("soulbinder skip: defeatPlaying=" + level.DefeatPlaying + " console=" + level.ConsoleOpen + " defeat=" + level.Model.Phase);
             yield return Until(() => level != null && level.ConsoleOpen, "Soulbinder skip reaches the soul console", 25f);
             yield return Shot("m7_ch1_console");
+            if(Cold=="0"){
+                Check(level.Record.decision=="Pending" && level.SaveError==null,"pending victory persisted");
+                yield break;
+            }
             level.Choose("Contract");
             Check(level.Record.decision == "Contract" && level.Record.assistTokens == 1, "Contract choice records exactly one future assistance entitlement");
             yield return Shot("m7b_contract_selected");
@@ -388,24 +490,13 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => encounter.IsActive, "chapter 2 encounter begins", 20f);
             yield return WaitReal(1.4f);
             yield return Shot("m12_ch2_combat");
-            yield return Press(Key.F6, 4);
-            double winEnd = Time.realtimeSinceStartupAsDouble + 3;
-            while (Time.realtimeSinceStartupAsDouble < winEnd && !encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won) yield return null;
-            if (!encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won)
-            {
-                Log("first F6 in chapter 2 had no effect; opening pause menu and retrying like the skip regression");
-                Object.FindFirstObjectByType<RecoveryMenu>().Open();
-                yield return null;
-                yield return Press(Key.F6, 4);
-            }
+            yield return SkipInput(2);
             yield return Until(() => encounter.FightSkipped && encounter.CurrentState == BossEncounter.State.Won,
                 "chapter 2 fight skips to victory", 20f);
             yield return Until(() => !encounter.DefeatPlaying, "chapter 2 defeat animation ends", 20f);
             yield return WaitReal(0.5f);
             yield return Shot("m13_ch2_result");
-            var resultButton = FindButton("查看战后记录") ?? FindButton("查看战后剧情") ?? FindButtonContaining("查看战后");
-            Check(resultButton, "Chapter 2 skip reaches the battle result page");
-            resultButton.onClick.Invoke();
+            Check(!FindButtonContaining("查看战后") && campaign.ShowingStory, "Chapter 2 directly enters aftermath without results");
             yield return Until(() => campaign.ShowingStory && campaign.Victories == 2, "chapter 2 aftermath", 15f);
             Log("chapter 2 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
                 " story=[" + campaign.StoryTitle + "]");
@@ -419,23 +510,12 @@ namespace ArcaneArchive.Visuals.Editor
             yield return Until(() => !campaign.ShowingStory && !campaign.CinematicPlaying, "chapter 3 arena reveal ends", 15f);
             yield return WaitReal(1.2f);
             yield return Shot("m17_ch3_knight");
-            yield return Press(Key.F6, 4);
-            double kEnd = Time.realtimeSinceStartupAsDouble + 3;
-            while (Time.realtimeSinceStartupAsDouble < kEnd && !encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won) yield return null;
-            if (!encounter.DefeatPlaying && encounter.CurrentState != BossEncounter.State.Won)
-            {
-                Log("first F6 in chapter 3 had no effect; calling Finish(false) and retrying");
-                encounter.Finish(false);
-                yield return null;
-                yield return Press(Key.F6, 4);
-            }
+            yield return SkipInput(3);
             yield return Until(() => encounter.FightSkipped && encounter.CurrentState == BossEncounter.State.Won,
                 "chapter 3 fight skips to victory", 20f);
             yield return Until(() => !encounter.DefeatPlaying, "chapter 3 defeat animation ends", 20f);
             yield return WaitReal(0.5f);
-            resultButton = FindButton("查看战后记录") ?? FindButton("查看战后剧情") ?? FindButtonContaining("查看战后");
-            Check(resultButton, "Chapter 3 skip reaches the battle result page");
-            resultButton.onClick.Invoke();
+            Check(!FindButtonContaining("查看战后") && campaign.ShowingStory, "Chapter 3 directly enters aftermath without results");
             yield return Until(() => campaign.ShowingStory && campaign.Victories == 3, "chapter 3 aftermath", 15f);
             Log("chapter 3 aftermath: victories=" + campaign.Victories + " pollution=" + WorldMergeProgress.Pollution +
                 " story=[" + campaign.StoryTitle + "]");

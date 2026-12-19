@@ -200,6 +200,15 @@ namespace ArcaneArchive.UI
                 if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
                 return;
             }
+            if(page==Page.CampaignStory && Campaign && Campaign.StoryPanels?.Length>0)
+            {
+                overlay.GetComponent<Image>().color=InkNight;
+                footer=null;
+                body=Panel(overlay.transform,"Illustrated chapter",Vector2.zero,new Vector2(1280,720),InkPaper);
+                BuildPagedCampaignComic(body.transform,Campaign.StoryPanels);
+                if(EventSystem.current)EventSystem.current.SetSelectedGameObject(null);
+                return;
+            }
             if(Campaign && Campaign.definition && (page==Page.DeepExplore || (page==Page.Menu && !Encounter.IsActive)))
             {
                 footer=null;
@@ -253,6 +262,8 @@ namespace ArcaneArchive.UI
                 Button(p,T("战斗按键"),new Vector2(0,-18),new Vector2(330,44),()=>ShowPage(Page.CombatControls));
                 Button(p,T("设置"),new Vector2(0,-72),new Vector2(330,44),()=>ShowPage(Page.Settings));
                 Button(p,Campaign && Campaign.MainLineRun ? ArcaneArchive.Core.LibraryLanguage.L("保存退出","Save and Exit") : T("返回书页"),new Vector2(0,-126),new Vector2(330,44),()=>{if(Campaign && Campaign.MainLineRun)ArcaneArchive.Core.MemoryLibraryFlow.ReturnToMenu();else if(Campaign)Campaign.ReturnToBook();else Encounter.ReturnToLibrary();});
+                if(Encounter.CanSkipFight)
+                    Button(p,ArcaneArchive.Core.LibraryLanguage.L("跳过本场战斗","Skip this battle"),new Vector2(0,-180),new Vector2(330,44),()=>{ Resume(); Encounter.SkipFight(); });
                 footer.text=T("暂停期间冻结角色与战斗 · Esc 继续");
                 return;
             }

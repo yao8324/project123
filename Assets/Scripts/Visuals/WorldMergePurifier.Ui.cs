@@ -269,7 +269,7 @@ namespace ArcaneArchive.Visuals
                 iconImage.sprite = GetShardIcon(index);
                 iconImage.raycastTarget = false;
 
-                MakeText(row.transform, "Name", config.ShardName(index), 23, Paper, true, TextAlignmentOptions.MidlineLeft, new Vector2(-90, 11), new Vector2(360, 32));
+                MakeText(row.transform, "Name", "[" + (index + 1) + "]  " + config.ShardName(index), 23, Paper, true, TextAlignmentOptions.MidlineLeft, new Vector2(-90, 11), new Vector2(360, 32));
                 MakeText(row.transform, "Sub", WorldMergePurifyConfig.Pick("对应：", "For: ") + config.ShelfName(config.ShelfIndexForShard(index)), 15, Muted, false, TextAlignmentOptions.MidlineLeft, new Vector2(-90, -17), new Vector2(380, 24));
                 MakeText(row.transform, "State", selected ? WorldMergePurifyConfig.Pick("已选", "Selected") : used ? WorldMergePurifyConfig.Pick("已归位", "Restored") : available ? WorldMergePurifyConfig.Pick("选用并定位", "Select") : WorldMergePurifyConfig.Pick("未发现", "Undiscovered"), 20,
                     selected ? Gold : Muted, selected, TextAlignmentOptions.Center, new Vector2(272, 0), new Vector2(120, 36));
@@ -278,8 +278,10 @@ namespace ArcaneArchive.Visuals
 
         private void OnBackpackRowClicked(int index)
         {
-            if (WorldMergeProgress.IsSelected(index)) WorldMergeProgress.Select(-1);
-            else WorldMergeProgress.Select(index);
+            if (WorldMergeProgress.IsUsed(index)) return;
+            bool clear = WorldMergeProgress.IsSelected(index);
+            if (WorldMergeProgress.Select(clear ? -1 : index)) CloseBackpack();
+            else if(backpackCount) backpackCount.text=WorldMergePurifyConfig.Pick("\u4fdd\u5b58\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5","Save failed. Try again.");
         }
 
         // ---------------- helpers ----------------

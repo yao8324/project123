@@ -97,7 +97,7 @@ namespace ArcaneArchive.Core
             return result;
         }
 
-        private static void Persist()
+        private static bool Persist()
         {
             try
             {
@@ -107,10 +107,12 @@ namespace ArcaneArchive.Core
                 File.WriteAllText(temporary, JsonUtility.ToJson(save, true));
                 if (File.Exists(SavePath)) File.Replace(temporary, SavePath, null);
                 else File.Move(temporary, SavePath);
+                return true;
             }
             catch (Exception error)
             {
                 Debug.LogWarning("[WorldMerge] Purify progress could not be saved: " + error.Message);
+                return false;
             }
         }
 
@@ -191,8 +193,9 @@ namespace ArcaneArchive.Core
             if (!Ready) return false;
             int wanted = shardIndex >= 0 && IsShardAvailable(shardIndex) ? shardIndex : -1;
             if (save.selected == wanted) return false;
+            int prior = save.selected;
             save.selected = wanted;
-            Persist();
+            if (!Persist()) { save.selected=prior; return false; }
             Changed?.Invoke();
             return true;
         }
@@ -204,7 +207,7 @@ namespace ArcaneArchive.Core
             int shelf = config.ShelfIndexForShard(shardIndex);
             if (shelf >= 0 && save.shelvesPurified[shelf]) return false;
             save.shardCollected[shardIndex] = true;
-            Persist();
+            if (!Persist()) { save.shardCollected[shardIndex]=false; return false; }
             Changed?.Invoke();
             return true;
         }
@@ -220,7 +223,13 @@ namespace ArcaneArchive.Core
             save.shelvesPurified[shelfIndex] = true;
             save.shardUsed[shard] = true;
             save.selected = -1;
-            Persist();
+            if (!Persist())
+            {
+                save.shelvesPurified[shelfIndex] = false;
+                save.shardUsed[shard] = false;
+                save.selected = shard;
+                return false;
+            }
             Changed?.Invoke();
             return true;
         }
@@ -235,7 +244,13 @@ namespace ArcaneArchive.Core
             else if (chapterIndex == 1 && !save.repair2) { save.repair2 = true; changed = true; }
             else if (chapterIndex == 2 && !save.repair3) { save.repair3 = true; changed = true; }
             if (!changed) return false;
-            Persist();
+            if (!Persist())
+            {
+                if(chapterIndex==0) save.repair1=false;
+                else if(chapterIndex==1) save.repair2=false;
+                else save.repair3=false;
+                return false;
+            }
             Changed?.Invoke();
             return true;
         }
@@ -245,7 +260,7 @@ namespace ArcaneArchive.Core
             if (config == null || save == null) Load(null);
             if (!Ready || save.finalSeal) return false;
             save.finalSeal = true;
-            Persist();
+            if(!Persist()) { save.finalSeal=false; return false; }
             Changed?.Invoke();
             return true;
         }

@@ -5,6 +5,7 @@ namespace ArcaneArchive.Visuals
     public sealed class CampaignFieldStation : MonoBehaviour
     {
         Material stone, beacon;
+        Mesh desk;
         Transform signal;
         readonly System.Collections.Generic.List<StationPortrait> characters = new System.Collections.Generic.List<StationPortrait>();
 
@@ -39,6 +40,22 @@ namespace ArcaneArchive.Visuals
             var glow = Shader.Find("Universal Render Pipeline/Unlit");
             stone = surface ? new Material(surface) : new Material(glow) { color = new Color(.22f,.20f,.16f) };
             beacon = new Material(glow) { color = archive ? new Color(.92f,.72f,.31f) : new Color(.37f,.81f,.77f) };
+            if (archive)
+            {
+                desk = WritingDesk(true);
+                var table = new GameObject("Registration desk", typeof(MeshFilter), typeof(MeshRenderer));
+                table.transform.SetParent(transform,false);
+                table.GetComponent<MeshFilter>().sharedMesh = desk;
+                table.GetComponent<MeshRenderer>().sharedMaterial = stone = ReplaceSurface(stone);
+                var source = new GameObject("Reading light",typeof(Light));
+                source.transform.SetParent(transform,false);
+                source.transform.localPosition = new Vector3(-.42f,1.22f,.1f);
+                var bulb = source.GetComponent<Light>();
+                bulb.color = new Color(1,.71f,.38f);
+                bulb.intensity = 1.6f;
+                bulb.range = 2.4f;
+                return;
+            }
             Part("Station base",PrimitiveType.Cylinder,new Vector3(0,.10f,0),new Vector3(.84f,.10f,.84f),stone);
             Part("Stone pedestal",PrimitiveType.Cube,new Vector3(0,.44f,0),new Vector3(.37f,.68f,.36f),stone);
             Part("Station plate",PrimitiveType.Cube,new Vector3(0,.80f,0),new Vector3(.62f,.10f,.52f),stone);
@@ -63,16 +80,61 @@ namespace ArcaneArchive.Visuals
         void Update()
         {
             float t=Time.unscaledTime;
-            signal.localPosition=new Vector3(0,1.12f+Mathf.Sin(t*2.7f)*.055f,0);
-            signal.localRotation=Quaternion.Euler(18,t*38,13);
+            if(signal) signal.localPosition=new Vector3(0,1.12f+Mathf.Sin(t*2.7f)*.055f,0);
+            if(signal) signal.localRotation=Quaternion.Euler(18,t*38,13);
             if (characters.Count == 0) return;
             var viewer = Camera.main;
             foreach (var character in characters)
                 character.Pose(viewer ? viewer.transform : null, t, Time.unscaledDeltaTime);
         }
 
+        static Material ReplaceSurface(Material old)
+        {
+            Destroy(old);
+            return new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail"));
+        }
+
+        internal static Mesh WritingDesk(bool manual)
+        {
+            var b=new WorldMergeMeshBuilder();
+            var oak=new Color(.23f,.114f,.072f);
+            var brass=new Color(.74f,.48f,.18f);
+            var ink=new Color(.08f,.14f,.13f);
+            var paper=new Color(.96f,.84f,.62f);
+            void Bar(float x,float y,float z,float w,float h,float d,Color c,float angle=0) =>
+                b.Beam(new Vector3(x,y,z),new Vector3(w,h,d),c,angle);
+            Bar(0,.76f,0,1.24f,.07f,.68f,oak);
+            Bar(0,.723f,0,1.22f,.012f,.67f,brass);
+            Bar(0,.65f,0,1.13f,.13f,.58f,oak);
+            Bar(0,.80f,0,.78f,.01f,.52f,ink);
+            foreach(int s in new[]{-1,1})
+            {
+                foreach(int k in new[]{-1,1})
+                {
+                    Bar(s*.52f,.32f,k*.25f,.068f,.64f,.068f,oak);
+                    foreach(float y in new[]{.04f,.53f}) Bar(s*.52f,y,k*.25f,.078f,.045f,.078f,brass);
+                }
+                Bar(s*.26f,.65f,.295f,.43f,.099f,.016f,new Color(.37f,.19f,.1f));
+                Bar(s*.26f,.65f,.314f,.085f,.023f,.025f,brass);
+                if(!manual) continue;
+                Bar(s*.139f,.835f,0,.28f,.059f,.385f,paper,4*s);
+                Bar(s*.14f,.812f,0,.289f,.012f,.398f,oak,4*s);
+                for(int i=0;i<9;i++) Bar(s*.14f,.866f,-.13f+i*.031f,i%4==0?.125f:.201f,.002f,.005f,oak,4*s);
+            }
+            if(manual)
+            {
+                Bar(.065f,.863f,.198f,.024f,.006f,.098f,new Color(.65f,.14f,.06f),4);
+                Bar(-.48f,.82f,-.09f,.18f,.047f,.18f,brass);
+                Bar(-.48f,1,-.09f,.023f,.35f,.023f,brass);
+                Bar(-.48f,1.16f,-.09f,.18f,.123f,.16f,new Color(1,.85f,.48f));
+                Bar(-.48f,1.22f,-.09f,.24f,.035f,.19f,ink);
+            }
+            return b.Build("Inlaid oak writing desk");
+        }
+
         void OnDestroy()
         {
+            if(desk) Destroy(desk);
             foreach (var character in characters) character.Release();
             if(stone)Destroy(stone);
             if(beacon)Destroy(beacon);

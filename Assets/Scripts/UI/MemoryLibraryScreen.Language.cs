@@ -14,13 +14,14 @@ namespace ArcaneArchive.UI
     public sealed partial class MemoryLibraryScreen
     {
         private bool languageSettings;
-        private bool freeExploreMenu;
+
         private bool startingStory;
         private Texture2D hallArt;
         private RenderTexture titleHallTexture;
         private LibraryCover titleCover;
         private RectTransform coverPaper;
         private Camera titleHallCamera;
+        private ChimeGate coverGate;
         private int storySlotPage;
         private LibraryInputBindings settingsBindings;
         private InputActionAsset titleActions;
@@ -43,11 +44,12 @@ namespace ArcaneArchive.UI
             {
                 var scene = Instantiate(hall);
                 scene.name = "Title campaign hall";
+                coverGate = ChimeGate.Mount(scene.transform,"05:50",WorldMergeStage.DarkLayer);
                 scene.transform.SetParent(transform, true);
                 foreach (var node in scene.GetComponentsInChildren<Transform>(true)) node.gameObject.layer = WorldMergeStage.DarkLayer;
                 var cameraObject = new GameObject("Title hall camera");
                 cameraObject.transform.SetParent(transform, true);
-                cameraObject.transform.SetPositionAndRotation(new Vector3(0, 2.4f, 7.8f), Quaternion.LookRotation(new Vector3(0, 2.6f, -6f) - new Vector3(0, 2.4f, 7.8f)));
+                cameraObject.transform.SetPositionAndRotation(new Vector3(2.5f,2.25f,7.8f), Quaternion.Euler(0,180,0));
                 titleHallCamera = cameraObject.AddComponent<Camera>();
                 titleHallCamera.cullingMask = 1 << WorldMergeStage.DarkLayer;
                 titleHallCamera.fieldOfView = 60;
@@ -72,7 +74,7 @@ namespace ArcaneArchive.UI
 
         private void ShowMainChoices()
         {
-            freeExploreMenu = false;
+
             var saved = StorySlots.Selected;
             bool completed = saved?.checkpoint == StoryCheckpoint.Complete;
             string clock = StorySlots.Clock(saved);
@@ -88,28 +90,19 @@ namespace ArcaneArchive.UI
                 L("图书馆早已消亡，黎明却从未到来。", "The library fell long ago. Yet dawn never came."),
                 -296, 76, 540, 50, 20, dim);
 
-            var dialObject = new GameObject("Tower clock", typeof(RectTransform), typeof(RawImage));
-            dialObject.transform.SetParent(card, false);
-            var dial = dialObject.GetComponent<RawImage>();
-            dial.rectTransform.anchorMin = dial.rectTransform.anchorMax = dial.rectTransform.pivot = Vector2.one * .5f;
-            dial.rectTransform.sizeDelta = new Vector2(435, 435);
-            dial.rectTransform.anchoredPosition = new Vector2(270, 62);
-            dial.texture = Resources.Load<Texture2D>("WorldMerge/ChimeDial" + clock.Replace(":", ""));
-            dial.raycastTarget = false;
-            Label(card, "Story clock", clock, 270, -160, 250, 55, 32, gold, align: TextAlignmentOptions.Center);
+            if (coverGate) coverGate.SetTime(clock);
+            Label(card, "Story clock", clock, 232, -161, 250, 55, 32, gold, align: TextAlignmentOptions.Center);
 
-            string primary = completed ? L("回到图书馆", "Return to the Library") : saved != null ? L("继续故事", "Continue Story") : L("开始游戏", "Start Game");
+            string primary = completed ? L("回到图书馆", "Return to the Library") : saved != null ? L("继续", "Continue") : L("开始游戏", "Start Game");
             ActionButton(card, primary, -342, 12, 440, 78, BeginStory, Tone.Main, Symbol.Right, 29);
             if (saved != null)
                 Label(card, "Checkpoint", StorySlots.Describe(saved), -342, -48, 440, 24, 16, dim);
             else if (!string.IsNullOrEmpty(StorySlots.ReadError))
                 Label(card, "Unreadable checkpoint", L("旧档无法读取，已保留原件。", "The previous slot could not be read and has been retained."), -342, -48, 440, 30, 16, dim);
-            ActionButton(card, L("回忆档案", "Memory Archive"), -342, -100, 440, 48, ShowFreeExploreChoices, Tone.Soft, Symbol.Library, 21);
-            ActionButton(card, L("故事存档", "Story Slots"), -342, -158, 440, 48, () => { storySlotPage = 0; ShowStorySlots(); }, Tone.Soft, Symbol.Library, 21);
-            if (saved != null)
-                ActionButton(card, L("重新开始", "New Story"), -342, -215, 440, 48, NewStory, Tone.Soft, Symbol.Right, 19);
+            if (saved != null || StorySlots.All().Count > 0)
+                ActionButton(card, L("存档", "Story Slots"), -342, -106, 440, 48, () => { storySlotPage = 0; ShowStorySlots(); }, Tone.Soft, Symbol.Library, 21);
             ActionButton(card, L("设置", "Settings"), -455, -280, 210, 42, ShowLanguageSettings, Tone.Soft, Symbol.Settings, 18);
-            ActionButton(card, L("退出游戏", "Quit Game"), -228, -280, 210, 42, Application.Quit, Tone.Soft, Symbol.Close, 18);
+            ActionButton(card, L("退出", "Quit Game"), -228, -280, 210, 42, Application.Quit, Tone.Soft, Symbol.Close, 18);
         }
 
         private void BeginStory()
@@ -134,7 +127,8 @@ namespace ArcaneArchive.UI
         private void ShowStorySlots()
         {
             OpenPanel(new Vector2(840, 590));
-            Label(card, "Story slots", L("故事存档", "Story Slots"), 0, 247, 720, 52, 32, Ink);
+            Label(card, "Story slots", L("存档", "Story Slots"), 0, 247, 720, 52, 32, Ink);
+            ActionButton(card, L("新故事", "New Story"), 275, 247, 150, 42, NewStory, Tone.Soft, Symbol.Right, 17);
             var slots = StorySlots.All();
             int pages = Mathf.Max(1, (slots.Count + 3) / 4);
             storySlotPage = Mathf.Clamp(storySlotPage, 0, pages - 1);
@@ -150,24 +144,6 @@ namespace ArcaneArchive.UI
             ActionButton(card, L("上一页", "Previous"), -250, -225, 175, 42, () => { if (storySlotPage > 0) storySlotPage--; ShowStorySlots(); }, Tone.Soft, Symbol.Left, 16);
             ActionButton(card, L("下一页", "Next"), 250, -225, 175, 42, () => { if (storySlotPage + 1 < pages) storySlotPage++; ShowStorySlots(); }, Tone.Soft, Symbol.Right, 16);
             ActionButton(card, L("返回", "Back"), 0, -225, 200, 42, ShowMainChoices, Tone.Soft, Symbol.Left, 17);
-        }
-
-        private void ShowFreeExploreChoices()
-        {
-            freeExploreMenu = true;
-            OpenPanel(new Vector2(900, 580));
-            Label(card, "Heading", L("回忆档案", "Memory Archive"), -145, 230, 650, 52, 32, Ink, true);
-            Rule(card, 0, 190, 780);
-            Label(card, "Note", L("参观、练习和回放不会改变主线进度。", "Visits, practice and replays leave the story unchanged."), 0, 157, 780, 34, 17, Muted);
-            ActionButton(card, L("参观辉煌的图书馆", "Visit the Glorious Library"), 0, 97, 650, 59, () => Load(MemoryLibraryFlow.Visitor), Tone.Main, Symbol.Library, 23);
-            ActionButton(card, L("污染区练习与报告", "Practice and Repair Report"), 0, 25, 650, 59, MemoryLibraryFlow.EnterRiftwatchFromMenu, Tone.Soft, Symbol.Right, 23);
-            ActionButton(card, L("馆外接收站", "Receiving Room"), 0, -47, 650, 59, () => Load(MemoryLibraryFlow.Bedroom), Tone.Soft, Symbol.Room, 23);
-            var replay = ActionButton(card, L("重看 IRIS 求救", "Replay IRIS's Call"), 0, -119, 650, 59, () => WorldMergeDirector.ReplayOpening(ShowFreeExploreChoices), Tone.Soft, Symbol.Right, 23);
-            var saved = StorySlots.Selected;
-            replay.interactable = saved != null && saved.checkpoint != StoryCheckpoint.Opening;
-            if (!replay.interactable) Label(card, "Replay lock", L("观看正篇开场后解锁。", "Unlocked after watching the story opening."), 0, -159, 650, 24, 16, Muted);
-            ActionButton(card, SettingsCaption, -110, -224, 230, 46, ShowLanguageSettings, Tone.Plain, Symbol.Settings, 17);
-            ActionButton(card, L("返回", "Back"), 140, -224, 230, 46, ShowMainChoices, Tone.Plain, Symbol.Left, 17);
         }
 
         private void ShowLanguageSettings()
@@ -187,7 +163,7 @@ namespace ArcaneArchive.UI
             Label(card, "Subtitles", L("演出字幕", "Cinematic subtitles"), -205, -18, 355, 32, 20, Muted);
             ActionButton(card, WorldMergeSettings.Subtitles ? L("开启", "On") : L("关闭", "Off"), -205, -62, 355, 48, () => { WorldMergeSettings.SetSubtitles(!WorldMergeSettings.Subtitles); ShowLanguageSettings(); }, Tone.Soft, Symbol.Check, 18);
             Label(card, "Volume", L("主音量", "Master volume"), 205, 180, 355, 32, 20, Muted);
-            ActionButton(card, "−", 65, 132, 70, 48, () => ChangeVolume(-10), Tone.Soft, Symbol.None, 22);
+            ActionButton(card, "−", 65, 132, 70, 48, () => ChangeVolume(-10), Tone.Soft, Symbol.None, 22).gameObject.name = "MasterVolumeDown";
             Label(card, "Volume value", WorldMergeSettings.Volume + "%", 205, 132, 160, 48, 25, Ink, true, TextAlignmentOptions.Center);
             ActionButton(card, "+", 345, 132, 70, 48, () => ChangeVolume(10), Tone.Soft, Symbol.None, 22);
             Label(card, "Quality", L("画质", "Quality"), 205, 80, 355, 32, 20, Muted);
@@ -197,7 +173,9 @@ namespace ArcaneArchive.UI
             ActionButton(card, "−", 65, -62, 70, 48, () => ChangeSensitivity(-.1f), Tone.Soft, Symbol.None, 22);
             Label(card, "Sensitivity value", WorldMergeSettings.Sensitivity.ToString("F1") + "x", 205, -62, 160, 48, 24, Ink, true, TextAlignmentOptions.Center);
             ActionButton(card, "+", 345, -62, 70, 48, () => ChangeSensitivity(.1f), Tone.Soft, Symbol.None, 22);
-            ActionButton(card, L("按键设置", "Controls"), 0, -145, 620, 46, ShowControlsSettings, Tone.Soft, Symbol.Settings, 19);
+            ActionButton(card, L("按键设置", "Controls"), -170, -145, 300, 46, ShowControlsSettings, Tone.Soft, Symbol.Settings, 19);
+            ActionButton(card, L("镜头晃动", "Camera shake") + (WorldMergeSettings.ShakeEnabled ? L(" · 开", " · On") : L(" · 关", " · Off")), 170, -145, 300, 46,
+                ()=>{ WorldMergeSettings.ToggleShake(); ShowLanguageSettings(); }, Tone.Soft, Symbol.Settings, 19).interactable = !WorldMergeSettings.ReducedMotion;
             ActionButton(card, L("返回", "Back"), 0, -245, 224, 48, ReturnFromLanguageSettings, Tone.Main, Symbol.Left, 18);
         }
 
@@ -265,7 +243,7 @@ namespace ArcaneArchive.UI
         {
             if (mode == Mode.Visitor) ShowVisitMenu();
             else if (mode == Mode.Bedroom) ShowRoomMenu();
-            else if (freeExploreMenu) ShowFreeExploreChoices();
+
             else ShowMainChoices();
         }
 

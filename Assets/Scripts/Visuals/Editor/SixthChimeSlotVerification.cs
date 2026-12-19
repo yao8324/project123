@@ -7,6 +7,50 @@ namespace ArcaneArchive.Visuals.Editor
 {
     public static class SixthChimeSlotVerification
     {
+        public static void CheckOrders()
+        {
+            string report=Path.Combine(LibraryDataPaths.RequireIsolatedTestRoot(),"orders.txt");
+            if(File.Exists(report)) throw new InvalidOperationException("Use fresh profile");
+            void Assert(bool value,string note)
+            {
+                if(!value) throw new InvalidOperationException(note);
+                File.AppendAllText(report,"PASS "+note+"\n");
+            }
+            foreach(var order in new[]{"012","120","201","210","021","102","late","none"})
+            {
+                StorySlots.Create();
+                WorldMergeProgress.Load(null);
+                Assert(WorldMergeProgress.Pollution==100,order+" clean");
+                if(order=="late" || order=="none")
+                    Assert(WorldMergeProgress.MarkRepair(0) && WorldMergeProgress.Pollution==70,order+" optional");
+                if(order!="none")
+                {
+                    int count=0;
+                    foreach(char letter in order=="late"?"210":order)
+                    {
+                        int i=letter-'0';
+                        int shelf=WorldMergeProgress.Config.ShelfIndexForShard(i);
+                        int before=WorldMergeProgress.Pollution;
+                        Assert(WorldMergeProgress.Collect(i) && WorldMergeProgress.Select(i),order+" collect "+i);
+                        WorldMergeProgress.ReloadFromDisk();
+                        Assert(WorldMergeProgress.Selected==i && !WorldMergeProgress.Purify((shelf+1)%3),order+" mismatch "+i);
+                        Assert(WorldMergeProgress.Purify(shelf) && !WorldMergeProgress.Purify(shelf),order+" restore "+i);
+                        WorldMergeProgress.ReloadFromDisk();
+                        int expected=Math.Min(before,++count==3?90:new[]{97,94,91}[i]);
+                        Assert(WorldMergeProgress.Pollution==expected && WorldMergeProgress.IsUsed(i) && WorldMergeProgress.PurifiedShelfCount==count,order+" reload "+expected);
+                    }
+                }
+                StorySlots.EndRun();
+            }
+            StorySlots.Create();
+            WorldMergeProgress.Load(null);
+            Assert(WorldMergeProgress.Collect(0) && WorldMergeProgress.Select(0),"prepare locked file");
+            using(var locked=File.Open(WorldMergeProgress.SaveFilePath,FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+                Assert(!WorldMergeProgress.Collect(1) && !WorldMergeProgress.IsCollected(1) && !WorldMergeProgress.Select(-1) && WorldMergeProgress.Selected==0 && !WorldMergeProgress.Purify(0) && !WorldMergeProgress.MarkRepair(0) && !WorldMergeProgress.MarkFinalSeal() && WorldMergeProgress.Pollution==100,"locked file rollback");
+            Assert(WorldMergeProgress.Purify(0),"retry after unlocking");
+            File.AppendAllText(report,"RESULT PASS\n");
+        }
+
         public static void Run()
         {
             string root = LibraryDataPaths.RequireIsolatedTestRoot();
@@ -52,6 +96,22 @@ namespace ArcaneArchive.Visuals.Editor
             File.WriteAllText(corrupt, "synthetic unreadable record");
             Check(StorySlots.Selected == null && !string.IsNullOrEmpty(StorySlots.ReadError) && File.ReadAllText(corrupt) == "synthetic unreadable record", "Malformed slots are preserved and do not advertise Continue.");
             StorySlots.Select(first.id);
+            Check(StorySlots.ContinueSelected(), "Healthy story still opens alongside broken slot");
+            foreach (string invalid in new[]{"", "{", "{}", JsonUtility.ToJson(new StorySlot{id=second.id, version=99})})
+            {
+                File.WriteAllText(corrupt,invalid);
+                Check(StorySlots.All().Count==1 && File.ReadAllText(corrupt)==invalid,"Unreadable record isolated without rewriting");
+            }
+            string healthy=Path.Combine(root,"Stories",first.id,"story.json");
+            string previous=File.ReadAllText(healthy);
+            bool refused=false;
+            using(var locked=File.Open(healthy,FileMode.Open,FileAccess.Read,FileShare.None))
+            {
+                try { StorySlots.Record(StoryCheckpoint.Ending,2,true); }
+                catch(Exception e) when(e is IOException || e is UnauthorizedAccessException) { refused=true; }
+            }
+            Check(refused && File.ReadAllText(healthy)==previous && StorySlots.Running.checkpoint==StoryCheckpoint.RelayStory,
+                "Locked Windows save retains previous disk and running checkpoint");
             File.AppendAllText(result, "RESULT PASS (checkpoint and isolation logic)\n");
         }
     }

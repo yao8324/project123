@@ -2,13 +2,13 @@
 
 一座总是在天亮前重来的图书馆。循着 IRIS 的求救，找回记忆，救出失踪的馆员，修复三重封印，听见第六声钟响。
 
-**当前版本为阶段性开发与验收版本。** 进度、已通过的实际测试和未验收项目记录于 [执行进度](Docs/TheSixthChime/Progress.md)、[36 项验收表](Docs/TheSixthChime/Verification.md) 与 [运行说明](Docs/TheSixthChime/Runbook.md)。[实际画面与证据](Docs/TheSixthChime/Evidence/README.md) 包含第一处净化录像、三章 F6 快速集成、终幕描线及第四本书等测试。
+**接手开发请先读 [开发交接与试玩路线](Docs/TheSixthChime/Handoff.md)**。当前以 main 工程和[最新测试记录](Docs/TheSixthChime/Immersion05-Progress.md)为准。以下为前阶段资料。 进度、已通过的实际测试和未验收项目记录于 [执行进度](Docs/TheSixthChime/Progress.md)、[36 项验收表](Docs/TheSixthChime/Verification.md) 与 [运行说明](Docs/TheSixthChime/Runbook.md)。[实际画面与证据](Docs/TheSixthChime/Evidence/README.md) 包含第一处净化录像、三章 F6 快速集成、终幕描线及第四本书等测试。
 
 ## 下载与打开
 
-1. 克隆 `yao8324/project123` 的本阶段任务分支。仓库根目录包含 `Assets`、`Packages` 和 `ProjectSettings`。
+1. 克隆 `yao8324/project123` 的 main 分支。仓库根目录包含 `Assets`、`Packages` 和 `ProjectSettings`。
 2. 在仓库运行 `git lfs pull` 下载大型游戏资源。
-3. 用 Unity Hub 打开项目，使用 **Unity 6000.3.25f1**。等待首次资源导入、脚本编译完成。
+3. 用 Unity Hub 打开项目，等待首次资源导入、脚本编译完成。
 4. 打开 `Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity`，点击 Play，进入作品主菜单。
 
 ## 玩法

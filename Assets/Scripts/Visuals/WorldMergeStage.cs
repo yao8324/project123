@@ -167,6 +167,7 @@ namespace ArcaneArchive.Visuals
             DarkModel.localRotation = Quaternion.Euler(0, 180, 0);
             DarkModel.localPosition = new Vector3(0, 0.49f, -0.95f);
             SetLayer(DarkModel.gameObject, DarkLayer);
+            ChimeGate.Mount(DarkModel,"05:50",DarkLayer);
             foreach (var light in DarkModel.GetComponentsInChildren<Light>())
             {
                 light.cullingMask = 1 << DarkLayer;
@@ -176,11 +177,21 @@ namespace ArcaneArchive.Visuals
 
             // One physical lantern on each side, shared across both time states.
             var lanternMaterial = Own(new Material(Resources.Load<Shader>("WorldMerge/ArtifactDetail")));
-            foreach (int layer in new[] { BrightLayer, DarkLayer })
+            void Desk(Transform parent, Vector3 position, int layer, bool manual)
             {
-                MakeLantern("Outer copper lantern", new Vector3(2.15f, .18f, -4.5f), true, layer, lanternMaterial);
-                MakeLantern("Inner copper lantern", new Vector3(2.65f, .18f, -4.5f), false, layer, lanternMaterial);
+                var table = Own(new GameObject("Registration table"));
+                table.layer=layer;
+                table.transform.SetParent(parent,false);
+                table.transform.localPosition=position;
+                table.transform.localRotation=Quaternion.Euler(0,manual?0:180,0);
+                table.AddComponent<MeshFilter>().sharedMesh=OwnMesh(CampaignFieldStation.WritingDesk(manual));
+                table.AddComponent<MeshRenderer>().sharedMaterial=lanternMaterial;
+                lanterns.Add(table);
             }
+            Desk(DarkModel,new Vector3(0,.02f,3.75f),DarkLayer,true);
+            Desk(transform,new Vector3(-1.665f,0,-5.23f),BrightLayer,false);
+            MakeLantern("Outer copper lantern", new Vector3(-1.94f,.805f,-5.23f),true,BrightLayer,lanternMaterial);
+            MakeLantern("Inner copper lantern", new Vector3(-1.39f,.805f,-5.23f),false,BrightLayer,lanternMaterial);
 
             // ---- Shared emblem anchor (hanging library emblem) ----
             EmblemBrightMaterial = Own(new Material(emblemShader));

@@ -10,7 +10,7 @@ namespace ArcaneArchive.Core {
   static SoulbinderCampaignBridge current;
   public static bool Active=>current!=null;
   public static bool Transitioning=>current!=null&&current.transitioning;
-  public static bool SequentialStory=>false;
+  public static bool SequentialStory=>current && current.owner && current.owner.MainLineRun && StorySlots.Running != null;
   BookCampaign owner;Scene original,arena;GameObject[] roots;bool[] wasActive;bool transitioning;
   SoulbinderLevel level;
   [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] static void ResetStatics(){current=null;}

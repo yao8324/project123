@@ -41,7 +41,7 @@ namespace ArcaneArchive.Core
                 ReadError = null;
                 if (!File.Exists(SelectedPath)) return null;
                 try { return Read(File.ReadAllText(SelectedPath).Trim()); }
-                catch (Exception error) when (error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
+                catch (Exception error) when (error is InvalidDataException || error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
                 {
                     ReadError = error.Message;
                     return null;
@@ -79,10 +79,14 @@ namespace ArcaneArchive.Core
         {
             if (!Directory.Exists(Folder)) return Array.Empty<StorySlot>();
             var slots = new List<StorySlot>();
-            foreach (string directory in Directory.GetDirectories(Folder))
+            string[] folders;
+            try { folders = Directory.GetDirectories(Folder); }
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+            { ReadError = error.Message; return slots; }
+            foreach (string directory in folders)
             {
                 try { slots.Add(Read(Path.GetFileName(directory))); }
-                catch (Exception error) when (error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
+                catch (Exception error) when (error is InvalidDataException || error is IOException || error is ArgumentException || error is UnauthorizedAccessException)
                 {
                     // Keep corrupt directories available for recovery. Never guess their chapter from pollution.
                     Debug.LogWarning("[The Sixth Chime] Story slot cannot be read: " + Path.GetFileName(directory));
@@ -122,7 +126,12 @@ namespace ArcaneArchive.Core
         public static string Describe(StorySlot slot)
         {
             if (slot == null) return "";
-            string chapter = LibraryLanguage.L("第 " + (slot.chapter + 1) + " 章", "Chapter " + (slot.chapter + 1));
+            string chapter = slot.chapter switch {
+                1 => LibraryLanguage.L("内环","Inner ring"),
+                2 => LibraryLanguage.L("圣堂","Sanctuary"),
+                _ => slot.checkpoint == StoryCheckpoint.Briefing || slot.checkpoint == StoryCheckpoint.Aftermath
+                    ? LibraryLanguage.L("井底","Well") : LibraryLanguage.L("大厅","Hall")
+            };
             string node = slot.checkpoint switch
             {
                 StoryCheckpoint.Opening => LibraryLanguage.L("IRIS 求救", "IRIS's call"),
@@ -145,7 +154,11 @@ namespace ArcaneArchive.Core
         {
             if (!Guid.TryParseExact(id, "N", out _)) throw new InvalidDataException("Invalid story slot identity.");
             string path = Path.Combine(Folder, id, "story.json");
-            var slot = JsonUtility.FromJson<StorySlot>(File.ReadAllText(path));
+            var json = File.ReadAllText(path);
+            if (string.IsNullOrWhiteSpace(json) || !json.TrimEnd().EndsWith("}") ||
+                !json.Contains("\"version\"") || !json.Contains("\"checkpoint\""))
+                throw new InvalidDataException("Incomplete story slot.");
+            var slot = JsonUtility.FromJson<StorySlot>(json);
             if (slot == null || slot.id != id || slot.version != 1 || slot.chapter < 0 || slot.chapter > 2 ||
                 !Enum.IsDefined(typeof(StoryCheckpoint), slot.checkpoint))
                 throw new InvalidDataException("Invalid story checkpoint; original slot retained.");

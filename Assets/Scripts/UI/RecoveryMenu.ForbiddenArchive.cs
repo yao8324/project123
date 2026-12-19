@@ -85,6 +85,22 @@ namespace ArcaneArchive.UI
                 PrepareStoryProps(1, 3);
                 archiveRelicsPrepared = true;
             }
+            // The scene-specific archive belongs to this story ID. A filed record already
+            // exists on disk before the player approaches the shelf.
+            if (StoryArchive && !Campaign.ArchiveWardUnlocked && !IsCarryingArchiveBook)
+            {
+                try
+                {
+                    var book = Archive.Search("现场记忆").Find(b => b.Title == "现场记忆");
+                    if (book != null)
+                    {
+                        pendingForbiddenBook = book;
+                        OnArchiveImported(true);
+                        return;
+                    }
+                }
+                catch (Exception e) when (IsArchiveError(e)) { SetArchiveStatus(e.Message); }
+            }
             refreshRouteAt = 0;
             Resume();
         }

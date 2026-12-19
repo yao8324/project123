@@ -23,12 +23,8 @@ namespace ArcaneArchive.UI
             Rule(card, 0, 177, 720, Brass);
             Label(card, "Sender", L("IRIS · 来信", "IRIS · Incoming message"), -160, 135, 440, 40, 23, new Color32(141,229,235,255), true);
             Label(card, "Message", L("屏幕前的你，能听见吗？请净化这里，让图书馆重现昔日的辉煌。", "Can you hear me, out there? Please cleanse this place, and let the library shine as it once did."), 0, 55, 650, 108, 24, Color.white);
-            var replay=ActionButton(card, L("重看 IRIS 求救", "Replay IRIS's Call"), 0, -45, 620, 56,
-                () => WorldMergeDirector.ReplayOpening(ShowComputer), Tone.Main, Symbol.Right, 22);
-            var saved=StorySlots.Selected;
-            replay.interactable=saved!=null && saved.checkpoint!=StoryCheckpoint.Opening;
-            if(!replay.interactable)Label(card,"Replay status",L("观看正篇开场后解锁。","Unlocked after watching the story opening."),0,-89,620,24,16,Color.white);
-            ActionButton(card,L("污染区练习与修复报告","Practice and Repair Report"),0,-138,620,48,MemoryLibraryFlow.EnterRiftwatch,Tone.Soft,Symbol.Library,19);
+            // The receiver is informational. Only the title owns story transitions.
+            Label(card,"Clock",StorySlots.Clock(StorySlots.Selected),0,-80,620,48,28,Color.white);
             ActionButton(card,L("离开电脑","Leave PC"),-150,-220,270,46,CloseCard,Tone.Soft,Symbol.Close,18);
             ActionButton(card,L("起身","Stand Up"),150,-220,270,46,StandUp,Tone.Soft,Symbol.Right,18).interactable=seated;
         }

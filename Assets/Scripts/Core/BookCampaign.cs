@@ -218,6 +218,13 @@ namespace ArcaneArchive.Core
         {
             if (!CanReachFieldStation()) return false;
             bool archive=findingManual;
+            if(!archive && mainLine && !WorldMergeProgress.IsNodeSatisfied("repair"+(ChapterIndex+1))
+                && !WorldMergeProgress.MarkRepair(ChapterIndex))
+            {
+                var purifier=GetComponent<WorldMergePurifier>();
+                if(purifier) purifier.ShowStoryToast(LibraryLanguage.L("\u4fdd\u5b58\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5", "Save failed. Try again."));
+                return false;
+            }
             ClearField();
             if (archive)
             {
@@ -226,8 +233,6 @@ namespace ArcaneArchive.Core
             }
             else
             {
-                // Post-battle repairs lower the pollution only along the continuous main line.
-                if (mainLine) WorldMergeProgress.MarkRepair(ChapterIndex);
                 if (Chapter.relayComic != null && Chapter.relayComic.Length > 0)
                     Show(Chapter.relayComicTitle, Chapter.repairDetail, StoryStep.RelayComic);
                 else
@@ -503,6 +508,7 @@ namespace ArcaneArchive.Core
             if (!Active || ShowingStory) return;
             if (!won)
             {
+                if (MainLineRun) { MemoryLibraryFlow.ReturnToMenu(); return; }
                 ReturnToBook();
                 return;
             }
@@ -578,11 +584,21 @@ namespace ArcaneArchive.Core
             if (step == StoryStep.Ending && mainLine)
             {
                 if (rebirthRequested) return;
+                if (!WorldMergeProgress.IsNodeSatisfied("finalSeal") && !WorldMergeProgress.MarkFinalSeal())
+                {
+                    Error=LibraryLanguage.L("\u4fdd\u5b58\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5", "Save failed. Try again.");
+                    return;
+                }
+                try { StorySlots.Record(StoryCheckpoint.Complete, ChapterIndex, ArchiveWardUnlocked); }
+                catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    Error=LibraryLanguage.L("\u4fdd\u5b58\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5", "Save failed. Try again.");
+                    Debug.LogWarning(Error);
+                    return;
+                }
                 rebirthRequested = true;
                 SaveReport();
                 mainLine = false;
-                WorldMergeProgress.MarkFinalSeal();
-                StorySlots.Record(StoryCheckpoint.Complete, ChapterIndex, ArchiveWardUnlocked);
                 WorldMergeDirector.PlayRebirth();
                 return;
             }

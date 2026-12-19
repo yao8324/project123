@@ -68,13 +68,40 @@ namespace ArcaneArchive.Visuals
             var mesh = new WorldMergeMeshBuilder();
             Color brass = new Color(.61f, .39f, .20f);
             Color glass = lit ? new Color(1f, .77f, .39f) : new Color(.18f, .2f, .21f);
-            mesh.Beam(new Vector3(0,.05f,0), new Vector3(.32f,.10f,.32f), brass);
-            mesh.Beam(new Vector3(0,.27f,0), new Vector3(.23f,.32f,.23f), glass);
-            foreach (float x in new[] { -.14f, .14f })
-                foreach (float z in new[] { -.14f, .14f })
-                    mesh.Beam(new Vector3(x,.27f,z), new Vector3(.035f,.38f,.035f), brass);
-            mesh.Beam(new Vector3(0,.49f,0), new Vector3(.32f,.06f,.32f), brass);
-            mesh.Ring(new Vector3(0,.55f,0), .10f,.025f,0,360,brass,24);
+            Color patina = new Color(.175f,.125f,.09f);
+            Color rim = new Color(.93f,.65f,.32f);
+            Vector3 Point(int i,float r,float y)
+            {
+                float angle = (i+.5f)*Mathf.PI/4;
+                return new Vector3(Mathf.Cos(angle)*r,y,Mathf.Sin(angle)*r);
+            }
+            void Band(float y0,float r0,float y1,float r1,Color tint)
+            {
+                for(int i=0;i<8;i++)
+                    mesh.Panel(Point(i,r0,y0),Point(i,r1,y1),Point(i+1,r1,y1),Point(i+1,r0,y0),tint);
+            }
+            Band(0,0,0,.174f,patina);
+            Band(0,.174f,.028f,.174f,patina);
+            Band(.028f,.174f,.041f,.18f,rim);
+            Band(.041f,.18f,.082f,.137f,brass);
+            Band(.082f,.137f,.105f,.142f,patina);
+            Band(.105f,.142f,.116f,.149f,rim);
+            Band(.116f,.149f,.389f,.149f,glass);
+            for(int i=0;i<8;i++)
+                mesh.Beam(Point(i,.149f,.257f),new Vector3(.016f,.287f,.016f),brass);
+            foreach(float y in new[]{.142f,.35f,.379f}) Band(y,.154f,y+.007f,.154f,brass);
+            Band(.389f,.149f,.406f,.18f,brass);
+            Band(.406f,.18f,.417f,.18f,rim);
+            Band(.417f,.18f,.44f,.135f,patina);
+            Band(.44f,.135f,.514f,.06f,brass);
+            Band(.514f,.06f,.53f,.06f,rim);
+            Band(.53f,.06f,.55f,0,patina);
+            mesh.Ring(new Vector3(0,.585f,0),.065f,.014f,0,360,brass,32);
+            foreach(float z in new[]{-.141f,.141f})
+            {
+                mesh.Ring(new Vector3(0,.246f,z),.048f,.006f,0,360,brass,24);
+                mesh.Beam(new Vector3(0,.246f,z),new Vector3(.022f,.022f,.005f),rim,45);
+            }
             return mesh.Build(lit ? "Lit copper lantern" : "Unlit copper lantern");
         }
     }
