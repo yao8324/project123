@@ -244,6 +244,14 @@ namespace ArcaneArchive.Visuals
         {
             if (!HasMemoryAim) return false;
             Vector3 delta = station - ray.origin;
+            // A level gaze across a low station can graze the tall shelf behind it. Keep a deliberate
+            // shelf aim, a selected match, a shard and a tracked ray on the normal ranking path.
+            if (!TrackedView.Active && aimedShelf >= 0 && aimDepth > delta.magnitude &&
+                aimAngle > 6f && ray.direction.y <= .1f &&
+                !WorldMergeProgress.IsSelected(config.ShardIndexForShelf(aimedShelf)) &&
+                Vector3.Angle(Vector3.ProjectOnPlane(ray.direction, Vector3.up),
+                    Vector3.ProjectOnPlane(delta, Vector3.up)) < 9f)
+                return false;
             return PreferAim(aimAngle, aimDepth, Vector3.Angle(ray.direction, delta), delta.magnitude);
         }
 
@@ -347,7 +355,9 @@ namespace ArcaneArchive.Visuals
             if (inspectName) inspectName.text = config.ShardName(index);
             if (inspectMemory) inspectMemory.text = WorldMergePurifyConfig.Pick("转到背面，寻找藏在碎片里的记忆。", "Turn the object to find the memory on its reverse.");
             if (inspectSub) inspectSub.text = WorldMergePurifyConfig.Pick("记忆碎片", "Memory shard");
-            if (inspectHint) inspectHint.text = WorldMergePurifyConfig.Pick("R 复位视角 · 取消后碎片仍在原地。", "R resets view · cancelling leaves the shard in place.");
+            if (inspectHint) inspectHint.text = TrackedView.Active
+                ? WorldMergePurifyConfig.Pick("右扳机确认 · 取消后碎片仍在原地。", "Right trigger to confirm. Cancel leaves the shard in place.")
+                : WorldMergePurifyConfig.Pick("R 复位视角 · 取消后碎片仍在原地。", "R resets view · cancelling leaves the shard in place.");
             if (inspectPanel) inspectPanel.SetActive(true);
             if (inspectCam)
             {

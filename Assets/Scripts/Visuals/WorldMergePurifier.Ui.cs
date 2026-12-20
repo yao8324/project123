@@ -117,14 +117,20 @@ namespace ArcaneArchive.Visuals
 
         private void BuildPromptAndToast(RectTransform cv)
         {
-            var prompt = MakeBookPanel(cv, "WM Prompt", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 104), new Vector2(820, 54), false);
+            var prompt = MakeBookPanel(cv, "WM Prompt", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 94), new Vector2(820, 72), false);
             promptRoot = prompt.gameObject;
-            promptLabel = MakeText(prompt.transform, "Prompt label", "", 21, Paper, false, TextAlignmentOptions.Center, Vector2.zero, new Vector2(780, 40));
+            promptLabel = MakeText(prompt.transform, "Prompt label", "", 21, Paper, false, TextAlignmentOptions.Center, Vector2.zero, new Vector2(780, 54));
+            promptLabel.fontSizeMin = 17;
+            promptLabel.fontSizeMax = 21;
+            promptLabel.enableAutoSizing = true;
             promptRoot.SetActive(false);
 
-            toastBack = MakePanel(cv, "WM Toast", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 170), new Vector2(900, 46), new Color(0.05f, 0.04f, 0.035f, 0.8f), false);
+            toastBack = MakePanel(cv, "WM Toast", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 170), new Vector2(900, 64), new Color(0.05f, 0.04f, 0.035f, 0.8f), false);
             toastRoot = toastBack.gameObject;
-            toastLabel = MakeText(toastBack.transform, "Toast label", "", 21, Gold, true, TextAlignmentOptions.Center, Vector2.zero, new Vector2(860, 36));
+            toastLabel = MakeText(toastBack.transform, "Toast label", "", 21, Gold, true, TextAlignmentOptions.Center, Vector2.zero, new Vector2(860, 52));
+            toastLabel.fontSizeMin = 17;
+            toastLabel.fontSizeMax = 21;
+            toastLabel.enableAutoSizing = true;
             toastRoot.SetActive(false);
         }
 
