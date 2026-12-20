@@ -52,11 +52,24 @@ namespace ArcaneArchive.Soulbinder.Editor {
   static GameObject Box(string name,Vector3 pos,Vector3 size,Material mat,bool visible=true){var g=GameObject.CreatePrimitive(PrimitiveType.Cube);g.name=name;g.transform.position=pos;g.transform.localScale=size;g.GetComponent<Renderer>().sharedMaterial=mat;g.GetComponent<Renderer>().enabled=visible;return g;}
   static void LightAt(string name,Vector3 position,Color color,float intensity,float range){var l=new GameObject(name).AddComponent<Light>();l.type=LightType.Point;l.transform.position=position;l.color=color;l.intensity=intensity;l.range=range;l.shadows=LightShadows.None;}
   [MenuItem("IM Monster/Soulbinder/Build complete encounter")]
+  static void RefreshHallSources(){
+   const string export="Blender/SceneBuild20261107/SoulbinderHall/Textures/";
+   void Sync(string name,string destination){
+    // A repository checkout already contains the hall textures and their source records.
+    string path=Root+"/"+destination;
+    if(File.Exists(export+name)){
+     Directory.CreateDirectory(Path.GetDirectoryName(path));
+     File.Copy(export+name,path,true);
+    }else if(!File.Exists(path))throw new FileNotFoundException("Missing hall asset and Blender export: "+name,path);
+   }
+   foreach(var name in new[]{"slab_tiles_diff_2k.jpg","stone_wall_diff_2k.jpg","rock_01_diff_2k.jpg"})
+    Sync(name,"Textures/"+name);
+   Sync("sources.json","Licenses/PolyHaven_sources.json");
+   Sync("sources_rock.json","Licenses/PolyHaven_rock_sources.json");
+  }
   public static void Build(){
-   Directory.CreateDirectory(Report);Directory.CreateDirectory(Root+"/Materials");Directory.CreateDirectory(Root+"/Textures");
-   foreach(var n in new[]{"slab_tiles","stone_wall","rock_01"})File.Copy("Blender/SceneBuild20261107/SoulbinderHall/Textures/"+n+"_diff_2k.jpg",Root+"/Textures/"+n+"_diff_2k.jpg",true);
-   File.Copy("Blender/SceneBuild20261107/SoulbinderHall/Textures/sources.json",Root+"/Textures/sources.json",true);
-   File.Copy("Blender/SceneBuild20261107/SoulbinderHall/Textures/sources_rock.json",Root+"/Textures/sources_rock.json",true);
+   Directory.CreateDirectory(Report);Directory.CreateDirectory(Root+"/Materials");
+   RefreshHallSources();
    AssetDatabase.Refresh();materials.Clear();
    foreach(var name in new[]{"Hall","Soulbinder","Cleaver","SwordShield","Archer","Hammer","Wraith"}){
     var importer=AssetImporter.GetAtPath(Root+"/"+name+".fbx") as ModelImporter;importer.isReadable=true;importer.importCameras=false;importer.importLights=false;importer.materialImportMode=ModelImporterMaterialImportMode.ImportStandard;importer.SaveAndReimport();PrepareMaterials(name);
@@ -96,7 +109,7 @@ namespace ArcaneArchive.Soulbinder.Editor {
    var fill=new GameObject("Soft frontal character light").AddComponent<Light>();fill.type=LightType.Directional;fill.transform.rotation=Quaternion.Euler(30,180,0);fill.color=new Color(.88f,.82f,.72f);fill.intensity=1.32f;fill.shadows=LightShadows.None;
    RenderSettings.ambientLight=new Color(.4f,.38f,.48f);RenderSettings.ambientMode=AmbientMode.Flat;RenderSettings.ambientSkyColor=new Color(.5f,.52f,.65f);RenderSettings.ambientEquatorColor=new Color(.3f,.28f,.37f);RenderSettings.ambientGroundColor=new Color(.18f,.16f,.2f);RenderSettings.fog=true;RenderSettings.fogMode=FogMode.ExponentialSquared;RenderSettings.fogDensity=.013f;RenderSettings.fogColor=new Color(.055f,.045f,.09f);
    var volume=new GameObject("Hall color and glow").AddComponent<Volume>();volume.isGlobal=true;var profile=ScriptableObject.CreateInstance<VolumeProfile>();var bloom=profile.Add<Bloom>();bloom.intensity.Override(.35f);bloom.threshold.Override(1);var tonemap=profile.Add<Tonemapping>();tonemap.mode.Override(TonemappingMode.ACES);var vignette=profile.Add<Vignette>();vignette.intensity.Override(.16f);string profilePath=Root+"/HallVolume.asset";var oldProfile=AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);if(oldProfile){volume.sharedProfile=oldProfile;Object.DestroyImmediate(profile);}else {AssetDatabase.CreateAsset(profile,profilePath);foreach(var c in profile.components)AssetDatabase.AddObjectToAsset(c,profile);volume.sharedProfile=profile;}
-   level.font=AssetDatabase.LoadAssetAtPath<Font>("Assets/Contest20261107/Fonts/NotoSansCJKsc-Regular.otf");
+   level.font=Resources.Load<Font>("WorldMerge/NotoSansCJKsc-Regular");
    level.castSound=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Boss/Selected20261104/VolleyCharge.wav");level.hitSound=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Boss/Selected20261104/ArmorHit.wav");level.breakSound=AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/Boss/Selected20261104/CrystalBreak.wav");
    SoulbinderSwordShieldSetup.Connect(level);
    AssetDatabase.SaveAssets();EditorSceneManager.SaveScene(scene,ScenePath);

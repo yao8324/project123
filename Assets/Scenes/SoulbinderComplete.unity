@@ -4072,7 +4072,7 @@ MonoBehaviour:
   - {fileID: 1024813909}
   - {fileID: 1611020386}
   console: {fileID: 727940481}
-  font: {fileID: 12800000, guid: f157163cad37454418944c5a1e8fe155, type: 3}
+  font: {fileID: 12800000, guid: ad3217f56cc2b481897b40877fd52512, type: 3}
   violet: {fileID: 2100000, guid: 802c8c9df813547a3bd38142fa77c6b9, type: 2}
   gold: {fileID: 2100000, guid: cfb262dbb0f944673b8ea03b5cf7a330, type: 2}
   red: {fileID: 2100000, guid: 95f8fda8c088c40a9be3b5f211ea9117, type: 2}

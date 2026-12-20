@@ -269,6 +269,13 @@ namespace ArcaneArchive.Visuals.Editor
             bool placed = player.TryReturnToSpawn(feet, Quaternion.LookRotation(look));
             Log("  station at " + target.ToString("F2") + " feet " + feet.ToString("F2") + " placed=" + placed);
             yield return null;
+            if (tracked)
+            {
+                // The fixture teleports the player facing level. Aim the simulated hand at the actual marker.
+                var focus = (Vector3)typeof(BookCampaign).GetProperty("StationFocus", Private).GetValue(campaign);
+                var origin = Camera.main.transform.position;
+                simulated.Pointer = new Ray(origin, focus - origin);
+            }
             yield return WaitReal(0.25f);
             Log("  fieldActive=" + campaign.FieldActive + " objective=" + campaign.FieldObjective + " player=" + player.transform.position.ToString("F2"));
         }

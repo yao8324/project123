@@ -7,7 +7,7 @@
 ## Phase 1 新增或复用
 
 - 剧情标题、对白与画面动作依据用户提供的 01、02、03 规范。
-- 现有 `Assets/Art/ThreeBoss/Fonts/NotoSansCJKsc-Regular.otf` 复制到 Resources 以实现离线中英界面，许可保留于 `Assets/Art/ThreeBoss/Fonts/OFL.txt`。
+- 中英文界面和战斗场景共用 `Assets/CloudMemoryLibrary/Resources/WorldMerge/NotoSansCJKsc-Regular.otf`，许可保留于 `Assets/Art/ThreeBoss/Fonts/OFL.txt`。
 - `CampaignHall.prefab` 直接从原战役场景的 904 个真实建筑网格和原光源导出，复用原材质资产，未添加外部模型。
 - 塔钟五状态、机械眼、作品图标使用 Python Pillow 本地程序绘制；三枚记忆实物、铜灯及书架细节由本轮 C# 网格生成。
 
