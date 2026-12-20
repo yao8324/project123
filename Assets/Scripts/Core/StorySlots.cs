@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEngine;
@@ -17,6 +18,8 @@ namespace ArcaneArchive.Core
         public int version = 1;
         public string id;
         public string created;
+        // Optional in existing v1 saves. Zero means that only the creation time is known.
+        public long lastPlayedUtcTicks;
         public StoryCheckpoint checkpoint;
         public int chapter;
         public bool ward;
@@ -77,6 +80,12 @@ namespace ArcaneArchive.Core
         {
             var slot = Selected;
             if (slot == null) return false;
+            // A read-only checkpoint can still be played even when its timestamp cannot be updated.
+            try { Save(slot); }
+            catch (Exception error) when (IsStorageError(error))
+            {
+                Debug.LogWarning("[The Sixth Chime] Play time not updated. " + error.GetType().Name);
+            }
             running = slot;
             pending = null; WriteError = null;
             practiceRoot = null;
@@ -124,7 +133,7 @@ namespace ArcaneArchive.Core
                     Debug.LogWarning("[The Sixth Chime] Story slot cannot be read: " + Path.GetFileName(directory));
                 }
             }
-            return slots.OrderByDescending(slot => slot.created, StringComparer.Ordinal).ToArray();
+            return slots.OrderByDescending(Activity).ThenBy(slot => slot.id,StringComparer.Ordinal).ToArray();
         }
 
         public static void Record(StoryCheckpoint checkpoint, int chapter, bool ward)
@@ -175,6 +184,36 @@ namespace ArcaneArchive.Core
         {
             running = pending = null; WriteError = null;
             practiceRoot = null;
+        }
+
+        static long Activity(StorySlot slot)
+        {
+            if (slot.lastPlayedUtcTicks > 0 && slot.lastPlayedUtcTicks <= DateTime.MaxValue.Ticks)
+                return slot.lastPlayedUtcTicks;
+            return DateTime.TryParseExact(slot.created, "yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var created) ? created.Ticks : 0;
+        }
+
+        public static string TimeLabel(StorySlot slot)
+        {
+            long ticks = Activity(slot);
+            if (ticks == 0) return LibraryLanguage.L("时间未知", "Time unavailable");
+            bool played = ticks == slot.lastPlayedUtcTicks;
+            string label = played ? LibraryLanguage.L("上次游玩", "Played") : LibraryLanguage.L("创建于", "Created");
+            var local = new DateTime(ticks, DateTimeKind.Utc).ToLocalTime();
+            return label + "  " + local.ToString(played ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        }
+
+        public static string ChapterLabel(StorySlot slot)
+        {
+            return slot.checkpoint switch
+            {
+                StoryCheckpoint.Opening or StoryCheckpoint.Prologue => LibraryLanguage.L("序章","Prologue"),
+                StoryCheckpoint.Ending => LibraryLanguage.L("终章","Finale"),
+                StoryCheckpoint.Complete => slot.farewellSeen ? LibraryLanguage.L("已告别","Farewell") :
+                    LibraryLanguage.L("已通关","Restored"),
+                _ => LibraryLanguage.L($"第 {slot.chapter+1} / 3 章", $"Ch. {slot.chapter+1} / 3")
+            };
         }
 
         public static string Clock(StorySlot slot)
@@ -232,7 +271,10 @@ namespace ArcaneArchive.Core
         {
             string directory = Path.Combine(Folder, slot.id);
             Directory.CreateDirectory(directory);
-            WriteAtomic(Path.Combine(directory, "story.json"), JsonUtility.ToJson(slot, true));
+            long previous = slot.lastPlayedUtcTicks;
+            slot.lastPlayedUtcTicks = DateTime.UtcNow.Ticks;
+            try { WriteAtomic(Path.Combine(directory, "story.json"), JsonUtility.ToJson(slot, true)); }
+            catch { slot.lastPlayedUtcTicks = previous; throw; }
         }
 
 #if UNITY_EDITOR

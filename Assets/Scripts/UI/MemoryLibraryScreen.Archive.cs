@@ -91,6 +91,7 @@ namespace ArcaneArchive.UI
         private void Furnish(GameObject section, BoundsFile layout, bool west, bool east)
         {
             FinishSection(section);
+            DressCaseEnds(section,layout,west,east);
             foreach (var b in layout.bounds)
             {
                 if ((!west && b.name.StartsWith("West ", StringComparison.Ordinal)) ||
@@ -102,11 +103,82 @@ namespace ArcaneArchive.UI
                     Quaternion.Euler(b.tilt, 0, 0));
                 var box = obj.GetComponent<BoxCollider>();
                 box.size = new Vector3(b.width, b.height, b.depth);
+                if (b.name.Contains("Bay "))
+                {
+                    // The display lip projects 19 cm past the old box. Leave the opening
+                    // free for a ray to reach the actual document instead of the wood.
+                    var sill = obj.AddComponent<BoxCollider>();
+                    sill.center = new Vector3(0,-.68f,-.297f);
+                    sill.size = new Vector3(b.width,.81f,.208f);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        var cheek = obj.AddComponent<BoxCollider>();
+                        cheek.center = new Vector3(s*(b.width*.5f-.007f),-.01f,-.093f);
+                        cheek.size = new Vector3(.092f,2.14f,.552f);
+                    }
+                }
                 if (b.name == "Search terminal") terminal = box;
                 if (b.name == "Lounge") lounge = box;
                 if (b.name == "Table" && section.transform == lounge?.transform.parent) readingTable=box;
                 if (b.name == "Grand stair") stair = obj.transform;
             }
+        }
+
+        // The carved end panels sit on the original FBX cheeks. Reuse one mesh for
+        // galleries with the same occupied sides, irrespective of the imported titles.
+        void DressCaseEnds(GameObject section, BoundsFile layout, bool west, bool east)
+        {
+            if (!daylight) return;
+            bool wing = section.transform.Find("NextDock");
+            string design = wing ? "Gallery end panels " + (west ? "W" : "") + (east ? "E" : "") : "Atrium end panels";
+            Detail(section.transform,design,17,wing,b =>
+            {
+                var oak = new Color(.36f,.183f,.098f);
+                var shadow = new Color(.109f,.056f,.031f);
+                var enamel = new Color(.027f,.10f,.105f);
+                foreach (var bay in layout.bounds)
+                {
+                    if (!bay.name.Contains("Bay ") || (!west && bay.name.StartsWith("West ")) ||
+                        (!east && bay.name.StartsWith("East "))) continue;
+                    for (int side=-1; side<=1; side+=2)
+                    {
+                        Vector3 centre = new Vector3(bay.x+side*(bay.width*.5f+.006f), bay.y, bay.z-.093f);
+                        void Rail(float x,float y,float z,float w,float h,float d,Color color)
+                            => b.Beam(centre + new Vector3(side*x,y,z),new Vector3(w,h,d),color);
+                        Rail(.003f,-.01f,0,.013f,2.118f,.525f,oak);
+                        for (int k=-1; k<=1; k+=2)
+                        {
+                            Rail(.013f,-.01f,.251f*k,.019f,2.107f,.021f,Walnut);
+                            Rail(.022f,-.01f,.232f*k,.005f,2.056f,.009f,Bronze);
+                            Rail(.012f,k*1.007f-.01f,0,.025f,.042f,.506f,Walnut);
+                            Rail(.023f,k*.974f-.01f,0,.007f,.009f,.465f,Bronze);
+                            Rail(.012f,k*.885f-.01f,0,.009f,.008f,.31f,Bronze);
+                        }
+                        foreach (float y in new[] {-.56f,.39f})
+                        {
+                            float h = y<0 ? .648f : .888f;
+                            Rail(.011f,y,0,.006f,h,.378f,shadow);
+                            Rail(.015f,y,0,.009f,h-.026f,.353f,enamel);
+                            Rail(.021f,y,0,.006f,h-.078f,.305f,oak);
+                            for (int k=-1;k<=1;k+=2)
+                                Rail(.023f,y,k*.134f,.005f,h-.117f,.005f,Bronze);
+                            Vector3 hub = centre+new Vector3(side*.028f,y,0);
+                            void Diamond(float r,float relief,Color ink)
+                            {
+                                var c=hub+Vector3.right*(side*relief);
+                                var up=Vector3.up*r;
+                                var across=Vector3.forward*r*side*.62f;
+                                b.Panel(c+up,c+across,c-up,c-across,ink);
+                            }
+                            Diamond(.121f,0,Bronze);
+                            Diamond(.099f,.002f,enamel);
+                            Diamond(.037f,.004f,Foil);
+                        }
+                        Rail(.016f,-.159f,0,.026f,.038f,.514f,Walnut);
+                        Rail(.03f,-.159f,0,.004f,.007f,.50f,Foil);
+                    }
+                }
+            });
         }
 
         private void OpenCase(Transform unit, string side, int count)

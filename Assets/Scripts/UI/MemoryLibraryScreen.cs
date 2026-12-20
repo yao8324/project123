@@ -440,6 +440,7 @@ namespace ArcaneArchive.UI
         private void RemoveCard()
         {
             returnFromTools = null;
+            queuedStory = null;
             if (veilUI)
             {
                 veilUI.gameObject.SetActive(false);

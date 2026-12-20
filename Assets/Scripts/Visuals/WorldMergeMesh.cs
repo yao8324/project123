@@ -16,7 +16,8 @@ namespace ArcaneArchive.Visuals
             int i = vertices.Count;
             vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
             for (int k = 0; k < 4; k++) { colors.Add(color); uvs.Add(Vector2.zero); }
-            triangles.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            triangles.Add(i); triangles.Add(i+1); triangles.Add(i+2);
+            triangles.Add(i); triangles.Add(i+2); triangles.Add(i+3);
             if (both) Panel(d, c, b, a, color);
         }
 
@@ -88,6 +89,42 @@ namespace ArcaneArchive.Visuals
                 float t0 = Mathf.Lerp(a0, a1, j / (float)segments), t1 = Mathf.Lerp(a0, a1, (j + 1) / (float)segments);
                 Vector3 Dir(float a, float r) => center + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0);
                 Panel(Dir(t0, radius - width * .5f), Dir(t0, radius + width * .5f), Dir(t1, radius + width * .5f), Dir(t1, radius - width * .5f), color, true);
+            }
+        }
+
+        // Rounded horizontal section with a narrow bevel above and below. Winding is
+        // consistent across the corner arcs so the wood and brass catch the same light.
+        public void Slab(float height, float width, float thickness, float depth, float radius, Color finish)
+        {
+            const int count = 16;
+            float bevel = Mathf.Min(thickness*.24f, .0045f);
+            Vector3 At(int i, float y, float inset)
+            {
+                int quadrant = i%count/4;
+                float a = (quadrant + (i%4)/3f)*Mathf.PI*.5f;
+                float cx = (quadrant == 0 || quadrant == 3 ? 1 : -1)*(width*.5f-radius);
+                float cz = (quadrant < 2 ? 1 : -1)*(depth*.5f-radius);
+                return new Vector3(cx+Mathf.Cos(a)*(radius-inset), height+y, cz+Mathf.Sin(a)*(radius-inset));
+            }
+            float half = thickness*.5f;
+            for (int i=0;i<count;i++)
+            {
+                void Strip(float y1,float inset1,float y2,float inset2,float tint)
+                {
+                    var edge = finish*tint;
+                    edge.a = 1;
+                    Panel(At(i,y1,inset1),At(i,y2,inset2),At(i+1,y2,inset2),At(i+1,y1,inset1),edge);
+                }
+                Strip(-half,bevel,bevel-half,0,.8f);
+                Strip(bevel-half,0,half-bevel,0,1);
+                Strip(half-bevel,0,half,bevel,1.24f);
+            }
+            // Opposite points on the outline form the upper and lower cap strips.
+            for (int i=0; i<count/2-1; i++)
+            {
+                int a = count-1-i;
+                Panel(At(i,half,bevel),At(a,half,bevel),At(a-1,half,bevel),At(i+1,half,bevel),finish);
+                Panel(At(i,-half,bevel),At(i+1,-half,bevel),At(a-1,-half,bevel),At(a,-half,bevel),finish);
             }
         }
 

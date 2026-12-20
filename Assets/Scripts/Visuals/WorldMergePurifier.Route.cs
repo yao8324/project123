@@ -1,12 +1,12 @@
 using UnityEngine;
-using UnityEngine.AI;
+using ArcaneArchive.Core;
 
 namespace ArcaneArchive.Visuals
 {
     public sealed partial class WorldMergePurifier
     {
         ArchiveShelfGuide directionMark;
-        NavMeshPath walkingPath;
+        HallRoute walkingPath;
         float nextRoute;
         int lastShelf=-1;
         Vector3[] shelfPath;
@@ -19,36 +19,26 @@ namespace ArcaneArchive.Visuals
                 lastShelf=-1;
                 return;
             }
-            Vector3 start=player.transform.position;
-            var body=shelfVisuals[index].body;
-            // Stop the trail in the aisle, clear of the cabinet and the player's capsule.
-            Vector3 end=body.transform.TransformPoint(0f,0f,body.center.z+body.size.z*.5f+.55f);
-            end.y=start.y;
-            if(!directionMark)
+            var body = shelfVisuals[index].body;
+            if (!directionMark)
             {
-                var marker=new GameObject("Drifting cinders");
+                var marker = new GameObject("Drifting cinders");
                 marker.transform.SetParent(worldRoot.transform,false);
-                directionMark=marker.AddComponent<ArchiveShelfGuide>();
+                directionMark = marker.AddComponent<ArchiveShelfGuide>();
                 directionMark.Initialize();
-                walkingPath=new NavMeshPath();
+                walkingPath = new HallRoute();
             }
-            if(index!=lastShelf || Time.unscaledTime>=nextRoute)
+            if (index != lastShelf || Time.unscaledTime >= nextRoute)
             {
-                lastShelf=index;
-                nextRoute=Time.unscaledTime+.24f;
-                shelfPath=null;
-                if(NavMesh.SamplePosition(start,out var a,1.5f,NavMesh.AllAreas) &&
-                   NavMesh.SamplePosition(end,out var b,2f,NavMesh.AllAreas) &&
-                   NavMesh.CalculatePath(a.position,b.position,NavMesh.AllAreas,walkingPath) &&
-                   walkingPath.status==NavMeshPathStatus.PathComplete)
-                {
-                    shelfPath=walkingPath.corners;
-                }
-                else if(!Physics.Linecast(start+Vector3.up,end+Vector3.up,out var hit,~0,QueryTriggerInteraction.Ignore)
-                         || (hit.point-end).sqrMagnitude<=2.25f)
-                    shelfPath=new[]{start,end};
+                lastShelf = index;
+                nextRoute = Time.unscaledTime + .27f;
+                var legs = walkingPath.Build(player.transform,body.transform,
+                    body.transform.position+Vector3.up*1.15f,true);
+                if (shelfPath == null || shelfPath.Length != legs.Count) shelfPath = new Vector3[legs.Count];
+                legs.CopyTo(shelfPath);
             }
-            bool show=shelfPath!=null && shelfPath.Length>1 && (end-start).sqrMagnitude>2.25f;
+            bool show = shelfPath != null && shelfPath.Length > 1 &&
+                (player.transform.position-shelfPath[^1]).sqrMagnitude > .81f;
             directionMark.gameObject.SetActive(show);
             if(show) directionMark.Present(shelfPath);
         }

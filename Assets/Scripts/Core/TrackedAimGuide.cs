@@ -49,27 +49,54 @@ namespace ArcaneArchive.Core
             float along=Vector3.Dot(focus-ray.origin,ray.direction);
             return along>0 && (ray.GetPoint(along)-focus).sqrMagnitude<.40f*.40f;
         }
-        internal static void Station(Camera camera,Vector3 feet,Vector3 focus,bool reachable)
+        HallRoute hall;
+        Transform marked;
+        List<Vector3> legs;
+        float nextWalk;
+        Vector3 lastStart;
+
+        internal static void Station(Camera camera, Transform player, Transform station, Vector3 focus, bool reachable)
         {
-            if(!camera)return;
-            var guide=For(camera);
-            var ray=guide.ray;
-            float along=Vector3.Dot(focus-ray.origin,ray.direction);
-            if(reachable && AimedAtStation(ray,focus))
-                Target(camera,ray.GetPoint(along),true);
-            if(reachable)return;
-            Vector3 flat=Vector3.ProjectOnPlane(focus-feet,Vector3.up);
-            if(flat.magnitude<1.2f)return;
-            guide.routeFrame=Time.frameCount;
-            guide.route.positionCount=5;
-            var floor=feet+Vector3.up*.06f;
-            guide.route.SetPosition(0,floor+flat.normalized*.55f);
-            // Lift the end toward the marker so it is still visible when looking straight ahead.
-            var basePoint=floor+flat-flat.normalized*.54f;
-            guide.route.SetPosition(1,basePoint);
-            guide.route.SetPosition(2,basePoint+Vector3.up*.09f);
-            guide.route.SetPosition(3,Vector3.Lerp(basePoint,focus,.68f)+Vector3.up*.10f);
-            guide.route.SetPosition(4,Vector3.MoveTowards(focus,basePoint,.18f));
+            if (!camera || !station) return;
+            var guide = For(camera);
+            var ray = guide.ray;
+            if (reachable)
+            {
+                if (AimedAtStation(ray,focus))
+                    Target(camera,ray.GetPoint(Vector3.Dot(focus-ray.origin,ray.direction)),true);
+                return;
+            }
+            if (Vector3.ProjectOnPlane(focus-player.position,Vector3.up).sqrMagnitude < 1.44f) return;
+            guide.DrawWalk(player,station,focus);
+        }
+
+        void DrawWalk(Transform player, Transform station, Vector3 focus)
+        {
+            if (marked != station || Time.unscaledTime >= nextWalk || (player.position-lastStart).sqrMagnitude > .64f)
+            {
+                marked = station;
+                lastStart = player.position;
+                hall ??= new HallRoute();
+                legs = hall.Build(player,station,focus,false);
+                nextWalk = Time.unscaledTime + (legs.Count > 1 ? .22f : .55f);
+            }
+            if (legs == null || legs.Count < 2) return;
+            routeFrame = Time.frameCount;
+            int count = legs.Count;
+            route.positionCount = count + 3;
+            var lift = Vector3.up * .067f;
+            var start = player.position;
+            start.y = legs[0].y;
+            if ((start-legs[0]).sqrMagnitude > .01f && !hall.Clear(start,legs[1])) start = legs[0];
+            route.SetPosition(0,Vector3.MoveTowards(start,legs[1],.38f)+lift);
+            for (int i = 1; i < count; i++) route.SetPosition(i,legs[i]+lift);
+            // Rise in the aisle first. The last span then clears the table or well rim.
+            var last = legs[count-1]+lift;
+            var top = focus + Vector3.up*.105f;
+            var outside = Vector3.ProjectOnPlane(last-focus,Vector3.up).normalized;
+            route.SetPosition(count,last+Vector3.up*(top.y-last.y)*.66f);
+            route.SetPosition(count+1,top+outside*.79f);
+            route.SetPosition(count+2,top+outside*.15f);
         }
         internal static void Route(Camera camera,List<Vector3> path,Func<Vector3,Vector3> project)
         {

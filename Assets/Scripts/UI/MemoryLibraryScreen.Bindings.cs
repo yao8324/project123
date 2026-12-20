@@ -55,6 +55,29 @@ namespace ArcaneArchive.UI
                     Strip(y, .012f, .005f, new Color(0, .62f, 0));
                     Strip(y, .0035f, .007f, gold);
                 }
+                // Inset title panel, fillets and a small foil diamond wrap around the curve.
+                if (i >= 2 && i < 8)
+                {
+                    Strip(.092f,.163f,.004f,new Color(0,.72f,0));
+                    Strip(.092f,.144f,.006f,new Color(0,1.14f,0));
+                    Strip(.235f,.0035f,.008f,gold);
+                    Strip(-.05f,.0035f,.008f,gold);
+                    if (i >= 3 && i < 7)
+                    {
+                        float a = (2-Mathf.Abs(i-5))*.022f;
+                        float c = (2-Mathf.Abs(i-4))*.022f;
+                        b.Panel(Spine(i,.092f-a,.009f),Spine(i+1,.092f-c,.009f),
+                            Spine(i+1,.092f+c,.009f),Spine(i,.092f+a,.009f),gold);
+                    }
+                }
+                for (int end = -1; end <= 1; end += 2)
+                {
+                    var a = Spine(i,.494f*end,0);
+                    var c = Spine(i+1,.494f*end,0);
+                    var inset = new Vector3(-.452f,.494f*end,0);
+                    b.Triangle(inset,end>0?a:c,end>0?c:a,new Color(0,.81f,0));
+                    Strip(end*.478f,.006f,.003f,gold);
+                }
             }
             mesh = b.Build(key);
             crafted.Add(key, mesh);

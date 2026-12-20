@@ -55,6 +55,11 @@ namespace ArcaneArchive.Player
             VeiledEyeLiner.Fit(shieldPivot);
             renderers=GetComponentsInChildren<Renderer>(true);
             if(shieldPivot)rightGripHand=shieldPivot.Find("Right shield gripping hand");
+            // Four finger centres average 16 mm below the palm origin. The sword's
+            // leather is lower than the cross-guard, the shield handle is centred.
+            var swordHand = swordPivot ? swordPivot.Find("Left sword gripping hand") : null;
+            if (swordHand) swordHand.localPosition = new Vector3(0,.008f,0);
+            if (rightGripHand) rightGripHand.localPosition = new Vector3(0,.016f,0);
             BindArms();ResetPose();lastLook=viewCamera.transform.rotation;
         }
         void BindArms()

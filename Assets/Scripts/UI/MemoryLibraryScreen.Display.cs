@@ -1,3 +1,4 @@
+using System;
 using ArcaneArchive.Core;
 using TMPro;
 using UnityEngine;
@@ -37,9 +38,30 @@ namespace ArcaneArchive.UI
             ActionButton(card,L("返回","Back"),0,-219,260,51,ShowLanguageSettings,Tone.Main,Symbol.Left,19);
         }
 
+        Action queuedStory;
+        RectTransform waitNotice;
+
+        bool WaitForDisplay(Action retry)
+        {
+            if (startingStory || queuedStory != null) return true;
+            if (!PcVrSession.Switching) return false;
+            queuedStory = retry;
+            waitNotice = Box(card, "Connecting to headset", 0, 0, 370, 68, Sheet, true);
+            Label(waitNotice, "Status", PcVrSession.Status(), 0, 0, 354, 48, 18, Teal, true, TextAlignmentOptions.Center);
+            return true;
+        }
+
         void UpdateDisplayStatus()
         {
             if (mode != Mode.Menu || startingStory) return;
+            if (queuedStory != null && !PcVrSession.Switching)
+            {
+                Action enter = queuedStory;
+                queuedStory = null;
+                if (waitNotice) Destroy(waitNotice.gameObject);
+                enter();
+                return;
+            }
             if (Keyboard.current?.f10Key.wasPressedThisFrame == true && !PcVrSession.Switching)
             {
                 PcVrSession.Choose(PcVrSession.DisplayMode.Desktop);

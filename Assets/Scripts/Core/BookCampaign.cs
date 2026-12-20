@@ -187,7 +187,7 @@ namespace ArcaneArchive.Core
             if (targetingMemory) interactionUntil = -1;
             fieldStation.SetReady(reachable);
             if (TrackedView.Active)
-                TrackedAimGuide.Station(encounter.View,transform.position,StationFocus,reachable);
+                TrackedAimGuide.Station(encounter.View,transform,fieldStation.transform,StationFocus,reachable);
             if (reachable && Time.unscaledTime<=interactionUntil)
             {
                 interactionUntil=-1;

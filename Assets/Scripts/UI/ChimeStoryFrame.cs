@@ -54,8 +54,8 @@ namespace ArcaneArchive.UI
 
         }
 
-        static Texture Plate(string name)=>Resources.Load<Texture2D>(Folder+name);
-        static Rect Crop(Texture source,float ratio)
+        internal static Texture Plate(string name)=>Resources.Load<Texture2D>(Folder+name);
+        internal static Rect Crop(Texture source,float ratio)
         {
             if(!source)return new Rect(0,0,1,1);
             float aspect=(float)source.width/source.height;

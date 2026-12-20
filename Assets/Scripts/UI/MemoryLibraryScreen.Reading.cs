@@ -84,7 +84,7 @@ namespace ArcaneArchive.UI
             }, Tone.Plain, saved ? Symbol.Check : Symbol.Bookmark, 16);
             Rule(card, 195, 165, 288, Brass);
             var body = TextViewport(card, "Book page", "Original text", content.Substring(start, end - start),
-                195, -34, 294, 365, readingSize, Ink, Teal, true);
+                195, bookSpace ? -12 : -34, 294, bookSpace ? 318 : 365, readingSize, Ink, Teal, true);
             var scroll = body.GetComponentInParent<ScrollRect>();
             void Size(int step)
             {
@@ -95,11 +95,16 @@ namespace ArcaneArchive.UI
                 scroll.verticalNormalizedPosition = ratio;
             }
             if (bookSpace)
-                Label(card, "Holding guide", L("左握把捧书  ·  右握把横扫翻页", "Left grip to hold · Right to swipe"),
-                    -195, -151, 287, 31, 14, Muted, false, TextAlignmentOptions.Center);
-            string guide = bookSpace ? L("右摇杆滚动及翻页", "Right stick to scroll / turn")
-                : L("滚轮浏览  ·  ← → 翻页", "Scroll  ·  ← → Turn page");
-            Label(card, "Reading guide", guide, -170, -183, 254, 32, 14, Muted);
+            {
+                var hold = Label(card, "Holding guide", L("左握把捧书  ·  右握把横扫翻页", "Left grip to hold · Right to swipe"),
+                    -191, -151, 291, 30, 16, Ink, false, TextAlignmentOptions.Center);
+                var turn = Label(card,"Reading guide",L("右摇杆滚动及翻页","Right stick to scroll / turn"),
+                    -170,-181,226,28,16,Ink,false,TextAlignmentOptions.Center);
+                SingleLine(hold);
+                SingleLine(turn);
+            }
+            else Label(card, "Reading guide", L("滚轮浏览  ·  ← → 翻页", "Scroll  ·  ← → Turn page"),
+                -170, -183, 254, 32, 14, Muted);
             var minus = SmallButton(card, L("缩小字号", "Smaller text"), Symbol.Minus, -238, -232, () => Size(-2), Tone.Plain);
             Label(card, "Type size", L("字号", "Size"), -192, -232, 51, 38, 16, Muted, true, TextAlignmentOptions.Center);
             var plus = SmallButton(card, L("放大字号", "Larger text"), Symbol.Plus, -146, -232, () => Size(2), Tone.Plain);

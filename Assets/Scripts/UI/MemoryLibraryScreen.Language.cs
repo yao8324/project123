@@ -97,7 +97,7 @@ namespace ArcaneArchive.UI
 
         private void BeginStory()
         {
-            if (startingStory || PcVrSession.Switching) return;
+            if (WaitForDisplay(BeginStory)) return;
             if (!StorySlots.ContinueSelected())
             {
                 if(!string.IsNullOrEmpty(StorySlots.ReadError)||StorySlots.All().Count>0||StorySlots.UnreadableCount>0)ShowStorySlots();
@@ -109,7 +109,7 @@ namespace ArcaneArchive.UI
 
         private void LoadStorySlot(string id)
         {
-            if (startingStory || PcVrSession.Switching) return;
+            if (WaitForDisplay(() => LoadStorySlot(id))) return;
             // A failed explicit load must never start a new story or resume the previous slot.
             if (!StorySlots.TrySelect(id) || !StorySlots.ContinueSelected())
             {
@@ -121,7 +121,7 @@ namespace ArcaneArchive.UI
 
         private void NewStory()
         {
-            if (startingStory || PcVrSession.Switching) return;
+            if (WaitForDisplay(NewStory)) return;
             if(!StorySlots.TryCreate(out _)){ShowStorySlots();return;}
             EnterRunningStory();
         }
@@ -136,6 +136,24 @@ namespace ArcaneArchive.UI
             else MemoryLibraryFlow.BeginMainStory();
         }
 
+        // Reuse the illustrated scenes without capturing any reader's files or headset view.
+        static string SlotScene(StorySlot slot) => slot.checkpoint switch
+        {
+            StoryCheckpoint.Opening => "tower",
+            StoryCheckpoint.Prologue => "quake",
+            StoryCheckpoint.Hall => "hall",
+            StoryCheckpoint.Archive or StoryCheckpoint.Manual => "burnedManual",
+            StoryCheckpoint.Well => "anchorWell",
+            StoryCheckpoint.Briefing or StoryCheckpoint.Aftermath =>
+                slot.chapter == 0 ? "lich" : slot.chapter == 1 ? "warden" : "knight",
+            StoryCheckpoint.FilingMemory => "shelf",
+            StoryCheckpoint.Relay or StoryCheckpoint.RelayStory =>
+                slot.chapter == 0 ? "lever" : slot.chapter == 1 ? "gateRelay" : "coreDais",
+            StoryCheckpoint.Ending => "lastStroke",
+            StoryCheckpoint.Complete => slot.farewellSeen ? "home" : "dawnDesk",
+            _ => "hall"
+        };
+
         private void ShowStorySlots()
         {
             OpenPanel(new Vector2(736,590),true);
@@ -143,7 +161,7 @@ namespace ArcaneArchive.UI
             var vellum = new Color32(250,239,215,255);
             var faded = new Color32(116,83,64,255);
             var rule = new Color32(179,125,63,136);
-            float xOffset=Mathf.Clamp(canvas.rect.width*.5f-396,0,158);
+            float xOffset=spatial ? 0 : Mathf.Clamp(canvas.rect.width*.5f-396,0,158);
             var ledger = Area(card,"Register",new Vector2(xOffset,0),new Vector2(736,590));
             Box(ledger,"Shadow",4,-9,760,609,new Color32(30,19,18,78),true,true);
             Box(ledger,"Binding",0,-4,740,592,wine);
@@ -199,14 +217,27 @@ namespace ArcaneArchive.UI
                 var slot=slots[index];
                 bool current=slot.id==selected?.id;
                 if(current)Box(ledger,"Bookmark",-318,y,5,58,wine);
-                var stamp=Box(ledger,"Stamp",-274,y,34,34,Brass);
+                var plate = ChimeStoryFrame.Plate(SlotScene(slot));
+                if (plate)
+                {
+                    var frame = Box(ledger,"Miniature",-252,y,96,62,current?wine:Brass);
+                    var picture = Area(frame,"Scene thumbnail",Vector2.zero,new Vector2(92,58)).gameObject.AddComponent<RawImage>();
+                    picture.texture = plate;
+                    picture.uvRect = ChimeStoryFrame.Crop(plate,92f/58f);
+                    picture.raycastTarget = false;
+                }
+                var stamp=Box(ledger,"Stamp",-295,y-13,26,26,Brass);
                 stamp.localRotation=Quaternion.Euler(0,0,45);
-                Box(stamp,"Enamel",0,0,31,31,current?wine:vellum);
-                Label(ledger,"Number",(index+1).ToString("00"),-274,y,46,38,17,current?vellum:Sepia,false,TextAlignmentOptions.Center);
-                var heading=Label(ledger,"Slot label",StorySlots.Clock(slot)+"  ·  "+StorySlots.Describe(slot),-16,y+12,424,34,21,Sepia);
+                Box(stamp,"Enamel",0,0,24,24,current?wine:vellum);
+                Label(ledger,"Number",(index+1).ToString("00"),-295,y-13,38,30,13,current?vellum:Sepia,false,TextAlignmentOptions.Center);
+                var heading=Label(ledger,"Slot label",StorySlots.Clock(slot)+"  ·  "+StorySlots.Describe(slot),1,y+14,374,32,20,Sepia);
                 SingleLine(heading,15);
-                Label(ledger,"Slot created",slot.created,-16,y-14,424,23,15,faded);
-                Choice(L("读档","Load"),264,y,120,()=>LoadStorySlot(slot.id),true);
+                string identity = slot.id.Substring(0,5).ToUpperInvariant();
+                var detail=Label(ledger,"Slot activity",StorySlots.TimeLabel(slot)+"    ·    #"+identity,1,y-14,374,24,15,faded);
+                SingleLine(detail,13);
+                var chapter=Label(ledger,"Chapter",StorySlots.ChapterLabel(slot),264,y+24,135,21,14,wine,true,TextAlignmentOptions.Center);
+                SingleLine(chapter,12);
+                Choice(L("读档","Load"),264,y-11,120,()=>LoadStorySlot(slot.id),true);
             }
             if(slots.Count==0)Label(ledger,"Empty slots",L("还没有故事存档。","There are no story slots yet."),10,112,600,40,20,faded,false,TextAlignmentOptions.Center);
             Choice(L("上一页","Previous"),-208,-222,152,()=>{storySlotPage--; ShowStorySlots();},false,storySlotPage>0);

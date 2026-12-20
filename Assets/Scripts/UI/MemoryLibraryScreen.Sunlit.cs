@@ -521,6 +521,19 @@ namespace ArcaneArchive.UI
                 Turn(b,p,Foil,(.127f,.078f),(.137f,.079f));
                 Turn(b,p,new Color(.17f,.056f,.015f),(.128f,.066f),(.128f,0));
                 Ring(b,p+new Vector3(.079f,.086f,0),.04f,.013f,Bronze);
+                // Small brass protectors wrap around the registration counter's four corners.
+                var counter = new Vector3(-1.693f,.913f,-.83f);
+                for (int x=-1; x<=1; x+=2)
+                for (int z=-1; z<=1; z+=2)
+                {
+                    var tip = counter + new Vector3(x*.82f,0,z*.465f);
+                    b.Beam(tip+new Vector3(-x*.055f,-.026f,z*.001f),new Vector3(.112f,.057f,.007f),Bronze);
+                    b.Beam(tip+new Vector3(x*.001f,-.026f,-z*.055f),new Vector3(.007f,.057f,.112f),Bronze);
+                    b.Beam(tip+new Vector3(-x*.057f,.001f,-z*.011f),new Vector3(.12f,.005f,.028f),Bronze);
+                    b.Beam(tip+new Vector3(-x*.011f,.001f,-z*.071f),new Vector3(.028f,.005f,.092f),Bronze);
+                    foreach(float inset in new[]{.024f,.088f})
+                        b.Beam(tip+new Vector3(-x*inset,-.026f,z*.006f),Vector3.one*.009f,Foil,45);
+                }
                 var desk=new Vector3(-1.69f,.931f,-1.146f);
                 b.Beam(desk,new Vector3(.668f,.025f,.179f),Walnut);
                 for(int row=0;row<4;row++)for(int i=0;i<14;i++)

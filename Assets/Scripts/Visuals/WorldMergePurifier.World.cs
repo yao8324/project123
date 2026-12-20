@@ -384,6 +384,32 @@ namespace ArcaneArchive.Visuals
             b.Beam(new Vector3(0f, 2.08f, 0.005f), new Vector3(1.62f, 0.08f, 0.49f), woodLight);
             b.Beam(new Vector3(0f, CabinetTop - .03f, 0.005f), new Vector3(1.5f, 0.06f, 0.41f), woodLight);
             b.Beam(new Vector3(0f, 0.012f, 0.225f), new Vector3(1.46f, 0.024f, 0.02f), brass);
+            // Shallow framed side panels and the same brass tooling as the shelf lip.
+            for (int side=-1; side<=1; side+=2)
+            {
+                void Trim(float x,float y,float z,float w,float h,float d,Color color)
+                    => b.Beam(new Vector3(x*side,y,z),new Vector3(w,h,d),color);
+                Trim(.783f,1.07f,0,.012f,1.844f,.383f,woodDark);
+                Trim(.791f,1.07f,0,.008f,1.794f,.336f,wood);
+                foreach (int end in new[]{-1,1})
+                {
+                    Trim(.798f,1.07f,end*.177f,.011f,1.818f,.012f,woodLight);
+                    Trim(.797f,1.07f,end*.146f,.007f,1.702f,.006f,brass);
+                    Trim(.797f,1.07f+end*.857f,0,.008f,.01f,.303f,brass);
+                }
+                foreach (float level in new[]{.82f,1.44f})
+                    Trim(.799f,level,0,.014f,.033f,.352f,woodLight);
+                foreach (float level in new[]{.511f,1.13f,1.68f})
+                {
+                    var p = new Vector3(.803f*side,level,0);
+                    var across = Vector3.forward*(side*.072f);
+                    var rise = Vector3.up*.11f;
+                    b.Panel(p+rise,p+across,p-rise,p-across,brass);
+                    p.x += side*.002f;
+                    b.Panel(p+rise*.78f,p+across*.78f,p-rise*.78f,p-across*.78f,woodDark);
+                }
+                Trim(.745f,1.066f,.211f,.016f,1.82f,.006f,brass);
+            }
             // Lamp stem.
             b.Beam(new Vector3(0.5f, 2.24f, 0.02f), new Vector3(0.09f, 0.1f, 0.09f), brass);
             b.Beam(new Vector3(0.5f, 2.4f, 0.02f), new Vector3(0.035f, 0.26f, 0.035f), brass);
@@ -397,7 +423,38 @@ namespace ArcaneArchive.Visuals
             Color paper = new Color(.82f,.74f,.60f);
             Color gilt = new Color(.69f,.50f,.23f);
             b.Beam(new Vector3(center, bottomY + height * .5f, z), new Vector3(width * .82f, height * .92f, depth * .91f), paper, roll);
-            b.Beam(new Vector3(center, bottomY + height * .5f, z + depth * .5f), new Vector3(width, height, .022f), leather, roll);
+            // Extrude the three facets and headbands in the book's own tilted frame.
+            var pivot = new Vector3(center,bottomY+height*.5f,z+depth*.5f);
+            var rollRotation = Quaternion.Euler(0,0,roll);
+            Vector3 Edge(int lane, float pageY, float lift=0)
+            {
+                float x = lane switch { 0 => -.5f, 1 => -.35f, 2 => .35f, _ => .5f };
+                float crown = lane is 1 or 2 ? .011f : .004f;
+                return pivot+rollRotation*new Vector3(x*width,pageY,crown+lift);
+            }
+            for (int lane=0; lane<3; lane++)
+            {
+                float half=height*.5f;
+                void Band(float middle,float extent,float lift,Color finish)
+                    => b.Panel(Edge(lane,middle-extent,lift),Edge(lane+1,middle-extent,lift),
+                        Edge(lane+1,middle+extent,lift),Edge(lane,middle+extent,lift),finish);
+                Band(0,half,0,leather);
+                if (Mathf.Abs(roll)<.01f)
+                {
+                    Band(-height*.30f,.005f,.0016f,gilt);
+                    Band(height*.29f,.005f,.0016f,gilt);
+                    if (lane==1) Band(height*.09f,.022f,.0019f,Color.Lerp(paper,leather,.44f));
+                }
+                var bottom = Edge(lane,-half);
+                var next = Edge(lane+1,-half);
+                var top = Edge(lane,half);
+                var adjacent = Edge(lane+1,half);
+                var back = Vector3.back*.017f;
+                b.Panel(bottom+back,next+back,next,bottom,leather);
+                b.Panel(top,adjacent,adjacent+back,top+back,leather);
+                if (lane==0) b.Panel(bottom,top,top+back,bottom+back,leather);
+                if (lane==2) b.Panel(next+back,adjacent+back,adjacent,next,leather);
+            }
             b.Beam(new Vector3(center, bottomY + height * .5f, z - depth * .5f), new Vector3(width, height, .013f), leather, roll);
             if (Mathf.Abs(roll) > .01f)
             {
@@ -410,14 +467,6 @@ namespace ArcaneArchive.Visuals
                 }
                 b.Beam(origin+angle*new Vector3(0,.035f,0),new Vector3(.006f,height*.55f,.004f),new Color(.085f,.04f,.018f),roll-9f);
             }
-            if (Mathf.Abs(roll) < .01f)
-            {
-                float face = z + depth * .5f + .014f;
-                b.Beam(new Vector3(center, bottomY + height * .20f, face), new Vector3(width * .88f, .012f, .009f), gilt);
-                b.Beam(new Vector3(center, bottomY + height * .79f, face), new Vector3(width * .88f, .012f, .009f), gilt);
-                b.Beam(new Vector3(center, bottomY + height * .59f, face), new Vector3(width * .67f, .045f, .007f), Color.Lerp(paper, leather, .44f));
-            }
-
         }
 
         private static void AddBooks(WorldMergeMeshBuilder b, int seed, bool restored, int row)

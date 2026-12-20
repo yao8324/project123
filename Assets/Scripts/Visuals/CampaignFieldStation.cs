@@ -160,17 +160,17 @@ namespace ArcaneArchive.Visuals
             var paper=new Color(.96f,.84f,.62f);
             void Bar(float x,float y,float z,float w,float h,float d,Color c,float angle=0) =>
                 b.Beam(new Vector3(x,y,z),new Vector3(w,h,d),c,angle);
-            Bar(0,.758f,0,1.24f,.056f,.68f,oak);
-            Bar(0,.79f,0,1.222f,.01f,.662f,oak);
-            Bar(0,.723f,0,1.215f,.015f,.655f,ink);
+            b.Slab(.758f,1.24f,.056f,.68f,.044f,oak);
+            b.Slab(.7905f,1.222f,.009f,.662f,.037f,oak);
+            b.Slab(.720f,1.215f,.012f,.655f,.031f,ink);
             for(int j=0;j<17;j++)
             {
                 float z=(j-8)*.037f;
                 Bar(0,.7954f,z,1.19f,.0007f,.0018f,new Color(.155f,.072f,.042f));
             }
-            Bar(0,.728f,0,1.228f,.006f,.67f,brass);
+            b.Slab(.728f,1.228f,.006f,.67f,.039f,brass);
             Bar(0,.65f,0,1.13f,.13f,.58f,oak);
-            Bar(0,.80f,0,.78f,.01f,.52f,ink);
+            b.Slab(.80f,.78f,.01f,.52f,.027f,ink);
             foreach(int s in new[]{-1,1})
             {
                 foreach(int k in new[]{-1,1})
