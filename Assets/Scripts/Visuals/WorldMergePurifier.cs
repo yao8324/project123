@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ArcaneArchive.Core;
+using ArcaneArchive.Interaction;
 using ArcaneArchive.Player;
 using ArcaneArchive.UI;
 using UnityEngine;
@@ -283,10 +284,9 @@ namespace ArcaneArchive.Visuals
                 if (Vector3.Distance(flatPlayer, shelfPos) > config.shelfRange) continue;
                 Vector3 target = shelfPos + Vector3.up * 1.12f;
                 Vector3 to = target - origin;
-                float distance = to.magnitude;
                 float angle = Vector3.Angle(forward, to);
                 if (angle > config.shelfAimDegrees || angle >= bestShelfAngle) continue;
-                if (!ClearSight(origin, target, distance)) continue;
+                if (!InteractionSight.IsClear(player.transform, origin, target, shelfVisuals[s].root.transform)) continue;
                 bestShelfAngle = angle;
                 hoverShelf = s;
             }
@@ -298,7 +298,10 @@ namespace ArcaneArchive.Visuals
                 {
                     var shelf=config.shelves[hoverShelf];
                     float depth=Vector3.Distance(origin,new Vector3(shelf.x,1.12f,shelf.z));
-                    TrackedAimGuide.Target(view,origin+forward*depth,hoverReady);
+                    var ray = new Ray(origin, forward);
+                    Vector3 tip = shelfVisuals[hoverShelf].body.Raycast(ray, out var hit, depth)
+                        ? hit.point : ray.GetPoint(depth);
+                    TrackedAimGuide.Target(view,tip,hoverReady);
                 }
             }
         }

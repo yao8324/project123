@@ -20,7 +20,9 @@ namespace ArcaneArchive.Visuals
                 return;
             }
             Vector3 start=player.transform.position;
-            Vector3 end=shelfVisuals[index].root.transform.position;
+            var body=shelfVisuals[index].body;
+            // Stop the trail in the aisle, clear of the cabinet and the player's capsule.
+            Vector3 end=body.transform.TransformPoint(0f,0f,body.center.z+body.size.z*.5f+.55f);
             end.y=start.y;
             if(!directionMark)
             {

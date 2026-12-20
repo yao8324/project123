@@ -104,21 +104,36 @@ namespace ArcaneArchive.UI
                 else NewStory();
                 return;
             }
-            startingStory = true;
-            if (canvas) canvas.gameObject.SetActive(false);
-            var slot = StorySlots.Running;
-            if (slot.checkpoint == StoryCheckpoint.Complete) MemoryLibraryFlow.BeginRecoveredLibrary();
-            else if (slot.checkpoint == StoryCheckpoint.Opening) WorldMergeDirector.PlayOpening();
-            else MemoryLibraryFlow.BeginMainStory();
+            EnterRunningStory();
+        }
+
+        private void LoadStorySlot(string id)
+        {
+            if (startingStory) return;
+            // A failed explicit load must never start a new story or resume the previous slot.
+            if (!StorySlots.TrySelect(id) || !StorySlots.ContinueSelected())
+            {
+                ShowStorySlots();
+                return;
+            }
+            EnterRunningStory();
         }
 
         private void NewStory()
         {
             if (startingStory) return;
             if(!StorySlots.TryCreate(out _)){ShowStorySlots();return;}
+            EnterRunningStory();
+        }
+
+        private void EnterRunningStory()
+        {
             startingStory = true;
             if (canvas) canvas.gameObject.SetActive(false);
-            WorldMergeDirector.PlayOpening();
+            var slot = StorySlots.Running;
+            if (slot.checkpoint == StoryCheckpoint.Complete) MemoryLibraryFlow.BeginRecoveredLibrary();
+            else if (slot.checkpoint == StoryCheckpoint.Opening) WorldMergeDirector.PlayOpening();
+            else MemoryLibraryFlow.BeginMainStory();
         }
 
         private void ShowStorySlots()
@@ -191,7 +206,7 @@ namespace ArcaneArchive.UI
                 var heading=Label(ledger,"Slot label",StorySlots.Clock(slot)+"  ·  "+StorySlots.Describe(slot),-16,y+12,424,34,21,Sepia);
                 SingleLine(heading,15);
                 Label(ledger,"Slot created",slot.created,-16,y-14,424,23,15,faded);
-                Choice(L("选中","Select"),264,y,120,()=>{if(StorySlots.TrySelect(slot.id))ShowMainChoices();else ShowStorySlots();},true);
+                Choice(L("读档","Load"),264,y,120,()=>LoadStorySlot(slot.id),true);
             }
             if(slots.Count==0)Label(ledger,"Empty slots",L("还没有故事存档。","There are no story slots yet."),10,112,600,40,20,faded,false,TextAlignmentOptions.Center);
             Choice(L("上一页","Previous"),-208,-222,152,()=>{storySlotPage--; ShowStorySlots();},false,storySlotPage>0);

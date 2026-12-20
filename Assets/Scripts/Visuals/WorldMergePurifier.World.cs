@@ -11,11 +11,13 @@ namespace ArcaneArchive.Visuals
     {
         private const int AshCount = 200;
         private const int GoldCount = 96;
+        private const float CabinetTop = 2.18f;
 
         private sealed class ShelfVisual
         {
             public int index;
             public GameObject root;
+            public BoxCollider body;
             public Material material;
             public Material orbMaterial;
             public MeshRenderer[] booksBroken;
@@ -263,6 +265,11 @@ namespace ArcaneArchive.Visuals
             AddCabinetGeometry(cabinetBuilder);
             Mesh cabinetMesh = Own(cabinetBuilder.Build("Shelf Cabinet " + index));
             MakeRendererChild(root.transform, "Cabinet", cabinetMesh, shelfMat, Vector3.one);
+            // Both sets of books share the same solid cabinet. Exclude the lamp above the cornice.
+            Bounds footprint = cabinetMesh.bounds;
+            var body = root.AddComponent<BoxCollider>();
+            body.center = new Vector3(footprint.center.x, CabinetTop * .5f, footprint.center.z);
+            body.size = new Vector3(footprint.size.x, CabinetTop, footprint.size.z);
 
             MeshRenderer[] Rows(bool repaired)
             {
@@ -347,6 +354,7 @@ namespace ArcaneArchive.Visuals
             {
                 index = index,
                 root = root,
+                body = body,
                 material = shelfMat,
                 orbMaterial = orbMat,
                 booksBroken = broken,
@@ -372,7 +380,7 @@ namespace ArcaneArchive.Visuals
             foreach (float y in new[] { 0.2f, 0.82f, 1.44f, 1.98f })
                 b.Beam(new Vector3(0f, y, 0f), new Vector3(1.44f, 0.05f, 0.4f), wood);
             b.Beam(new Vector3(0f, 2.08f, 0.005f), new Vector3(1.62f, 0.08f, 0.49f), woodLight);
-            b.Beam(new Vector3(0f, 2.15f, 0.005f), new Vector3(1.5f, 0.06f, 0.41f), woodLight);
+            b.Beam(new Vector3(0f, CabinetTop - .03f, 0.005f), new Vector3(1.5f, 0.06f, 0.41f), woodLight);
             b.Beam(new Vector3(0f, 0.012f, 0.225f), new Vector3(1.46f, 0.024f, 0.02f), brass);
             // Lamp stem.
             b.Beam(new Vector3(0.5f, 2.24f, 0.02f), new Vector3(0.09f, 0.1f, 0.09f), brass);
