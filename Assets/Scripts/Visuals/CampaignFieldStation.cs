@@ -43,6 +43,13 @@ namespace ArcaneArchive.Visuals
             light.shadows = LightShadows.None;
         }
 
+        internal static void AddBody(Transform owner, float width, float height, float depth)
+        {
+            var box = owner.gameObject.AddComponent<BoxCollider>();
+            box.size = new Vector3(width, height, depth);
+            box.center = Vector3.up * (height * .5f);
+        }
+
         public void Initialize(Material surface, bool archive, bool well = false)
         {
             var glow = Shader.Find("Universal Render Pipeline/Unlit");
@@ -51,6 +58,7 @@ namespace ArcaneArchive.Visuals
             if (well)
             {
                 gameObject.name = "Well entrance";
+                AddBody(transform, 1.12f, .37f, 1.12f);
                 Part("Well depth",PrimitiveType.Cylinder,Vector3.up*.035f,new Vector3(1.12f,.02f,1.12f),stone);
                 for (int i=0;i<16;i++)
                 {
@@ -66,6 +74,7 @@ namespace ArcaneArchive.Visuals
                 foreach(int side in new[]{-1,1})
                     Part("Manual cover trim", PrimitiveType.Cube, new Vector3(side*.288f,.82f,0),new Vector3(.014f,.012f,.394f),beacon);
                 desk = WritingDesk(true);
+                AddBody(transform, 1.24f, .795f, .68f);
                 var table = new GameObject("Registration desk", typeof(MeshFilter), typeof(MeshRenderer));
                 table.transform.SetParent(transform,false);
                 table.GetComponent<MeshFilter>().sharedMesh = desk;
@@ -79,6 +88,7 @@ namespace ArcaneArchive.Visuals
                 bulb.range = 2.4f;
                 return;
             }
+            AddBody(transform, .62f, .85f, .52f);
             Part("Station base",PrimitiveType.Cylinder,new Vector3(0,.10f,0),new Vector3(.84f,.10f,.84f),stone);
             Part("Stone pedestal",PrimitiveType.Cube,new Vector3(0,.44f,0),new Vector3(.37f,.68f,.36f),stone);
             foreach(float y in new[]{.226f,.72f})

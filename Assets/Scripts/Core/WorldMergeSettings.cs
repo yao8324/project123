@@ -28,7 +28,18 @@ namespace ArcaneArchive.Core
         private const string SubtitlesKey = "TheSixthChime.Subtitles";
         private const string QualityKey = "TheSixthChime.Quality";
         private const string SensitivityKey = "TheSixthChime.Sensitivity";
-        private static int? volume, quality, sensitivity;
+        private const string TurnKey = "TheSixthChime.SnapDegrees";
+        private static int? volume, quality, sensitivity, turnDegrees;
+        public static int TurnDegrees => turnDegrees ??= LibraryPreferences.GetInt(TurnKey, 30) switch
+        {
+            0 => 0, 45 => 45, _ => 30
+        };
+        public static void CycleTurn()
+        {
+            turnDegrees = TurnDegrees switch { 30 => 45, 45 => 0, _ => 30 };
+            LibraryPreferences.SetInt(TurnKey, TurnDegrees);
+            LibraryPreferences.Save();
+        }
         private static bool? subtitles;
         public static int Volume => volume ??= Mathf.Clamp(LibraryPreferences.GetInt(VolumeKey, 100), 0, 100);
         public static bool Subtitles => subtitles ??= LibraryPreferences.GetInt(SubtitlesKey, 1) != 0;
@@ -72,6 +83,6 @@ namespace ArcaneArchive.Core
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetCache() { reducedMotion = null; subtitles = null; volume = quality = sensitivity = null; }
+        private static void ResetCache() { reducedMotion = null; subtitles = null; volume = quality = sensitivity = turnDegrees = null; }
     }
 }

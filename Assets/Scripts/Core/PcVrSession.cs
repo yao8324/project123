@@ -1,12 +1,10 @@
-using System;
 using UnityEngine;
 using UnityEngine.XR;
 using UnityEngine.XR.Management;
 
 namespace ArcaneArchive.Core
 {
-    // Only the dedicated test entry or launch switch may take ownership of tracking.
-    public sealed class PcVrSession : MonoBehaviour
+    public sealed partial class PcVrSession : MonoBehaviour
     {
         static PcVrSession session;
         XRManagerSettings manager;
@@ -16,32 +14,8 @@ namespace ArcaneArchive.Core
         Vector3 origin;
         Quaternion neutral;
         bool calibrated;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        static void Launch()
-        {
-            bool requested = Array.Exists(Environment.GetCommandLineArgs(), arg => arg == "-chime-vr");
-#if UNITY_EDITOR
-            requested |= UnityEditor.SessionState.GetBool("SixthChime.PcVr", false);
-#endif
-            if (!requested || session) return;
-            var settings = XRGeneralSettings.Instance;
-            var xr = settings ? settings.Manager : null;
-            if (xr && xr.activeLoader) return;
-            if (xr) xr.InitializeLoaderSync();
-            if (!xr || !xr.activeLoader)
-            {
-                Debug.LogWarning("PC VR unavailable. Connect the headset and activate the PC OpenXR runtime before launch. Continuing in desktop mode.");
-                return;
-            }
-            xr.StartSubsystems();
-            session = new GameObject("Sixth Chime • PC VR").AddComponent<PcVrSession>();
-            DontDestroyOnLoad(session.gameObject);
-            session.manager = xr;
-            TrackedView.UseTracking = true;
-            TrackedView.SeatRequested += session.OnSeat;
-            Application.onBeforeRender += session.UpdatePose;
-        }
+        HeadClearance clearance;
+        internal static bool HeadBlocked => Live && session.clearance?.Blocked == true;
 
         void OnSeat(Pose? target)
         {
@@ -51,11 +25,13 @@ namespace ArcaneArchive.Core
 
         internal static void Track(Camera view)
         {
-            if (!session || !view.isActiveAndEnabled) return;
+            if (!Live || !view.isActiveAndEnabled) return;
             if (session.eye != view)
             {
                 session.ReleaseCamera();
                 session.eye = view;
+                var body = view.GetComponentInParent<CharacterController>();
+                if (body) session.clearance = new HeadClearance(view, body.transform);
                 session.rest = new Pose(view.transform.localPosition, view.transform.localRotation);
                 session.calibrated = false;
             }
@@ -79,10 +55,17 @@ namespace ArcaneArchive.Core
             var pos = anchor.position + basis * (point - origin);
             if (seat.HasValue) eye.transform.SetPositionAndRotation(pos, basis * facing);
             else eye.transform.SetLocalPositionAndRotation(pos, basis * facing);
+            if (clearance != null)
+            {
+                var parent = eye.transform.parent;
+                clearance.Evaluate(seat.HasValue || !parent ? anchor.position : parent.TransformPoint(anchor.position));
+            }
         }
 
         void ReleaseCamera()
         {
+            clearance?.Clear();
+            clearance = null;
             if (!eye) return;
             eye.transform.SetLocalPositionAndRotation(rest.position, rest.rotation);
         }
@@ -90,14 +73,8 @@ namespace ArcaneArchive.Core
         void OnDestroy()
         {
             if (session != this) return;
-            TrackedView.SeatRequested -= OnSeat;
-            Application.onBeforeRender -= UpdatePose;
-            ReleaseCamera();
-            TrackedView.UseTracking = false;
+            StopTracking();
             session = null;
-            if (!manager || !manager.activeLoader) return;
-            manager.StopSubsystems();
-            manager.DeinitializeLoader();
         }
     }
 }

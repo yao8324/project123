@@ -186,6 +186,7 @@ namespace ArcaneArchive.Visuals
             rest.Beam(new Vector3(0,.792f,0),new Vector3(.415f,.012f,.306f),rim);
             var pedestal=MakeRendererChild(worldRoot.transform,"Memory lectern",Own(rest.Build("Memory lectern")),detailMaterial,Vector3.one);
             pedestal.position=new Vector3(def.x,0,def.z);
+            CampaignFieldStation.AddBody(pedestal, .46f, .798f, .38f);
             var haloBuilder = new WorldMergeMeshBuilder();
             haloBuilder.Quad(Vector3.zero, 0.76f, 0.76f, Color.white);
             Mesh haloMesh = Own(haloBuilder.Build("Shard Rune Halo " + index));
@@ -334,6 +335,7 @@ namespace ArcaneArchive.Visuals
             if(index == 0)
             {
                 table = MakeRendererChild(root.transform,"Window desk",Own(CampaignFieldStation.WritingDesk(false)),propMaterial,Vector3.one*.81f);
+                CampaignFieldStation.AddBody(table, 1.24f, .795f, .68f);
                 var marks = new WorldMergeMeshBuilder();
                 for(int i=0;i<5;i++)
                     marks.Beam(new Vector3(-.93f+i*.017f,.008f,.53f+i*.009f),new Vector3(.39f-i*.048f,.003f,.005f),new Color(.66f,.42f,.24f));

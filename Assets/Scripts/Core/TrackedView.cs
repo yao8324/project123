@@ -8,7 +8,7 @@ namespace ArcaneArchive.Core
     public static partial class TrackedView
     {
         public static bool UseTracking { get; set; }
-        public static bool Active => UseTracking || UnityEngine.XR.XRSettings.isDeviceActive;
+        public static bool Active => UseTracking || (!PcVrSession.Switching && UnityEngine.XR.XRSettings.isDeviceActive);
         public static event Action<Pose?> SeatRequested;
         public static Transform ReadingAnchor { get; set; }
         public static event Action<Canvas> ReadingCanvasReady;

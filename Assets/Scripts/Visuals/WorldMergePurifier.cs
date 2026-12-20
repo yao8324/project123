@@ -224,86 +224,82 @@ namespace ArcaneArchive.Visuals
             }
         }
 
-        private bool ClearSight(Vector3 origin, Vector3 target, float distance)
+        // The campaign and the purifier may update in either order. Rank visible memories once per
+        // frame so the button, pointer and hint all resolve the same object, even after it is collected.
+        int aimFrame = -1;
+        int aimedShard = -1, aimedShelf = -1;
+        float aimAngle, aimDepth;
+        Vector3 aimPoint;
+        internal bool HasMemoryAim
         {
-            Vector3 delta = target - origin;
-            float length = delta.magnitude;
-            if (length < 0.001f) return true;
-            // RaycastAll instead of Linecast so the player's own viewmodel colliders never block sight.
-            RaycastHit[] hits = Physics.RaycastAll(origin, delta / length, length, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < hits.Length; i++)
+            get
             {
-                if (hits[i].collider == null) continue;
-                if (player != null && hits[i].collider.transform.IsChildOf(player.transform)) continue;
-                if (hits[i].distance < length - 0.4f) return false;
+                if (!isActiveAndEnabled || !CanInteract || !built) return false;
+                if (aimFrame != Time.frameCount) ResolveMemoryAim();
+                return aimedShard >= 0 || aimedShelf >= 0;
             }
-            return true;
+        }
+
+        internal bool MemoryCloserThan(Ray ray, Vector3 station)
+        {
+            if (!HasMemoryAim) return false;
+            Vector3 delta = station - ray.origin;
+            return PreferAim(aimAngle, aimDepth, Vector3.Angle(ray.direction, delta), delta.magnitude);
+        }
+
+        // Within a narrow aiming tie, favour the foreground object.
+        static bool PreferAim(float angle, float depth, float otherAngle, float otherDepth) =>
+            Mathf.Abs(angle - otherAngle) < 1f ? depth < otherDepth : angle < otherAngle;
+
+        void ResolveMemoryAim()
+        {
+            aimFrame = Time.frameCount;
+            aimedShard = aimedShelf = -1;
+            aimAngle = aimDepth = float.PositiveInfinity;
+            var ray = TrackedView.Active ? TrackedView.Sample(view).Pointer :
+                new Ray(view.transform.position,view.transform.forward);
+            void Consider(Vector3 target, float limit, int shard, int shelf, Transform owner)
+            {
+                Vector3 delta = target - ray.origin;
+                float distance = delta.magnitude;
+                if (distance < .05f || (shard >= 0 && distance > config.collectibleRange)) return;
+                float angle = Vector3.Angle(ray.direction, delta);
+                if (angle > limit || !PreferAim(angle,distance,aimAngle,aimDepth)) return;
+                if (!InteractionSight.IsClear(player.transform,ray.origin,target,owner)) return;
+                if (TrackedView.Active && !InteractionSight.IsClear(player.transform,view.transform.position,target,owner)) return;
+                aimAngle = angle;
+                aimDepth = distance;
+                aimedShard = shard;
+                aimedShelf = shelf;
+                aimPoint = ray.GetPoint(distance);
+                if (shelf >= 0 && shelfVisuals[shelf].body.Raycast(ray,out var hit,distance)) aimPoint = hit.point;
+            }
+
+            for (int i=0; i<config.shards.Length; i++)
+                if (ShardVisibleInWorld(i))
+                    Consider(ShardBasePosition(i),config.inspectAimDegrees,i,-1,shardVisuals[i].root.transform);
+            for (int i=0; i<config.shelves.Length; i++)
+            {
+                if (WorldMergeProgress.IsShelfPurified(i)) continue;
+                Transform cabinet = shelfVisuals[i].root.transform;
+                Vector3 flat = cabinet.position - player.transform.position;
+                flat.y = 0;
+                if (flat.sqrMagnitude > config.shelfRange * config.shelfRange) continue;
+                Consider(cabinet.position + Vector3.up * 1.12f,config.shelfAimDegrees,-1,i,cabinet);
+            }
         }
 
         private void FindTargets()
         {
-            if (config == null || view == null) return;
-            Transform cam = view.transform;
-            Vector3 origin = cam.position;
-            Vector3 forward = cam.forward;
-            if (TrackedView.Active)
-            {
-                var ray=TrackedView.Sample(view).Pointer;
-                origin=ray.origin;
-                forward=ray.direction;
-            }
-
-            float bestShardAngle = 999f;
-            for (int i = 0; i < config.shards.Length; i++)
-            {
-                if (!ShardVisibleInWorld(i)) continue;
-                Vector3 pos = ShardBasePosition(i);
-                Vector3 to = pos - origin;
-                float distance = to.magnitude;
-                if (distance > config.collectibleRange || distance < 0.05f) continue;
-                float angle = Vector3.Angle(forward, to);
-                if (angle > config.inspectAimDegrees || angle >= bestShardAngle) continue;
-                if (!ClearSight(origin, pos, distance)) continue;
-                bestShardAngle = angle;
-                hoverShard = i;
-            }
-
-            if (hoverShard >= 0)
-            {
-                if (TrackedView.Active)
-                    TrackedAimGuide.Target(view,origin+forward*Vector3.Distance(origin,ShardBasePosition(hoverShard)),true);
-                return;
-            }
-
-            float bestShelfAngle = 999f;
-            Vector3 flatPlayer = new Vector3(player.transform.position.x, 0f, player.transform.position.z);
-            for (int s = 0; s < config.shelves.Length; s++)
-            {
-                if (WorldMergeProgress.IsShelfPurified(s)) continue;
-                Vector3 shelfPos = new Vector3(config.shelves[s].x, 0f, config.shelves[s].z);
-                if (Vector3.Distance(flatPlayer, shelfPos) > config.shelfRange) continue;
-                Vector3 target = shelfPos + Vector3.up * 1.12f;
-                Vector3 to = target - origin;
-                float angle = Vector3.Angle(forward, to);
-                if (angle > config.shelfAimDegrees || angle >= bestShelfAngle) continue;
-                if (!InteractionSight.IsClear(player.transform, origin, target, shelfVisuals[s].root.transform)) continue;
-                bestShelfAngle = angle;
-                hoverShelf = s;
-            }
+            if (!HasMemoryAim) return;
+            hoverShard = aimedShard;
+            hoverShelf = aimedShelf;
             if (hoverShelf >= 0)
             {
                 int shard = config.ShardIndexForShelf(hoverShelf);
                 hoverReady = shard >= 0 && WorldMergeProgress.IsSelected(shard);
-                if (TrackedView.Active)
-                {
-                    var shelf=config.shelves[hoverShelf];
-                    float depth=Vector3.Distance(origin,new Vector3(shelf.x,1.12f,shelf.z));
-                    var ray = new Ray(origin, forward);
-                    Vector3 tip = shelfVisuals[hoverShelf].body.Raycast(ray, out var hit, depth)
-                        ? hit.point : ray.GetPoint(depth);
-                    TrackedAimGuide.Target(view,tip,hoverReady);
-                }
             }
+            if (TrackedView.Active) TrackedAimGuide.Target(view,aimPoint,hoverShard >= 0 || hoverReady);
         }
 
         private bool ShardInWorld(int index)
@@ -607,8 +603,7 @@ namespace ArcaneArchive.Visuals
             if (Time.unscaledTime < toastUntil) { HideWorldPromptNow(); return; }
             if (!promptRoot || !promptLabel) return;
             string message = "";
-            // Within reach of a chapter relay/archive station the station owns E, even when a shelf or shard
-            // sits behind it along the crosshair (e.g. the chapter-one relay near the west craft shelf).
+            // Use the same choice for the input and both prompts.
             bool stationHere = campaign != null && campaign.FieldStationReachable;
             if (!stationHere && !BlocksGameMenu && CanInteract && hoverShard < 0 && hoverShelf < 0)
             {

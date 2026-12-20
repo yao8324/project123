@@ -81,6 +81,7 @@ namespace ArcaneArchive.Core
         BossEncounter encounter;
         FirstPersonController player;
         CampaignFieldStation fieldStation;
+        WorldMergePurifier purifier;
         InputAction fieldInteract;
         float interactionUntil=-1;
         int stationOpenedFrame;
@@ -181,6 +182,9 @@ namespace ArcaneArchive.Core
             if (TrackedView.Active) TrackedView.Sample(encounter.View);
             if (!player.Bindings.SuppressInputThisFrame && player.Bindings.InteractPressed) QueueStationUse();
             bool reachable = CanReachFieldStation();
+            bool targetingMemory = !reachable && purifier && purifier.HasMemoryAim;
+            // A press spent on a memory must not trigger a relay during its approach grace period.
+            if (targetingMemory) interactionUntil = -1;
             fieldStation.SetReady(reachable);
             if (TrackedView.Active)
                 TrackedAimGuide.Station(encounter.View,transform.position,StationFocus,reachable);
@@ -197,7 +201,7 @@ namespace ArcaneArchive.Core
             string hint=reachable?(TrackedView.Active ? key+"  ·  " : T("按 ")+key+"  ")+action:
                 distance<=StationReach ? LibraryLanguage.L("对准亮起的目标，移到无遮挡处","Aim at the marker from a clear position") :
                 Mathf.CeilToInt(distance)+T(" 米");
-            menu.ShowFieldObjective(FieldObjective, seekingWell || findingManual ? "" : FieldDetail, hint);
+            menu.ShowFieldObjective(FieldObjective, seekingWell || findingManual ? "" : FieldDetail, targetingMemory ? "" : hint);
         }
 
         void OnFieldInteract(InputAction.CallbackContext context)
@@ -219,20 +223,19 @@ namespace ArcaneArchive.Core
         {
             if(!fieldStation || !player.Bindings || !player.GameplayInputEnabled || menu.IsOpen)
                 return false;
+            if (!purifier) purifier = GetComponent<WorldMergePurifier>();
             Vector3 displacement=transform.position-FieldTarget;
-            if(!encounter.View)return false;
+            if(!encounter.View || Mathf.Abs(displacement.y)>=.9f ||
+               displacement.x*displacement.x+displacement.z*displacement.z>StationReach*StationReach) return false;
             var eye=encounter.View.transform;
-            if(TrackedView.Active)
-            {
-                var ray=TrackedView.Sample(encounter.View).Pointer;
-                if(!TrackedAimGuide.AimedAtStation(ray,StationFocus))return false;
-            }
-            else if (findingManual && Vector3.Angle(eye.forward,
-                    StationFocus-eye.position)>45f) return false;
-            return Mathf.Abs(displacement.y)<.9f &&
-                displacement.x*displacement.x+displacement.z*displacement.z<=StationReach*StationReach &&
-                ArcaneArchive.Interaction.InteractionSight.IsClear(player.transform,encounter.View.transform.position,
-                    StationFocus,fieldStation.transform);
+            var ray = TrackedView.Active ? TrackedView.Sample(encounter.View).Pointer : new Ray(eye.position, eye.forward);
+            Vector3 focus = StationFocus;
+            if (TrackedView.Active ? !TrackedAimGuide.AimedAtStation(ray, focus)
+                : Vector3.Angle(ray.direction, focus - ray.origin) > (seekingWell ? 68f : 45f)) return false;
+            if (purifier && purifier.MemoryCloserThan(ray, focus)) return false;
+            return ArcaneArchive.Interaction.InteractionSight.IsClear(player.transform, eye.position, focus, fieldStation.transform)
+                && (!TrackedView.Active || ArcaneArchive.Interaction.InteractionSight.IsClear(
+                    player.transform, ray.origin, focus, fieldStation.transform));
         }
 
         bool BeginField(bool archive, bool keepPosition = false, bool well = false)

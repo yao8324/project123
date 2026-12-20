@@ -123,6 +123,7 @@ namespace ArcaneArchive.UI
 
         private void Update()
         {
+            UpdateDisplayStatus();
             if (spatial != TrackedView.Active) SetSpatialMode(TrackedView.Active);
             var input = spatial ? TrackedView.Sample(view) : default;
             bool back = spatial && TrackedView.Cancelled;

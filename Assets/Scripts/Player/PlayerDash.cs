@@ -64,9 +64,7 @@ namespace ArcaneArchive.Player
                 (melee && melee.Busy && melee.Action == 3) ||
                 (combat && combat.GuardBroken) || (!player.IsGrounded && airUsed))return false;
             if(!melee || !melee.loadout || !melee.TrySpendStamina(Cost))return false;
-            direction = Vector3.ProjectOnPlane(transform.right * input.x + transform.forward * input.y, Vector3.up);
-            if(direction.sqrMagnitude < .01f)direction = transform.forward;
-            direction.Normalize();
+            direction = player.PlanarDirection(input.sqrMagnitude < .01f ? Vector2.up : input).normalized;
             StartPosition = transform.position;
             path[0]=StartPosition;pathLengths[0]=pathLength=0;pathCount=1;
             var eye = melee.view ? melee.view.viewCamera : GetComponentInChildren<Camera>();

@@ -97,7 +97,7 @@ namespace ArcaneArchive.UI
 
         private void BeginStory()
         {
-            if (startingStory) return;
+            if (startingStory || PcVrSession.Switching) return;
             if (!StorySlots.ContinueSelected())
             {
                 if(!string.IsNullOrEmpty(StorySlots.ReadError)||StorySlots.All().Count>0||StorySlots.UnreadableCount>0)ShowStorySlots();
@@ -109,7 +109,7 @@ namespace ArcaneArchive.UI
 
         private void LoadStorySlot(string id)
         {
-            if (startingStory) return;
+            if (startingStory || PcVrSession.Switching) return;
             // A failed explicit load must never start a new story or resume the previous slot.
             if (!StorySlots.TrySelect(id) || !StorySlots.ContinueSelected())
             {
@@ -121,7 +121,7 @@ namespace ArcaneArchive.UI
 
         private void NewStory()
         {
-            if (startingStory) return;
+            if (startingStory || PcVrSession.Switching) return;
             if(!StorySlots.TryCreate(out _)){ShowStorySlots();return;}
             EnterRunningStory();
         }
@@ -239,8 +239,9 @@ namespace ArcaneArchive.UI
             ActionButton(card, L("高画质", "High"), 299, 34, 170, 48, () => { WorldMergeSettings.SetQuality("Ultra"); ShowLanguageSettings(); }, WorldMergeSettings.Quality == "Ultra" ? Tone.Main : Tone.Soft, Symbol.None, 18);
             if(TrackedView.Active)
             {
-                Label(card,"Ray",L("手柄射线","Controller ray"),205,-18,355,32,20,Muted);
-                Label(card,"Aim",L("指向目标，射线变金后扣右扳机","Aim until gold, then press right trigger"),205,-62,355,48,18,Ink);
+                Label(card,"Turn",L("右摇杆分段转向","Right stick snap turn"),205,-18,355,32,20,Muted);
+                string angle = WorldMergeSettings.TurnDegrees == 0 ? L("关闭","Off") : WorldMergeSettings.TurnDegrees + "°";
+                ActionButton(card,angle,205,-62,355,48,()=>{WorldMergeSettings.CycleTurn();ShowLanguageSettings();},Tone.Soft,Symbol.Right,18);
             }
             else
             {
@@ -252,7 +253,10 @@ namespace ArcaneArchive.UI
             ActionButton(card, L("按键设置", "Controls"), -170, -145, 300, 46, ShowControlsSettings, Tone.Soft, Symbol.Settings, 19);
             ActionButton(card, L("镜头晃动", "Camera shake") + (WorldMergeSettings.ShakeEnabled ? L(" · 开", " · On") : L(" · 关", " · Off")), 170, -145, 300, 46,
                 ()=>{ WorldMergeSettings.ToggleShake(); ShowLanguageSettings(); }, Tone.Soft, Symbol.Settings, 19).interactable = !WorldMergeSettings.ReducedMotion;
-            ActionButton(card, L("返回", "Back"), 0, -245, 224, 48, ReturnFromLanguageSettings, Tone.Main, Symbol.Left, 18);
+            if (mode == Mode.Menu)
+                ActionButton(card, L("显示模式  /  PC VR", "Display mode  /  PC VR"), -170, -232, 300, 48,
+                    ShowDisplaySettings, Tone.Soft, Symbol.Settings, 18);
+            ActionButton(card, L("返回", "Back"), mode == Mode.Menu ? 170 : 0, -232, mode == Mode.Menu ? 300 : 224, 48, ReturnFromLanguageSettings, Tone.Main, Symbol.Left, 18);
         }
 
         private void ChangeVolume(int step)
@@ -285,7 +289,7 @@ namespace ArcaneArchive.UI
                     Label(card,"Action",action,-187,y,252,40,18,Teal,true);
                     Label(card,"Control",control,112,y,408,40,18,Ink);
                 }
-                Row(0,L("走动","Move"),L("左摇杆，跟随视线方向","Left stick, relative to your view"));
+                Row(0,L("走动与转向","Move or turn"),L("左摇杆随视线移动，右摇杆左右转向","Move with left stick, turn with right"));
                 Row(1,L("选取与交互","Use or select"),L("右手指向，扣动右扳机","Point and press the right trigger"));
                 Row(2,L("滚动与翻页","Scroll or turn pages"),L("右摇杆上下滚动，左右翻页","Right stick up/down or left/right"));
                 Row(3,L("书单与记忆背包","Books or backpack"),L("左手主键","Left primary button"));

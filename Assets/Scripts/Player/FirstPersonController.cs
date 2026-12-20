@@ -1,3 +1,4 @@
+using ArcaneArchive.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -155,6 +156,7 @@ namespace ArcaneArchive.Player
             else if (waitForInputRelease && moveAction.ReadValue<Vector2>().sqrMagnitude < .001f &&
                 !sprintAction.IsPressed() && !jumpAction.IsPressed() && !crouchAction.IsPressed() &&
                 Mouse.current?.leftButton.isPressed != true && TrackedMovement().sqrMagnitude < .001f) waitForInputRelease = false;
+            TrySnapTurn();
             Vector3 previousPosition = transform.position;
             frameCollisionFlags = CollisionFlags.None;
             UpdateGroundState();
@@ -427,11 +429,35 @@ namespace ArcaneArchive.Player
             return stick.normalized * Mathf.InverseLerp(.19f,1,stick.magnitude);
         }
 
+        internal Vector3 PlanarDirection(Vector2 input)
+        {
+            var frame = TrackedView.Active && trackedCamera ? trackedCamera.transform : transform;
+            var forward = Vector3.ProjectOnPlane(frame.forward,Vector3.up);
+            if (forward.sqrMagnitude < .01f) forward = Vector3.Cross(frame.right,Vector3.up);
+            forward.Normalize();
+            return Vector3.Cross(Vector3.up,forward)*input.x + forward*input.y;
+        }
+
+        void TrySnapTurn()
+        {
+            int step = TrackedView.TurnStep;
+            if (step == 0 || !trackedCamera || !MovementInputAllowed || !CursorIsLocked ||
+                !Bindings || Bindings.SuppressInputThisFrame || Dash.IsDashing ||
+                ArcaneArchive.Visuals.WorldMergePurifier.BlocksGameMenu || WorldMergeSettings.TurnDegrees == 0) return;
+            // Pivot around the tracked eyes, sweeping the capsule to respect nearby furniture.
+            var before = trackedCamera.transform.position;
+            var turn = Quaternion.AngleAxis(step * WorldMergeSettings.TurnDegrees,Vector3.up);
+            transform.rotation = turn * transform.rotation;
+            var correction = Vector3.ProjectOnPlane(before - trackedCamera.transform.position, Vector3.up);
+            if (correction.sqrMagnitude > .000001f) characterController.Move(correction);
+            TrackedView.TurnPointer(trackedCamera,before,turn);
+        }
+
         private void UpdateMovement()
         {
             if(Dash && Dash.Move(out CollisionFlags dashFlags)){frameCollisionFlags |= dashFlags;return;}
             Vector2 moveInput = moveAction.ReadValue<Vector2>();
-            Vector3 movement = transform.right * moveInput.x + transform.forward * moveInput.y;
+            Vector3 movement = PlanarDirection(moveInput);
             float speed = sprintAction.IsPressed() ? walkSpeed * sprintMultiplier : walkSpeed;
             // Keep each collision sweep short enough to traverse ramps and steps
             // consistently at low render frame rates, including while sprinting.
@@ -439,10 +465,7 @@ namespace ArcaneArchive.Player
             Vector2 stick = TrackedMovement();
             if (stick.sqrMagnitude > 0)
             {
-                Vector3 forward = Vector3.ProjectOnPlane(trackedCamera.transform.forward,Vector3.up);
-                if (forward.sqrMagnitude < .01f) forward = transform.forward;
-                forward.Normalize();
-                velocity = (Vector3.Cross(Vector3.up,forward)*stick.x + forward*stick.y) * Mathf.Min(1.65f,walkSpeed);
+                velocity = PlanarDirection(stick) * Mathf.Min(1.65f,walkSpeed);
             }
             float remaining = PlayerDeltaTime;
             while (remaining > 0f)

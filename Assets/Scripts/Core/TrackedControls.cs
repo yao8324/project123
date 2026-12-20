@@ -10,7 +10,7 @@ namespace ArcaneArchive.Core
     {
         public Ray Pointer;
         public Vector2 Move, Navigate;
-        public bool Select, Back, Recenter, List, Strike, Guard, Jump, Dash;
+        public bool Select, Back, Recenter, List, Strike, Guard, Jump, Dash, SkillModifier;
         public int Skill; // 0 at rest, 1..4 for the four existing skill slots.
     }
 
@@ -28,6 +28,7 @@ namespace ArcaneArchive.Core
         static int lastFrame = -2;
         static TrackedControls current, previous;
         static bool axisArmed;
+        static bool waitForRelease;
         static bool Current => lastFrame == Time.frameCount && Active;
         internal static bool Selected => Current && current.Select && !previous.Select;
         internal static bool Cancelled => Current && current.Back && !previous.Back;
@@ -41,11 +42,23 @@ namespace ArcaneArchive.Core
         internal static bool SkillHeld => Current && current.Skill > 0;
         internal static bool SkillPressed(int slot) => SkillHeld && previous.Skill == 0 && current.Skill == slot + 1;
         internal static int PageStep { get; private set; }
+        // The same stick is used by a page or by locomotion, never by a skill and a turn.
+        internal static int TurnStep => Current && !current.SkillModifier && !previous.SkillModifier &&
+            current.Skill == 0 && previous.Skill == 0 && !current.List && !current.Back ? PageStep : 0;
+
+        internal static void TurnPointer(Camera eye, Vector3 previousEye, Quaternion turn)
+        {
+            if (!Current || !eye) return;
+            var ray = current.Pointer;
+            current.Pointer = new Ray(eye.transform.position + turn * (ray.origin - previousEye), turn * ray.direction);
+            TrackedAimGuide.Aim(eye, current.Pointer, current.Select);
+        }
 
         static void ResetControls()
         {
             lastFrame = -2;
             current = previous = default;
+            waitForRelease = false;
             axisArmed = false;
             PageStep = 0;
             ReadControls = null;
@@ -63,6 +76,12 @@ namespace ArcaneArchive.Core
             lastFrame = Time.frameCount;
             previous = current;
             current = ReadControls != null ? ReadControls(view) : DeviceControls(view.transform);
+            // A trigger held through a wall must not click the next target on returning.
+            if (PcVrSession.HeadBlocked || waitForRelease)
+            {
+                waitForRelease = current.Select || current.Strike;
+                current.Select = current.Strike = false;
+            }
             if (current.Pointer.direction.sqrMagnitude < .001f)
                 current.Pointer = new Ray(view.transform.position,view.transform.forward);
             TrackedAimGuide.Aim(view,current.Pointer,current.Select);
@@ -73,7 +92,7 @@ namespace ArcaneArchive.Core
             }
             float x = current.Navigate.x;
             PageStep = 0;
-            if (Mathf.Abs(x) < .32f) axisArmed = true;
+            if (current.Navigate.sqrMagnitude < .32f * .32f) axisArmed = true;
             if (axisArmed && Mathf.Abs(x) > .72f && Mathf.Abs(x) > Mathf.Abs(current.Navigate.y))
             {
                 PageStep = x > 0 ? 1 : -1;
@@ -118,7 +137,8 @@ namespace ArcaneArchive.Core
 
             // Hold the off-hand grip and flick up, right, down or left.
             // Latch one skill until the stick is returned to centre.
-            if (left.isValid && Pressed(left, CommonUsages.gripButton, CommonUsages.grip, current.Skill > 0))
+            input.SkillModifier = left.isValid && Pressed(left, CommonUsages.gripButton, CommonUsages.grip, current.SkillModifier);
+            if (input.SkillModifier)
             {
                 var axis = input.Navigate;
                 if (current.Skill > 0 && axis.magnitude > .32f) input.Skill = current.Skill;

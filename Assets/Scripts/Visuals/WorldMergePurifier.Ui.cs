@@ -462,7 +462,8 @@ namespace ArcaneArchive.Visuals
             camGo.transform.localPosition = new Vector3(0f, 0f, -InspectDistance);
             camGo.transform.localRotation = Quaternion.identity;
             inspectCam = camGo.AddComponent<Camera>();
-            inspectCam.GetUniversalAdditionalCameraData().allowXRRendering=false;
+            var data = inspectCam.GetUniversalAdditionalCameraData();
+            data.allowXRRendering = false;
             inspectCam.clearFlags = CameraClearFlags.SolidColor;
             inspectCam.backgroundColor = new Color(0.03f, 0.037f, 0.07f, 1f);
             inspectCam.cullingMask = 1 << InspectLayer;
@@ -474,7 +475,6 @@ namespace ArcaneArchive.Visuals
             inspectCam.allowMSAA = false;
             inspectCam.targetTexture = inspectTexture;
             inspectCam.enabled = false;
-            var data = camGo.AddComponent<UniversalAdditionalCameraData>();
             data.renderPostProcessing = false;
             data.renderShadows = false;
             data.requiresColorOption = CameraOverrideOption.Off;

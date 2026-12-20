@@ -688,7 +688,7 @@ namespace ArcaneArchive.UI
         void TrackedGuide(Transform p)
         {
             string[] rows = {
-                LibraryLanguage.L("左摇杆移动 · 按下左摇杆突进 · 左次键跳跃","Left stick to move · Click to dash · Left secondary to jump"),
+                LibraryLanguage.L("左摇杆移动或按下突进 · 右摇杆转向 · 左次键跳跃","Left stick to move or click to dash · Right to turn · Left secondary to jump"),
                 LibraryLanguage.L("右手指向 · 射线变金后扣右扳机交互","Point with your right hand · Press right trigger when the ray turns gold"),
                 LibraryLanguage.L("左主键打开背包 · 右主键将面板移回正前方","Left primary for bag · Right primary to centre panel"),
                 LibraryLanguage.L("左扳机挥剑 · 右握把格挡或弹反","Left trigger to strike · Right grip to guard or parry"),
