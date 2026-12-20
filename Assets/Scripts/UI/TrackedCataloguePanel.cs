@@ -53,11 +53,12 @@ namespace ArcaneArchive.UI
         TMP_Text Line(string caption, float x, float y, float width) =>
             Plain(label(page, caption, new Vector2(x,y), new Vector2(width, 41)));
 
-        void Choice(string caption, float x, float y, float width, Action click, bool primary = false, bool enabled = true)
+        Button Choice(string caption, float x, float y, float width, Action click, bool primary = false, bool enabled = true)
         {
             var item = button(page, caption, new Vector2(x,y), new Vector2(width,42), click, primary);
             Plain(item.GetComponentInChildren<TMP_Text>());
             item.interactable = enabled;
+            return item;
         }
 
         internal void Files(int limit, bool single, Action<string[]> submit, Action cancel)
@@ -145,37 +146,90 @@ namespace ArcaneArchive.UI
             Render();
         }
 
-        internal void Keyboard(CatalogueKeys keys, string initial, int limit, Action<string> submit, Action cancel)
+        internal async void Keyboard(CatalogueKeys keys, string initial, int limit, Action<string> submit, Action cancel)
         {
             const int perPage = 40;
             string value = initial ?? "";
-            var han = keys.Choices("");
+            var prepare = keys.GetChoices("");
+            if (!prepare.IsCompleted)
+            {
+                Line(L("正在整理馆藏汉字…","Preparing characters…"), 0, 12, 700);
+                Choice(L("取消","Cancel"), 0, -153, 171, cancel);
+                refresh?.Invoke();
+            }
+            var han = await prepare;
+            if (!page) return;
             bool chinese = !IsEnglish && han.Count > 0;
-            int first = 0;
+            int first = 0, revision = 0;
             TMP_Text entry = null;
+            var letters = new Button[Mathf.Min(perPage,han.Count)];
+            var glyphs = new TMP_Text[letters.Length];
+            Button previous = null, nextPage = null;
+            TMP_Text counter = null;
+            List<char> choices = han;
+
+            // Bind the keys once. A new prefix only changes their lettering, and paging
+            // only moves the window across the completed result.
+            void Paint()
+            {
+                for (int i=0; i<letters.Length; i++)
+                {
+                    bool show = first + i < choices.Count;
+                    letters[i].gameObject.SetActive(show);
+                    if (!show) continue;
+                    letters[i].interactable = true;
+                    letters[i].name = glyphs[i].text = choices[first+i].ToString();
+                }
+                previous.interactable = first > 0;
+                nextPage.interactable = first + perPage < choices.Count;
+                counter.text = (1 + first / perPage) + " / " + ((choices.Count + perPage - 1) / perPage);
+            }
+
+            async void Suggest()
+            {
+                int request = ++revision;
+                var pending = keys.GetChoices(value);
+                if (!pending.IsCompleted)
+                {
+                    foreach (var key in letters) key.interactable = false;
+                    previous.interactable = nextPage.interactable = false;
+                    counter.text = "…";
+                }
+                var ready = await pending;
+                if (request != revision || !page || !counter || !chinese) return;
+                first = 0;
+                choices = ready;
+                Paint();
+            }
+
             void Type(string next)
             {
-                if (next.Length > limit) return;
+                if (next.Length > limit || next == value) return;
                 value = next;
-                if (chinese) { first = 0; Render(); }
-                else entry.text = value.Length > 0 ? value : L("输入关键词","Type a keyword");
+                entry.text = value.Length > 0 ? value : L("输入关键词","Type a keyword");
+                if (chinese) Suggest();
             }
+
             void Render()
             {
+                revision++;
                 Clear();
                 entry = Line(value.Length > 0 ? value : L("输入关键词","Type a keyword"), -103, 163, 572);
                 Choice(L("退格", "Delete"), 288, 163, 192, () => Type(CatalogueKeys.Backspace(value)));
                 if (chinese)
                 {
-                    var choices = keys.Choices(value);
-                    for (int i = first; i < choices.Count && i < first + perPage; i++)
+                    for (int i = 0; i < letters.Length; i++)
                     {
-                        string key = choices[i].ToString();
-                        Choice(key, ((i - first) % 10 - 4.5f) * 77, 110 - (i - first) / 10 * 52, 70, () => Type(value + key));
+                        int index = i;
+                        var key = Choice(han[i].ToString(), (i % 10 - 4.5f) * 77, 110 - i / 10 * 52, 70,
+                            () => Type(value + choices[first+index]));
+                        letters[i] = key;
+                        glyphs[i] = key.GetComponentInChildren<TMP_Text>();
                     }
-                    Choice(L("上页", "Previous"), -309, -98, 145, () => { first -= perPage; Render(); }, false, first > 0);
-                    Line((1 + first / perPage) + " / " + ((choices.Count + perPage - 1) / perPage), -145, -98, 160);
-                    Choice(L("下页", "Next"), 12, -98, 130, () => { first += perPage; Render(); }, false, first + perPage < choices.Count);
+                    previous = Choice(L("上页", "Previous"), -309, -98, 145, () => { first -= perPage; Paint(); });
+                    counter = Line("", -145, -98, 160);
+                    nextPage = Choice(L("下页", "Next"), 12, -98, 130, () => { first += perPage; Paint(); });
+                    Suggest();
                 }
                 else
                 {

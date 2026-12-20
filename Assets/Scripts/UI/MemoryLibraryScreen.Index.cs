@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using ArcaneArchive.Knowledge;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -87,18 +89,48 @@ namespace ArcaneArchive.UI
                 if (spatial) pointer.Bind(card);
             }
 
-            void Refresh(string query)
+            // Capture the displayed language and book order while the panel owns the collection.
+            // Worker threads only compare the strings, never Unity objects or changing preferences.
+            var titles = new string[books.Length];
+            var bodies = new string[books.Length];
+            long length = 0;
+            for (int i = 0; i < books.Length; i++)
             {
+                titles[i] = BookTitle(i);
+                bodies[i] = BookBody(i);
+                length += bodies[i].Length;
+            }
+
+            int revision = 0;
+            async void Refresh(string query)
+            {
+                int request = ++revision;
                 matches.Clear();
                 first = 0;
                 clear.gameObject.SetActive(query.Length > 0);
                 string term = query.Trim();
-                for (int i = 0; i < books.Length; i++)
+
+                List<int> FindMatches()
                 {
-                    if (BookTitle(i).IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                        BookBody(i).IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
-                        matches.Add(i);
+                    var found = new List<int>();
+                    for (int i = 0; i < titles.Length; i++)
+                        if (term.Length == 0 || titles[i].IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            bodies[i].IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0)
+                            found.Add(i);
+                    return found;
                 }
+
+                if (spatial && term.Length != 0 && length > CatalogueKeys.BackgroundThreshold)
+                {
+                    results.gameObject.SetActive(false);
+                    previous.interactable = next.interactable = false;
+                    counter.text = L("检索中…","Searching…");
+                    var found = await Task.Run(FindMatches);
+                    if (revision != request || !results || !field) return;
+                    matches = found;
+                }
+                else matches = FindMatches();
+                results.gameObject.SetActive(true);
                 Display();
             }
             field.onValueChanged.AddListener(Refresh);
