@@ -34,15 +34,39 @@ namespace ArcaneArchive.UI
             pointer.transform.SetParent(clockHand,false);pointer.rectTransform.localRotation=Quaternion.Euler(0,0,45);
             numberShade=Picture("Countdown contrast",Vector2.zero,new Vector2(44,29),null,new Color(.035f,.025f,.045f,.78f));
             remainingLabel=Label("",Vector2.zero,new Vector2(62,32),24,font,new Color(1,.96f,.86f));remainingLabel.fontStyle=FontStyles.Bold;
-            Picture("Key plate",new Vector2(-30,-30),new Vector2(22,22),null,new Color(.11f,.08f,.10f,.97f));
-            var keyText=Label(key.ToString(),new Vector2(-30,-30),new Vector2(22,22),16,font,new Color(.96f,.84f,.60f));keyText.fontStyle=FontStyles.Bold;
+            float side = TrackedView.Active && (key == 2 || key == 3) ? 30 : -30;
+            var plate = Picture("Key plate",new Vector2(side,-30),Vector2.one*(TrackedView.Active ? 26 : 22),null,new Color(.11f,.08f,.10f,.97f));
+            if (TrackedView.Active)
+            {
+                StickDirection(plate.rectTransform,key);
+                var ink = new Color(.05f,.036f,.04f,.85f);
+                Picture("Skill name wash",new Vector2(0,-53),new Vector2(140,24),BookPanelStyle.Wash,ink);
+                Picture("Status wash",new Vector2(0,53),new Vector2(88,22),BookPanelStyle.Wash,ink);
+            }
+            else Label(key.ToString(),new Vector2(-30,-30),new Vector2(22,22),16,font,new Color(.96f,.84f,.60f)).fontStyle=FontStyles.Bold;
             titleLabel=Label(T(skill.title),new Vector2(0,-53),new Vector2(108,22),15,font,new Color(.95f,.88f,.73f));
-            statusLabel=Label("",new Vector2(0,53),new Vector2(104,18),12,font,accent);
+            statusLabel=Label("",new Vector2(0,53),new Vector2(104,18),TrackedView.Active ? 14 : 12,font,accent);
             titleLabel.enableAutoSizing=true;
             titleLabel.fontSizeMin=11;
             titleLabel.fontSizeMax=15;
             Refresh(0,skill.cooldown,0);
         }
+        // Match the four directions on the right stick even on fonts without arrow glyphs.
+        void StickDirection(RectTransform plate,int key)
+        {
+            void Stroke(float x,float y,float length,float angle)
+            {
+                var line = Picture("Stick direction",Vector2.zero,new Vector2(3,length),null,new Color(.99f,.84f,.55f));
+                line.rectTransform.SetParent(plate,false);
+                line.rectTransform.anchoredPosition = new Vector2(x,y);
+                line.rectTransform.localRotation = Quaternion.Euler(0,0,angle);
+            }
+            Stroke(0,-.5f,16,0);
+            Stroke(-3.1f,4,10,-45);
+            Stroke(3.1f,4,10,45);
+            plate.localRotation = Quaternion.Euler(0,0,-90*(key-1));
+        }
+
         static void Radial(Image image)
         {
             image.type=Image.Type.Filled;image.fillMethod=Image.FillMethod.Radial360;

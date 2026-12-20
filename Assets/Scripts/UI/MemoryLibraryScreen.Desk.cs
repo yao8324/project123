@@ -380,7 +380,9 @@ namespace ArcaneArchive.UI
             }
             if (guided) LeadTo(Stop.Terminal, false);
             else destination = Stop.None;
-            Announce(guided ? (Registering ? L("前往登记桌","Go to registration") : L("跟随深青色路径去馆藏电脑", "Follow the teal trail to the library PC.")) : L("已切换至自由探索，按 G 恢复导览", "Free roam. Press G to bring Iris back."));
+            Announce(guided ? (Registering ? L("前往登记桌","Go to registration") : L("跟随深青色路径去馆藏电脑", "Follow the teal trail to the library PC.")) :
+                spatial ? L("自由探索已开启，可在参观菜单重新开启 IRIS 向导", "Free roam. Turn Iris guide back on in the visit menu.") :
+                L("已切换至自由探索，按 G 恢复导览", "Free roam. Press G to bring Iris back."));
         }
 
         private void LeadTo(Stop stop, bool close = true)

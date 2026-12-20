@@ -68,7 +68,7 @@ namespace ArcaneArchive.UI
             entryFade=Box("EntryFade",new Vector2(.5f,.5f),Vector2.zero,Vector2.zero,Color.black);
             var fadeRect=entryFade.rectTransform;fadeRect.anchorMin=Vector2.zero;fadeRect.anchorMax=Vector2.one;fadeRect.offsetMin=fadeRect.offsetMax=Vector2.zero;
         }
-        // Keep vitals in the gap between the left sword and raised right shield.
+        // Keep vitals above the tracked sword hand and outside the central warning area.
         // The four badges mirror the stick directions used to trigger each skill.
         void TrackedLayout()
         {
@@ -77,18 +77,25 @@ namespace ArcaneArchive.UI
                 rect.anchorMin=rect.anchorMax=Vector2.one*.5f;
                 rect.anchoredPosition=new Vector2(x,y);
             }
+            const float left = -482;
             void MoveBar(Image fill,float y)
             {
                 int i=fill.transform.GetSiblingIndex();
-                Move((RectTransform)root.transform.GetChild(i-1),-300,y);
-                Move(fill.rectTransform,-300,y);
+                Move((RectTransform)root.transform.GetChild(i-1),left,y);
+                Move(fill.rectTransform,left,y);
             }
-            MoveBar(playerFill,-222);
-            Move(life.rectTransform,-300,-197);
-            MoveBar(staminaFill,-284);
-            Move(staminaText.rectTransform,-300,-259);
-            Move(staminaStatus.rectTransform,-300,-318);
-            Move(power.rectTransform,-300,-138);
+            Move(life.rectTransform,left,238);
+            MoveBar(playerFill,215);
+            Move(staminaText.rectTransform,left,185);
+            MoveBar(staminaFill,161);
+            Move(staminaStatus.rectTransform,left,133);
+            Move(power.rectTransform,left,88);
+            var paper = Box("Vital signs",Vector2.one*.5f,new Vector2(left,159),new Vector2(276,216),new Color(.064f,.046f,.051f,.73f));
+            paper.transform.SetAsFirstSibling();
+            BookPanelStyle.Attach(paper.transform,BookPanelSize.Small);
+            var titleWash = Box("Name wash",Vector2.one*.5f,new Vector2(0,322),new Vector2(581,43),new Color(.06f,.04f,.035f,.75f));
+            titleWash.sprite = BookPanelStyle.Wash;
+            titleWash.transform.SetAsFirstSibling();
             Move(instruction.rectTransform,0,120);
             Move(narrativeBackdrop.rectTransform,0,68);
             Move(narrative.rectTransform,0,68);
@@ -99,12 +106,16 @@ namespace ArcaneArchive.UI
             narrative.fontSizeMax=narrative.fontSize;
             life.fontSize=staminaText.fontSize=21;
             staminaStatus.fontSize=16;
+            staminaStatus.rectTransform.sizeDelta = new Vector2(254,35);
+            staminaStatus.fontSizeMin=13;
+            staminaStatus.fontSizeMax=16;
+            staminaStatus.enableAutoSizing=true;
             instruction.fontSize=19;
             message.rectTransform.sizeDelta=new Vector2(678,54);
-            Move((RectTransform)skillBadges[0].transform,494,282);
-            Move((RectTransform)skillBadges[1].transform,565,158);
-            Move((RectTransform)skillBadges[2].transform,494,34);
-            Move((RectTransform)skillBadges[3].transform,423,158);
+            Move((RectTransform)skillBadges[0].transform,522,286);
+            Move((RectTransform)skillBadges[1].transform,587,166);
+            Move((RectTransform)skillBadges[2].transform,522,46);
+            Move((RectTransform)skillBadges[3].transform,457,166);
         }
 
         public void Refresh()

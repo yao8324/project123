@@ -40,7 +40,13 @@ namespace ArcaneArchive.UI
             for(int i=0;i<4;i++)
             {
                 var skill=data.skills[i];float y=-37-i*42;
-                var title=Label(parent,(i+1)+"  "+T(skill.title),new Vector2(42,y),new Vector2(222,34),19,paper);title.alignment=TextAlignmentOptions.Left;
+                string key = TrackedView.Active ? i switch
+                {
+                    0 => LibraryLanguage.L("上","Up"), 1 => LibraryLanguage.L("右","Right"),
+                    2 => LibraryLanguage.L("下","Down"), _ => LibraryLanguage.L("左","Left")
+                } : (i+1).ToString();
+                var title=Label(parent,key+"  "+T(skill.title),new Vector2(42,y),new Vector2(222,34),19,paper);title.alignment=TextAlignmentOptions.Left;
+                if (TrackedView.Active) { title.fontSizeMin=14;title.fontSizeMax=19;title.enableAutoSizing=true; }
                 var values=Label(parent,skill.damage+T(" 伤害   ")+T("冷却")+" "+skill.cooldown+"s",new Vector2(275,y),new Vector2(236,34),16,new Color(.78f,.73f,.65f));values.alignment=TextAlignmentOptions.Right;
                 var line=Panel(parent,"SkillRule",new Vector2(155,y-19),new Vector2(480,1),new Color(brass.r,brass.g,brass.b,.22f));
                 line.GetComponent<Image>().raycastTarget=false;
