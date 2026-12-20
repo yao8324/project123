@@ -34,6 +34,8 @@
 
 ## 测试与构建
 
+组员补拍可用 **Arcane Archive → 跟踪交互预览 → 录制白馆导览**。会在独立目录保存一段入馆视频和五张画面。详见 [VR 模拟素材、操作步骤与报告图注](Docs/TheSixthChime/VRRecording-20261220.md)。
+
 真机测试从 **Arcane Archive → PC VR 真机测试 → 白馆 / 主线** 进入。两个入口均使用独立测试资料，不会载入正式馆藏。
 
 Unity 顶栏的 **Arcane Archive → 跟踪交互预览** 可选「白馆」或「主线」。进入白馆后按 `N`，鼠标指向「浏览示例」再按中键，加载 33 本示例书。用 `J/L` 转头，`Y` 重新居中。预览使用独立存档。退出 Play 后可从 **Arcane Archive → 构建 Windows x64** 生成本地运行版。
