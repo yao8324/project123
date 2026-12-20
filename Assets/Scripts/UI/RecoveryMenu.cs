@@ -284,6 +284,11 @@ namespace ArcaneArchive.UI
         public void ShowPrompt(string message)
         {
             if(IsOpen||!prompt)return;
+            // The carried volume fills the lower right of the tracked view. Reserve
+            // the upper strip for the action, clear of both the page and the hand ray.
+            var area = (RectTransform)promptObject.transform;
+            float height = TrackedView.Active && IsCarryingArchiveBook ? 246f : -260f;
+            if (area.anchoredPosition.y != height) area.anchoredPosition = new Vector2(0, height);
             if(prompt.text!=message)prompt.text=message;
             if(!promptObject.activeSelf)promptObject.SetActive(true);
         }

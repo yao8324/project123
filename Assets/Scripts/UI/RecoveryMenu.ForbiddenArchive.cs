@@ -125,6 +125,8 @@ namespace ArcaneArchive.UI
             bool carrying = IsCarryingArchiveBook;
             bool filing = Campaign && Campaign.FilingArchive;
             bool visible = canvasObject && !IsOpen && (carrying || filing || SeekingMemoryCircle || HasStoryTarget);
+            if (carrying && ArcaneArchive.Core.TrackedView.Active && promptObject && promptObject.activeSelf)
+                visible = false;
             // Let the embers carry the route. Show instructions during a transfer
             // or as a fallback if no walkable path was found.
             if ((!carrying && AtMemoryCircle) || (!StoryArchive && shelfGuide && shelfGuide.isActiveAndEnabled &&

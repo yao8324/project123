@@ -39,6 +39,10 @@ namespace ArcaneArchive.UI
         {
             if (!guidanceCamera) guidanceCamera = player.GetComponentInChildren<Camera>(true);
             if (!guidanceCamera) return;
+            var p = guidanceCamera.WorldToViewportPoint(point);
+            // A nearby marker already has a prompt. Keep its name off the beacon and held book.
+            if (p.z > 0 && p.x > .12f && p.x < .88f && p.y > .05f && p.y < .96f &&
+                (point - guidanceCamera.transform.position).sqrMagnitude < 4f) return;
             if (!objectiveTag)
             {
                 var plate = Panel(canvasObject.transform, "Objective direction", Vector2.zero,
@@ -47,7 +51,6 @@ namespace ArcaneArchive.UI
                 objectiveTag = Label(plate.transform, "", Vector2.zero, new Vector2(174,34), 18, brass);
                 objectiveTag.raycastTarget = false;
             }
-            var p = guidanceCamera.WorldToViewportPoint(point);
             bool visible = p.z > 0 && p.x > .09f && p.x < .91f && p.y > .1f && p.y < .9f;
             bool right = (p.x >= .5f) == (p.z > 0);
             var rect = (RectTransform)objectiveTag.transform.parent;

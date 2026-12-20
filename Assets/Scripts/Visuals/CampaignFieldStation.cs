@@ -28,6 +28,13 @@ namespace ArcaneArchive.Visuals
                 point.y = floor.point.y + .012f;
             var model = Instantiate(prefab, point, Quaternion.LookRotation(forward), transform);
             model.name = label;
+            if (!model.GetComponentInChildren<Collider>())
+            {
+                var actor = model.AddComponent<CapsuleCollider>();
+                actor.center = Vector3.up * .975f;
+                actor.height = 1.95f;
+                actor.radius = .215f;
+            }
             var portrait = new StationPortrait(model.transform, lantern);
             characters.Add(portrait);
             if (!lantern) return;
@@ -88,8 +95,16 @@ namespace ArcaneArchive.Visuals
                 bulb.range = 2.4f;
                 return;
             }
-            AddBody(transform, .62f, .85f, .52f);
-            Part("Station base",PrimitiveType.Cylinder,new Vector3(0,.10f,0),new Vector3(.84f,.10f,.84f),stone);
+            var foot = Part("Station base", PrimitiveType.Cylinder, Vector3.up * .10f, new Vector3(.84f,.10f,.84f), stone);
+            // A continuous footprint prevents a second jump from the lip of the plate.
+            // The upper allowance covers the player's jump plus automatic step-up.
+            var barrier = new GameObject("Relay clearance").transform;
+            barrier.SetParent(transform, false);
+            barrier.localPosition = Vector3.up * .86f;
+            barrier.localScale = new Vector3(foot.localScale.x, .86f, foot.localScale.z);
+            var body = barrier.gameObject.AddComponent<MeshCollider>();
+            body.sharedMesh = foot.GetComponent<MeshFilter>().sharedMesh;
+            body.convex = true;
             Part("Stone pedestal",PrimitiveType.Cube,new Vector3(0,.44f,0),new Vector3(.37f,.68f,.36f),stone);
             foreach(float y in new[]{.226f,.72f})
                 Part("Stepped collar",PrimitiveType.Cube,new Vector3(0,y,0),new Vector3(.45f,.056f,.42f),stone);

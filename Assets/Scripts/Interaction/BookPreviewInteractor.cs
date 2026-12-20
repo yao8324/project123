@@ -41,15 +41,20 @@ namespace ArcaneArchive.Interaction
             bool hitSomething=Physics.Raycast(ray,out hit,distance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Collide);
             var sealStand = hitSomething ? hit.collider.GetComponentInParent<ForbiddenBookSealStand>() : null;
             var candidate=hitSomething?hit.collider.GetComponentInParent<DemoBookTarget>():null;
-            if (!sealStand && !candidate) sealStand = menu.NearbyCarriedShelf(view, distance);
+            if (TrackedView.Active)
+            {
+                if (sealStand && !InteractionSight.IsClear(player.transform,view.transform.position,hit.point,sealStand.transform))
+                    sealStand = null;
+            }
+            else if (!sealStand && !candidate) sealStand = menu.NearbyCarriedShelf(view, distance);
             if (sealStand)
             {
                 if(TrackedView.Active && hitSomething)TrackedAimGuide.Target(view,hit.point,sealStand.IsPending);
                 CurrentTarget = null;
                 targetCollider = null;
-                menu.ShowPrompt(sealStand.IsPending
-                    ? "[" + bindings.Display("Interact") + "] " + sealStand.InteractionPrompt
-                    : sealStand.InteractionPrompt);
+                string action = campaign && campaign.MainLineRun && campaign.FilingArchive && sealStand.IsPending
+                    ? LibraryLanguage.L("放入现场记录", "Place the field record") : sealStand.InteractionPrompt;
+                menu.ShowPrompt(sealStand.IsPending ? "[" + bindings.Display("Interact") + "] " + action : action);
                 if (bindings.InteractPressed) sealStand.Interact(null);
                 return;
             }

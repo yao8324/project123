@@ -278,6 +278,21 @@ namespace ArcaneArchive.Visuals.Editor
             }
             yield return WaitReal(0.25f);
             Log("  fieldActive=" + campaign.FieldActive + " objective=" + campaign.FieldObjective + " player=" + player.transform.position.ToString("F2"));
+            if (StorySlots.Running?.checkpoint == StoryCheckpoint.Relay)
+            {
+                var station = Object.FindFirstObjectByType<CampaignFieldStation>();
+                var beacon = station ? station.transform.Find("Relay beacon") : null;
+                Check(beacon, "Relay beacon present");
+                bool guarded = true;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 side = Quaternion.Euler(0, i * 45f, 0) * Vector3.forward;
+                    guarded &= Physics.Raycast(beacon.position + side * .65f, -side, out var hit,
+                        .65f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                        && hit.transform.IsChildOf(station.transform);
+                }
+                Check(guarded, "Chapter " + (StorySlots.Running.chapter + 1) + " guards the rotating relay from eight directions");
+            }
         }
 
         private static IEnumerator PressRelayAndCheck(BookCampaign campaign, FirstPersonController player, string tag, int expectedPollution)
@@ -658,12 +673,30 @@ namespace ArcaneArchive.Visuals.Editor
             var shelfType = shelf.GetType();
             Check((bool)shelfType.GetProperty("IsPending").GetValue(shelf), "Confirmation manifests a carried field record");
             var shelfFeet = (Vector3)shelfType.GetProperty("ApproachPoint").GetValue(shelf);
-            Vector3 towards = (Vector3)shelfType.GetProperty("FocusPoint").GetValue(shelf) - shelfFeet; towards.y = 0;
+            Vector3 bay = (Vector3)shelfType.GetProperty("FocusPoint").GetValue(shelf);
+            Vector3 towards = bay - shelfFeet; towards.y = 0;
             Check(player.TryReturnToSpawn(shelfFeet, Quaternion.LookRotation(towards)), "Fixture positions player at archive stand");
             yield return WaitReal(.4f);
+            var trim = shelf.transform.Find("SealShelfHighlight").GetComponent<Renderer>();
+            var bounds = trim.bounds;
+            bool TouchesRail(float side) => Physics.CheckSphere(bounds.center + Vector3.up * bounds.extents.y * side,
+                .025f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            Check(trim.enabled && TouchesRail(1) && TouchesRail(-1), "Field record marker touches both solid shelf rails");
+            if (tracked)
+            {
+                var eye = Camera.main.transform;
+                var hand = eye.TransformPoint(new Vector3(.18f, -.22f, .15f));
+                simulated.Pointer = new Ray(hand, Vector3.up);
+                yield return Press(Key.E);
+                Check(!campaign.ArchiveWardUnlocked && trim.enabled, "An off-target trigger does not file the record");
+                simulated.Pointer = new Ray(hand, bay - hand);
+                yield return WaitReal(.2f);
+            }
+            yield return Shot("m9c_record_shelf");
             yield return Press(Key.E);
             yield return WaitReal(.4f);
             Check(campaign.ArchiveWardUnlocked, "Field record sealed and ward awarded");
+            Check(!trim || !trim.enabled, "Filing removes the inlay");
             yield return Until(() => campaign.FieldActive, "chapter 1 repair relay appears", 10f);
 
             yield return PressRelayAndCheck(campaign, player, "m10_repair1", 70);
