@@ -2,7 +2,7 @@
 
 一座总是在天亮前重来的图书馆。循着 IRIS 的求救，找回记忆，救出失踪的馆员，修复三重封印，听见第六声钟响。
 
-**接手开发请先读[开发交接与试玩路线](Docs/TheSixthChime/Handoff.md)和[本轮模型、动作与 VR 交互记录](Docs/TheSixthChime/ReadingAndTracking/README.md)。** 当前用 Unity 编辑器模拟跟踪输入，头显设备尚未选定。文档附有[展柜对照](Docs/TheSixthChime/BindingReview/README.md)、[角色与阅读动作](Docs/TheSixthChime/MotionVR/README.md)及测试范围。
+**接手开发请先读[开发交接与试玩路线](Docs/TheSixthChime/Handoff.md)和[PICO Space Pro 操作与验收说明](Docs/TheSixthChime/PicoOptimization-20261220.md)。** 本轮面向 Windows PC VR 串流和两只运动手柄。已用 Unity 模拟跟踪输入，真机映射和双眼画面仍待现场确认。此前的[模型与跟踪交互](Docs/TheSixthChime/ReadingAndTracking/README.md)、[展柜对照](Docs/TheSixthChime/BindingReview/README.md)和[角色与阅读动作](Docs/TheSixthChime/MotionVR/README.md)保留供参考。
 
 前期记录包括[沉浸体验](Docs/TheSixthChime/Immersion05-Progress.md)、[执行进度](Docs/TheSixthChime/Progress.md)、[36 项验收表](Docs/TheSixthChime/Verification.md)、[运行说明](Docs/TheSixthChime/Runbook.md)与[实际画面](Docs/TheSixthChime/Evidence/README.md)。
 
@@ -26,7 +26,15 @@
 
 白馆使用 F 检索、B 书单、G 向导，点击书本阅读。末段描线可以鼠标按住顺方向拖动，或以 Enter 请馆员引导。
 
+## PICO Space Pro
+
+先在电脑上连接头显和两只手柄、进入 PC VR 串流，再启动游戏。默认在启动时检测 OpenXR，头显未就绪会进入桌面模式。可在封面 **设置 → 显示模式 / PC VR** 重试或切回桌面。在封面按 F10 也能回到桌面模式。
+
+用右手射线指向目标，扣右扳机确认。左摇杆移动，右摇杆分段转向，金色路线带你绕过大厅障碍。左扳机挥剑，右握把持盾，按住左握把并拨右摇杆施放技能。阅读时左握把调整书的位置，右握把配合横扫翻页。
+
 ## 测试与构建
+
+真机测试从 **Arcane Archive → PC VR 真机测试 → 白馆 / 主线** 进入。两个入口均使用独立测试资料，不会载入正式馆藏。
 
 Unity 顶栏的 **Arcane Archive → 跟踪交互预览** 可选「白馆」或「主线」。进入白馆后按 `N`，鼠标指向「浏览示例」再按中键，加载 33 本示例书。用 `J/L` 转头，`Y` 重新居中。预览使用独立存档。退出 Play 后可从 **Arcane Archive → 构建 Windows x64** 生成本地运行版。
 
