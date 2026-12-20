@@ -22,14 +22,36 @@ namespace ArcaneArchive.UI
             frame.anchorMax=Vector2.one;
             frame.offsetMin=frame.offsetMax=Vector2.zero;
 
+            if(Campaign.SealScreen)
+            {
+                var screen=new GameObject("Vault screen",typeof(RectTransform),typeof(RawImage)).GetComponent<RawImage>();
+                screen.transform.SetParent(frame,false);
+                screen.texture=Campaign.SealScreen;
+                screen.raycastTarget=false;
+                var fit=screen.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectRatio=16f/9;
+                fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
+            }
             AddCinematicBar(frame,0);
             AddCinematicBar(frame,1);
             var title=Label(frame,Campaign.StoryTitle,Vector2.zero,new Vector2(880,62),32,InkPaper);
-            title.rectTransform.anchorMin=title.rectTransform.anchorMax=new Vector2(.5f,0);
+            title.rectTransform.anchorMin=new Vector2(.065f,0);
+            title.rectTransform.anchorMax=new Vector2(.935f,0);
+            title.rectTransform.sizeDelta=new Vector2(0,58);
+            title.textWrappingMode=TextWrappingModes.NoWrap;
+            title.enableAutoSizing=true;
+            title.fontSizeMin=14;
+            title.fontSizeMax=31;
             title.rectTransform.anchoredPosition=new Vector2(0,36);
             cinematicTitleGroup=title.gameObject.AddComponent<CanvasGroup>();
             cinematicTitleGroup.alpha=0;
-            Button(frame,LibraryLanguage.L("跳过演出 · Space","Skip cinematic · Space"),new Vector2(440,-320),new Vector2(260,38),Campaign.SkipCurrentCinematic);
+            var skipLabel=TrackedView.Active?LibraryLanguage.L("跳过演出 · 右次键","Skip · Right secondary"):
+                LibraryLanguage.L("跳过演出 · Space","Skip cinematic · Space");
+            var skip=Button(frame,skipLabel,Vector2.zero,new Vector2(260,44),Campaign.SkipCurrentCinematic);
+            var skipRect=(RectTransform)skip.transform;
+            skipRect.anchorMin=skipRect.anchorMax=Vector2.one;
+            skipRect.pivot=new Vector2(1,.5f);
+            skipRect.anchoredPosition=new Vector2(-24,-36);
         }
 
         void AddCinematicBar(RectTransform frame,float edge)

@@ -48,6 +48,7 @@ namespace ArcaneArchive.UI
                 Ring(32,Color.white);
                 Ring(24,new Color32(12,77,79,255));
             }
+            TrackedAimGuide.Target(view,point,hot);
             pointMarker.gameObject.SetActive(true);
             Vector3 delta = point - view.transform.position;
             pointMarker.SetPositionAndRotation(point - delta.normalized*.005f,view.transform.rotation);

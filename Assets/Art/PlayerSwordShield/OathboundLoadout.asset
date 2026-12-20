@@ -15,7 +15,7 @@ MonoBehaviour:
   swordName: "\u9006\u8A93\u5251"
   shieldName: "\u7F04\u773C\u76FE"
   swordDescription: "\u65E7\u91D1\u94ED\u6587\u5C01\u7F04\u9ED1\u94A2\u5251\u950B\u3002\u8FDE\u7EED\u6325\u65A9\u7D2F\u79EF\u5931\u8861\uFF0C\u7B2C\u4E09\u51FB\u66F4\u6C89\u3002"
-  shieldDescription: "\u7F04\u773C\u6CE8\u89C6\u6B63\u9762\u6765\u88AD\u3002\u4E3E\u76FE\u77AC\u95F4\u53EF\u5F39\u53CD\u8FD1\u6218\uFF1B\u653B\u51FB\u3001\u683C\u6321\u548C\u541E\u5370\u5171\u7528\u4F53\u529B\uFF0C\u8017\u5C3D\u65F6\u7834\u9632\u3002"
+  shieldDescription: "\u7F04\u773C\u6CE8\u89C6\u6B63\u9762\u6765\u88AD\u3002\u4E3E\u76FE\u77AC\u95F4\u53EF\u5F39\u53CD\u8FD1\u6218\uFF1B\u666E\u653B\u548C\u9632\u5FA1\u6D88\u8017\u4F53\u529B\uFF0C\u8017\u5C3D\u65F6\u7834\u9632\u3002"
   swordPrefab: {fileID: 8991461735263491896, guid: c1dc1c8882a10fc4892124e727e115ec, type: 3}
   shieldPrefab: {fileID: 1153604848907017550, guid: 06a5d5bc9e2b4524e97cc6a55528c971, type: 3}
   goldEffect: {fileID: 2100000, guid: a15a687517f95034185144db836afd96, type: 2}
@@ -41,7 +41,6 @@ MonoBehaviour:
     cooldownIcon: {fileID: 21300000, guid: 3ffb895695895924b9486c11ce90328c, type: 3}
     iconAccent: {r: 1, g: 0.65, b: 0.24, a: 1}
     damage: 82
-    stamina: 30
     cooldown: 4
     duration: 0.88
     impactTime: 0.32
@@ -54,7 +53,6 @@ MonoBehaviour:
     cooldownIcon: {fileID: 21300000, guid: 2a4cc68b57d5f2e42bf86be46c8de07a, type: 3}
     iconAccent: {r: 0.45, g: 0.85, b: 0.75, a: 1}
     damage: 26
-    stamina: 24
     cooldown: 6
     duration: 0.6
     impactTime: 0.2
@@ -67,7 +65,6 @@ MonoBehaviour:
     cooldownIcon: {fileID: 21300000, guid: b490ef7be38a1184492c507fc088013e, type: 3}
     iconAccent: {r: 0.54, g: 0.75, b: 1, a: 1}
     damage: 58
-    stamina: 28
     cooldown: 5
     duration: 0.68
     impactTime: 0.29
@@ -80,7 +77,6 @@ MonoBehaviour:
     cooldownIcon: {fileID: 21300000, guid: af53d015abebc2544ad9f7f2fbb1b574, type: 3}
     iconAccent: {r: 0.77, g: 0.52, b: 1, a: 1}
     damage: 68
-    stamina: 38
     cooldown: 9
     duration: 0.94
     impactTime: 0.36

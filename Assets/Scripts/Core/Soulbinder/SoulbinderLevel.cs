@@ -34,7 +34,7 @@ namespace ArcaneArchive.Soulbinder {
   bool CampaignMode=>ArcaneArchive.Core.SoulbinderCampaignBridge.Active;
   public bool Automated;
   public string SaveOverride;
-  public string Message {get;private set;}="关闭三座锚点，切断补召。击败缚魂者后前往北侧控制台。";
+  public string Message {get;private set;}="靠近并击碎紫色水晶，切断增援。击败缚魂者后前往北侧控制台。";
   public string SaveError {get;private set;}
   internal bool AtConsole => IsNearConsole;
   internal bool PendingSaveError => SaveError!=null && !continueUnsaved;
@@ -158,7 +158,7 @@ namespace ArcaneArchive.Soulbinder {
    if(dt<=0||IsPaused||Completed||DefeatPlaying)return;
    elapsed+=dt;
    for(int i=effects.Count-1;i>=0;i--)if(elapsed>=effects[i].until){if(effects[i].obj)Retire(effects[i].obj);effects.RemoveAt(i);}
-   var previousPhase=Model.Phase;Model.Tick(dt,heavyOwner!=-1);if(previousPhase==EncounterPhase.Intro&&Model.Phase==EncounterPhase.Combat)Message="战斗开始 · 关闭锚点阻止补召，攻击缚魂者结束战斗";
+   var previousPhase=Model.Phase;Model.Tick(dt,heavyOwner!=-1);if(previousPhase==EncounterPhase.Intro&&Model.Phase==EncounterPhase.Combat)Message="战斗开始 · 击败缚魂者";
    SyncActors();
    if(Model.Phase==EncounterPhase.Won||Model.Phase==EncounterPhase.Lost)HandleTerminal();
    if(Model.Phase==EncounterPhase.Intro){var p=player.transform.position;p.x=Mathf.Clamp(p.x,-2,2);p.z=Mathf.Clamp(p.z,-13,-10);if((p-player.transform.position).sqrMagnitude>.001f)player.TryReturnToSpawn(p,player.transform.rotation);Message="五类军团同时降临 · 成形前双方无敌";return;}
@@ -193,7 +193,7 @@ namespace ArcaneArchive.Soulbinder {
   public void HitTarget(int kind,float damage,bool empowered,Vector3 attacker){
    if(Model.Phase!=EncounterPhase.Combat)return;
    if(kind==-1){pendingBoss+=damage;Ring(boss.position+.1f*Vector3.up,.65f,empowered?gold:violet,.18f);}
-   else if(kind>=10){int a=kind-10;bool before=Model.Anchors[a];Model.DamageAnchor(a,damage);impact.ConfirmHit();if(before&&!Model.Anchors[a]){Combat.RestoreHealth(10);Message="锚点关闭 · 停止该来源补召 · 恢复10生命";Play(breakSound,.6f);Ring(anchorLocks[a].position,1.5f,gold,1);anchorLocks[a].gameObject.SetActive(false);SyncActors();}}
+   else if(kind>=10){int a=kind-10;bool before=Model.Anchors[a];Model.DamageAnchor(a,damage);impact.ConfirmHit();if(before&&!Model.Anchors[a]){Combat.RestoreHealth(10);Message="水晶已击碎 · 切断一路增援 · 恢复10生命";Play(breakSound,.6f);Ring(anchorLocks[a].position,1.5f,gold,1);anchorLocks[a].gameObject.SetActive(false);SyncActors();}}
    else if(kind>=0&&kind<5&&Actors[kind]&&Model.Slots[kind]==SoulSlot.Alive){float before=Actors[kind].Health;Actors[kind].Hit(damage,empowered,attacker);if(Actors[kind].Health<before)impact.ConfirmHit();}
   }
   void SyncActors(){
@@ -259,7 +259,16 @@ namespace ArcaneArchive.Soulbinder {
    }
    if(sweepClock>0){sweepClock+=dt;if(sweepClock<.8f){sweepFacing=to.normalized;boss.forward=sweepFacing;}
     bossMotion.Cast(sweepClock,1.2f,true);
-    if(sweepClock>=1.2f&&sweepClock-dt<1.2f){Ring(boss.position+.05f*Vector3.up,3.2f,red,.25f);if(to.magnitude<=3.2f&&Vector3.Dot(sweepFacing,to.normalized)>=.5f)Hurt(16,boss.position+Vector3.up*1.4f,false,true);}
+    if(sweepClock>=1.2f&&sweepClock-dt<1.2f){
+     Ring(boss.position+.05f*Vector3.up,3.2f,red,.25f);
+     bool InSweep(Vector3 offset)=>offset.magnitude<=3.2f&&Vector3.Dot(sweepFacing,offset.normalized)>=.5f;
+     var dash=player.Dash;
+     if(InSweep(to))Hurt(16,boss.position+Vector3.up*1.4f,false,true);
+     else if(dash&&dash.CanCheckPerfect){
+      var from=dash.StartPosition-boss.position;from.y=0;
+      dash.ConsiderNearMiss(InSweep(from),false);
+     }
+    }
     if(sweepClock>=3){sweepClock=0;sweepAt=elapsed+6;Release(5);}return;
    }
    if(Model.Cast!=Invocation.Idle){bossMotion.Cast(EncounterModel.SummonCastDuration+Model.CastTime,EncounterModel.SummonCastDuration,false);return;}
@@ -417,7 +426,7 @@ namespace ArcaneArchive.Soulbinder {
   public void AllowUnsaved(){continueUnsaved=true;}
   public void OpenConsole(){if(Model.Phase==EncounterPhase.Won && !DefeatPlaying){ConsoleOpen=true;HideConsoleGuide();SetInput(false);}}
   public void ReturnToHall(){ConsoleOpen=false;SetInput(true);}
-  public void BackToMenu(){if(CampaignMode){if(!ArcaneArchive.Core.StorySlots.Flush()){SaveError=ArcaneArchive.Core.StorySlots.SaveFailureMessage;if(equipment)equipment.ShowCheckpointFailure();return;}ArcaneArchive.Core.SoulbinderCampaignBridge.Return(false);return;}ClearBattle();Message="关闭三座锚点，切断补召。击败缚魂者后前往北侧控制台。";Started=false;Completed=false;ConsoleOpen=false;Paused=false;SetInput(false);}
+  public void BackToMenu(){if(CampaignMode){if(!ArcaneArchive.Core.StorySlots.Flush()){SaveError=ArcaneArchive.Core.StorySlots.SaveFailureMessage;if(equipment)equipment.ShowCheckpointFailure();return;}ArcaneArchive.Core.SoulbinderCampaignBridge.Return(false);return;}ClearBattle();Message="靠近并击碎紫色水晶，切断增援。击败缚魂者后前往北侧控制台。";Started=false;Completed=false;ConsoleOpen=false;Paused=false;SetInput(false);}
   void Retire(GameObject obj){if(!obj)return;obj.SetActive(false);Destroy(obj);}
   void CancelMagic(){magicClock=0;magicReleased=false;if(magicWarnings!=null)foreach(var line in magicWarnings)if(line)Retire(line.gameObject);magicWarnings=null;}
   void ClearBattle(){if(DefeatPlaying)defeatShot.Cancel();HideConsoleGuide();CancelMagic();foreach(var a in Actors)if(a){a.gameObject.SetActive(false);Retire(a.gameObject);}Actors=new SoulbinderActor[5];foreach(var a in arrows)if(a.visual)Retire(a.visual);arrows.Clear();foreach(var e in effects)if(e.obj)Retire(e.obj);effects.Clear();}
@@ -518,7 +527,7 @@ namespace ArcaneArchive.Soulbinder {
    if(Model.Phase==EncounterPhase.Won){ DrawConsoleGuide(sx,sy); return; }
    if(Model.Cast==Invocation.Casting){GUI.Label(new Rect(450,167,650,32),Model.Channel?T("引导中 · 伤害 ×1.25 · 180伤害打断"):T("群体召唤"),small);Bar(new Rect(450,201,540,6),Model.CastTime/EncounterModel.SummonCastDuration,new Color(.86f,.58f,1));}
    if(Model.Channel){GUI.Label(new Rect(450,211,650,28),T("打断进度 ")+(int)Model.InterruptProgress+" / 180",small);Bar(new Rect(450,241,540,6),Model.InterruptProgress/EncounterModel.InterruptThreshold,new Color(1,.7f,.2f));}
-   for(int a=0;a<3;a++){GUI.Label(new Rect(35,(CanSkipFight?118:32)+a*30,280,28),new[]{T("西印 · 砍刀 / 剑盾"),T("东印 · 弓箭"),T("北印 · 重锤 / 幽灵")}[a]+(Model.Anchors[a]?"  "+(int)Model.AnchorHealth[a]:T("  已关闭")),small);}
+   for(int a=0;a<3;a++){GUI.Label(new Rect(35,(CanSkipFight?118:32)+a*30,280,28),new[]{T("西侧水晶 · 砍刀 / 剑盾"),T("东侧水晶 · 弓箭"),T("北侧水晶 · 重锤 / 幽灵")}[a]+(Model.Anchors[a]?"  "+(int)Model.AnchorHealth[a]:T("  已击碎")),small);}
    GUI.Label(new Rect(1190,35,220,40),T("军团 ")+Model.Occupied+" / 5",small);
    DrawConsoleGuide(sx,sy);
    if(Physics.Raycast(view.transform.position,view.transform.forward,out var aim,40,~0,QueryTriggerInteraction.Collide)){var t=aim.collider.GetComponent<SoulbinderTarget>();if(t&&t.kind>=0&&t.kind<5&&Actors[t.kind])GUI.Label(new Rect(590,480,500,40),T(Names[t.kind])+"  "+(int)Actors[t.kind].Health,small);}

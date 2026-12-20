@@ -16,7 +16,7 @@ namespace ArcaneArchive.UI
         {
             OpenPanel(new Vector2(890, 594), indexSheets: true);
             PageHeading(L("检索馆藏", "Search library"), Symbol.Search,
-                spatial ? L("用扳机选书，定位到书架", "Select a title with the trigger") : L("点击书名，定位到书架", "Choose a title to find its shelf"));
+                spatial ? L("用右扳机选书，定位到书架", "Select a title with the right trigger") : L("点击书名，定位到书架", "Choose a title to find its shelf"));
             Box(card, "Search outline", 0, 168, 813, 61, Muted, true);
             var input = Panel(card, "Search field", new Vector2(0, 168), new Vector2(810, 58), Sheet);
             var surface = input.GetComponent<Image>();
@@ -116,7 +116,7 @@ namespace ArcaneArchive.UI
             Icon(paper, Symbol.Book, -367, 58, 23, Teal);
             Label(paper, "Preview heading", hit >= 0 ? L("匹配原文", "Matching passage") : L("开篇预览", "Opening lines"),
                 -189, 58, 305, 32, 18, Teal, true);
-            Label(paper, "Enter hint", spatial ? L("用扳机选取书架","Select the shelf with the trigger") : L("按 Enter 键定位书架", "Press Enter to find the shelf"),
+            Label(paper, "Enter hint", spatial ? L("用右扳机选取书架","Select the shelf with the right trigger") : L("按 Enter 键定位书架", "Press Enter to find the shelf"),
                 190, 58, 368, 32, 16, Muted, false, TextAlignmentOptions.MidlineRight);
             var text = Label(paper, "Excerpt", excerpt, 0, -26, 748, 108, 18, Ink, false, TextAlignmentOptions.TopLeft);
             text.lineSpacing = 4;
@@ -146,7 +146,7 @@ namespace ArcaneArchive.UI
             PageHeading(saved ? L("我的书单", "Reading list") : L("最近入藏", "Recently added"),
                 saved ? Symbol.Bookmark : Symbol.History, seated ?
                 L("点击书名，在阅读角打开", "Choose a title to read here") :
-                spatial ? L("用扳机选书，定位到书架", "Select a title with the trigger") : L("点击书名，定位到书架", "Choose a title to find its shelf"));
+                spatial ? L("用右扳机选书，定位到书架", "Select a title with the right trigger") : L("点击书名，定位到书架", "Choose a title to find its shelf"));
             Rule(card, 0, 198, 810);
             if (indices.Length == 0)
                 EmptyList(card, L("书单还是空的", "Your reading list is empty"),

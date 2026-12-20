@@ -101,7 +101,7 @@ namespace ArcaneArchive.Player
             if(bufferedAction>=0 && hit && Progress>=(Action==0?.70f:.78f) && CanAct)
             {
                 int next=bufferedAction;
-                if(CanAfford(next)){FinishAction();if(next==0)TryLightAttack();else TrySkill(next-1);return;}
+                if(ActionReady(next)){FinishAction();if(next==0)TryLightAttack();else TrySkill(next-1);return;}
             }
             if(age>=Duration)FinishAction();
         }
@@ -147,24 +147,26 @@ namespace ArcaneArchive.Player
         }
         void Buffer(int action)
         {
-            if(Progress<.48f || !CanAfford(action))return;
+            if(Progress<.48f || !ActionReady(action))return;
             bufferedAction=action;bufferRemaining=.24f;
         }
-        bool CanAct => loadout && !Exhausted && !player.SimulationPaused && !player.InArchiveExploration && player.GameplayInputEnabled &&
+        bool CanAct => loadout && !player.SimulationPaused && !player.InArchiveExploration && player.GameplayInputEnabled &&
             (combatEncounter?.IsActive!=true || combatEncounter.CanFight) && !combat.Guarding && !PracticeGuarding;
-        bool CanAfford(int action) => !Exhausted && (action==0 ? Stamina>=loadout.lightCost : cooldowns[action-1]<=0 && Stamina>=loadout.skills[action-1].stamina);
+        bool ActionReady(int action) => action==0
+            ? !Exhausted && Stamina>=loadout.lightCost
+            : cooldowns[action-1]<=0;
         public bool TryLightAttack()
         {
-            if(!CanAct || Busy || !CanAfford(0))return false;
-            combo=chainGrace>0?(combo+1)%3:0;StartAction(0,loadout.lightCost);return true;
+            if(!CanAct || Busy || !ActionReady(0))return false;
+            combo=chainGrace>0?(combo+1)%3:0;StartAction(0);return true;
         }
         public bool TrySkill(int index)
         {
             if(index<0 || index>=4 || !CanAct || Busy || (index==2 && player.Dash && player.Dash.IsDashing))return false;
             var s=loadout.skills[index];
-            if(!CanAfford(index+1))
-            {if(combatEncounter?.IsActive==true)combatEncounter.Feedback(cooldowns[index]>0?T(s.title)+T(" · 尚在冷却"):"体力不足 · 暂缓进攻",.65f);return false;}
-            cooldowns[index]=s.cooldown;combo=0;StartAction(index+1,s.stamina);return true;
+            if(!ActionReady(index+1))
+            {if(combatEncounter?.IsActive==true)combatEncounter.Feedback(T(s.title)+T(" · 尚在冷却"),.65f);return false;}
+            cooldowns[index]=s.cooldown;combo=0;StartAction(index+1);return true;
         }
         Transform EffectRoot
         {
@@ -175,10 +177,11 @@ namespace ArcaneArchive.Player
                 return practiceEffects;
             }
         }
-        void StartAction(int action,float cost)
+        void StartAction(int action)
         {
             Action=action;age=impactPause=0;hit=whooshPlayed=false;bufferedAction=-1;bufferRemaining=0;
-            DrainStamina(cost);SwingSequence++;
+            if(action==0)DrainStamina(loadout.lightCost);
+            SwingSequence++;
             committedDirection=Vector3.ProjectOnPlane(eye.transform.forward,Vector3.up).normalized;
             if(committedDirection.sqrMagnitude<.01f)committedDirection=transform.forward;
             if(view)view.BeginSwing();

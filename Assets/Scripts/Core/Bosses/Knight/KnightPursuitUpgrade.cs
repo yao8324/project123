@@ -8,6 +8,17 @@ namespace ArcaneArchive.Core
         int knightMobilityChain;
         readonly Vector3[] knightSpearTargets=new Vector3[3];
         readonly bool[] knightSpearLocked=new bool[3];
+        const float SpearCueLead = .4f;
+        bool spearCuePlayed;
+
+        // Both the HUD cue and the visible lances follow the actual release times.
+        public bool KnightSpearVisible(int index)
+        {
+            if(knightMove!=KnightMove.SealBolts || (CurrentState!=State.Telegraph && CurrentState!=State.Attack) ||
+               index<0 || index>=knightSpec.impacts.Length)return false;
+            float until=knightSpec.impacts[index]+(CurrentState==State.Telegraph?knightSpec.warning:0)-stateTime;
+            return until>0 && (!KnightExtended || until<=SpearCueLead);
+        }
         public float KnightDashBudget=>knightDashBudget;
         public Vector3 KnightSpearTarget(int i)=>knightSpearTargets[Mathf.Clamp(i,0,2)];
         public Vector3 KnightSpearOrigin(int i)=>arena.boss.position+Vector3.up*(i==1?2.8f:2.25f)+arena.boss.right*(i-1)*.85f;
@@ -15,6 +26,7 @@ namespace ArcaneArchive.Core
         void ResetKnightUpgrade()
         {
             if(!KnightExtended)return;
+            spearCuePlayed=false;
             knightDashContact=false;knightDashBudget=Mathf.Clamp(HorizontalDistance(knightOrigin,transform.position)-2.5f,0,knightDefinition.thrustTravel);
             knightMobilityChain=IsPursuit(knightMove)?knightMobilityChain+1:0;
             for(int i=0;i<3;i++){knightSpearTargets[i]=transform.position+Vector3.up*1.2f;knightSpearLocked[i]=false;}
@@ -29,6 +41,13 @@ namespace ArcaneArchive.Core
         void TickKnightSpearAim()
         {
             if(!KnightExtended || knightMove!=KnightMove.SealBolts)return;
+            if(!spearCuePlayed && KnightSpearVisible(0))
+            {
+                spearCuePlayed=true;
+                float span=knightSpec.impacts[knightSpec.impacts.Length-1]-knightSpec.impacts[0];
+                Feedback(knightSpec.hint,SpearCueLead+span+.35f);
+                PlaySound(definition.warningSound,.3f);
+            }
             float elapsed=CurrentState==State.Telegraph?stateTime:knightSpec.warning+stateTime;
             for(int i=0;i<3;i++)if(!knightSpearLocked[i])
             {

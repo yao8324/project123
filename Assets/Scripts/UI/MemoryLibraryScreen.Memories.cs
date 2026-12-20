@@ -48,7 +48,7 @@ namespace ArcaneArchive.UI
             if(seated)lastRead=0;
             if(locate) HighlightBook(volumes.Length-4);
             else if(guided) LeadTo(Stop.Terminal,false);
-            Announce(L("四本记忆之书已入藏 · 按 F 检索","Four memories shelved · F to search"));
+            Announce(spatial ? L("四本记忆之书已入藏 · 左主键查看书单","Four memories shelved · Left primary for books") : L("四本记忆之书已入藏 · 按 F 检索","Four memories shelved · F to search"));
         }
 
         void ReplayIntro()

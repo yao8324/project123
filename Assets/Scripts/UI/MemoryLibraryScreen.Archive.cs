@@ -358,8 +358,8 @@ namespace ArcaneArchive.UI
 
         private string VisitHint()
         {
-            if (spatial) return L("左摇杆移动    扳机交互    左主键书单    右次键返回",
-                "Left stick to move    Trigger to use    Left primary for list    Right secondary to go back");
+            if (spatial) return L("左摇杆移动    右扳机交互    左主键书单    右次键返回",
+                "Left stick to move    Right trigger to use    Left primary for list    Right secondary to go back");
             if (Registering) return L("前往登记桌 · G 开关导览 · Esc 菜单", "Go to registration · G Guide on/off · Esc Menu");
             if (highlightedBook < 0 && Time.unscaledTime < summaryUntil)
                 return (practice ? L("扩建演示    ·    ", "Demo  ·  ") : "") + CollectionSummary + L("     ·     WASD 移动    鼠标环视", "   ·   WASD move    Mouse look");

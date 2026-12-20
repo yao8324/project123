@@ -65,7 +65,7 @@ namespace ArcaneArchive.Visuals
             else {if(bladeTrail)Destroy(bladeTrail.gameObject);if(bladeCore)Destroy(bladeCore.gameObject);}
             if(readyBlades!=null)for(int i=0;i<readyBlades.Length;i++)if(readyBlades[i])
             {
-                bool show=owner.KnightCurrentMove==KnightMove.SealBolts && (owner.CurrentState==BossEncounter.State.Telegraph || owner.CurrentState==BossEncounter.State.Attack && owner.AttackElapsed<(i<owner.KnightCurrentSpec.impacts.Length?owner.KnightCurrentSpec.impacts[i]:0));
+                bool show=owner.KnightSpearVisible(i);
                 show|=owner.KnightCurrentMove==KnightMove.BlinkBarrage && (owner.CurrentState==BossEncounter.State.Telegraph || owner.CurrentState==BossEncounter.State.Attack && owner.AttackElapsed<owner.KnightCurrentSpec.impacts[0]);
                 readyBlades[i].SetActive(show);if(show){readyBlades[i].transform.localPosition=readyPositions[i];readyBlades[i].transform.localRotation=readyRotations[i];readyBlades[i].transform.localScale=Vector3.one*(.85f+Mathf.Sin(clock*3+i)*.025f);
                     if(owner.KnightExtended&&owner.KnightCurrentMove==KnightMove.SealBolts){readyBlades[i].transform.position=owner.KnightSpearOrigin(i);readyBlades[i].transform.rotation=Quaternion.LookRotation((owner.KnightSpearTarget(i)-owner.KnightSpearOrigin(i)).normalized);}}

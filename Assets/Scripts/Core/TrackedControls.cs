@@ -10,7 +10,7 @@ namespace ArcaneArchive.Core
     {
         public Ray Pointer;
         public Vector2 Move, Navigate;
-        public bool Select, Back, Recenter, List, Strike, Guard;
+        public bool Select, Back, Recenter, List, Strike, Guard, Jump, Dash;
         public int Skill; // 0 at rest, 1..4 for the four existing skill slots.
     }
 
@@ -33,6 +33,8 @@ namespace ArcaneArchive.Core
         internal static bool Cancelled => Current && current.Back && !previous.Back;
         internal static bool Centered => Current && current.Recenter && !previous.Recenter;
         internal static bool ListPressed => Current && current.List && !previous.List;
+        internal static bool JumpPressed => Current && current.Jump && !previous.Jump;
+        internal static bool DashPressed => Current && current.Dash && !previous.Dash;
         internal static bool AttackHeld => Current && current.Strike;
         internal static bool GuardHeld => Current && current.Guard;
         internal static bool GuardStarted => GuardHeld && !previous.Guard;
@@ -56,12 +58,14 @@ namespace ArcaneArchive.Core
         {
             if (!Active || !view) return default;
             if (lastFrame == Time.frameCount) return current;
+            PcVrSession.Track(view);
             bool startup = lastFrame != Time.frameCount - 1;
             lastFrame = Time.frameCount;
             previous = current;
             current = ReadControls != null ? ReadControls(view) : DeviceControls(view.transform);
             if (current.Pointer.direction.sqrMagnitude < .001f)
                 current.Pointer = new Ray(view.transform.position,view.transform.forward);
+            TrackedAimGuide.Aim(view,current.Pointer,current.Select);
             if (startup)
             {
                 previous = current;
@@ -85,7 +89,7 @@ namespace ArcaneArchive.Core
             return hand.TryGetFeatureValue(axis, out float pressure) && pressure > (held ? .35f : .7f);
         }
 
-        static bool HeadPose(InputDevice head, out Vector3 point, out Quaternion rotation)
+        internal static bool HeadPose(InputDevice head, out Vector3 point, out Quaternion rotation)
         {
             // Use a matched pair of poses when the runtime doesn't report a separate centre eye.
             if (head.TryGetFeatureValue(CommonUsages.centerEyePosition, out point) &&
@@ -104,6 +108,8 @@ namespace ArcaneArchive.Core
             {
                 left.TryGetFeatureValue(CommonUsages.primary2DAxis, out input.Move);
                 left.TryGetFeatureValue(CommonUsages.primaryButton, out input.List);
+                left.TryGetFeatureValue(CommonUsages.secondaryButton, out input.Jump);
+                left.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out input.Dash);
                 input.Strike = Pressed(left, CommonUsages.triggerButton, CommonUsages.trigger, current.Strike);
             }
             if (!right.isValid) return input;
@@ -132,6 +138,10 @@ namespace ArcaneArchive.Core
                 && right.TryGetFeatureValue(CommonUsages.deviceRotation, out var rotation))
             {
                 var toWorld = eye.rotation * Quaternion.Inverse(facing);
+                // Prefer the OpenXR aim pose. Older devices expose only the grip.
+                if (right.TryGetFeatureValue(new InputFeatureUsage<Vector3>("PointerPosition"),out var aim) &&
+                    right.TryGetFeatureValue(new InputFeatureUsage<Quaternion>("PointerRotation"),out var turn) &&
+                    Quaternion.Dot(turn,turn)>.5f) { point=aim; rotation=turn; }
                 input.Pointer = new Ray(eye.position + toWorld * (point-origin), toWorld * rotation * Vector3.forward);
             }
             return input;

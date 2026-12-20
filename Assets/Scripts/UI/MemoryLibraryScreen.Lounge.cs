@@ -36,7 +36,7 @@ namespace ArcaneArchive.UI
             seatYaw = Mathf.Clamp(seatYaw+delta.x*.092f,-102,102);
             seatPitch = Mathf.Clamp(seatPitch-delta.y*.092f,-55,62);
             if(!ArcaneArchive.Core.TrackedView.Active)view.transform.rotation = benchFacing * Quaternion.Euler(seatPitch,seatYaw,0);
-            if (spatial) SetPrompt(L("扳机阅读    左主键书单    右次键起身", "Trigger to read    Left primary for list    Right secondary to stand"));
+            if (spatial) SetPrompt(L("右扳机阅读    左主键书单    右次键起身", "Right trigger to read    Left primary for list    Right secondary to stand"));
             else if (farewellDone)
                 SetPrompt(Time.unscaledTime < farewellRestUntil ? "" : L("左键续读    ·    Esc 起身", "Click to read    ·    Esc to stand"));
             else SetPrompt(lastRead < 0 ? L("阅读角     ·     B  书单      鼠标环视      Esc  起身", "Lounge   ·   B  List     Mouse  Look     Esc  Get up")

@@ -160,7 +160,8 @@ namespace ArcaneArchive.Player
             UpdateGroundState();
             HandleCursorLock();
             if(MovementInputAllowed && CursorIsLocked && Bindings && !Bindings.SuppressInputThisFrame &&
-                sprintAction.WasPressedThisFrame())Dash.TryStart(moveAction.ReadValue<Vector2>());
+                (sprintAction.WasPressedThisFrame() || ArcaneArchive.Core.TrackedView.DashPressed))
+                Dash.TryStart(ArcaneArchive.Core.TrackedView.DashPressed ? TrackedMovement() : moveAction.ReadValue<Vector2>());
             Dash.Tick(Time.unscaledDeltaTime);
             ApplyGravity();
 
@@ -292,7 +293,8 @@ namespace ArcaneArchive.Player
                 verticalVelocity = -2f;
             }
 
-            if (MovementInputAllowed && isOnGroundSurface && !jumpConsumed && jumpAction.WasPressedThisFrame())
+            if (MovementInputAllowed && isOnGroundSurface && !jumpConsumed &&
+                (jumpAction.WasPressedThisFrame() || ArcaneArchive.Core.TrackedView.JumpPressed))
             {
                 verticalVelocity = jumpSpeed;
                 jumpConsumed = true;

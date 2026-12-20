@@ -28,7 +28,7 @@ namespace ArcaneArchive.Interaction
             if(!player.GameplayInputEnabled || !player.CursorIsLocked || menu.IsOpen ||
                 !bindings || bindings.SuppressInputThisFrame) {ClearTarget();return;}
             var campaign=GetComponent<ArcaneArchive.Core.BookCampaign>();
-            if(campaign && campaign.FieldActive){if(bindings.InteractPressed && !ArcaneArchive.Visuals.WorldMergePurifier.ClaimsInteract)campaign.TryUseFieldStation();return;}
+            if(campaign && campaign.FieldActive){ ClearTarget(); return; }
             bool pressed=bindings.InteractPressed;
             if (menu.TryUseArchiveStoryProp(view,pressed) || menu.TryUseMemoryCircle(pressed))
             {
@@ -44,6 +44,7 @@ namespace ArcaneArchive.Interaction
             if (!sealStand && !candidate) sealStand = menu.NearbyCarriedShelf(view, distance);
             if (sealStand)
             {
+                if(TrackedView.Active && hitSomething)TrackedAimGuide.Target(view,hit.point,sealStand.IsPending);
                 CurrentTarget = null;
                 targetCollider = null;
                 menu.ShowPrompt(sealStand.IsPending
@@ -54,6 +55,7 @@ namespace ArcaneArchive.Interaction
             }
             if(candidate && candidate.Record)
             {
+                if(TrackedView.Active)TrackedAimGuide.Target(view,hit.point,true);
                 CurrentTarget=candidate;targetCollider=hit.collider;lastSeenAt=Time.unscaledTime;
             }
             else

@@ -244,7 +244,13 @@ namespace ArcaneArchive.Core
             knightWarning=new GameObject("Knight telegraph: "+move);knightWarning.transform.SetParent(arena.effectRoot,false);
             string hint=move==KnightMove.Heavenfall?"三道追身雷 · 逐次锁定，落雷前突进离圈":
                 move==KnightMove.LeapCleave?"跳劈可挡 · 落地后起跳越过金雷波":knightSpec.hint;
-            UpdateKnightWarning();Feedback(hint,knightSpec.warning+1);PlaySound(definition.warningSound,.3f);
+            UpdateKnightWarning();
+            if(KnightExtended && move==KnightMove.SealBolts)
+            {
+                Feedback("",0);
+                return; // TickKnightSpearAim signals the first lance once it is about to fire.
+            }
+            Feedback(hint,knightSpec.warning+1);PlaySound(definition.warningSound,.3f);
         }
         void ResolveKnightImpacts()
         {

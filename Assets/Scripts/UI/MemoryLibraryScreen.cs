@@ -180,7 +180,7 @@ namespace ArcaneArchive.UI
             if (spatial)
             {
                 if (seated || cleanShot) pointer.ClearPoint();
-                else pointer.DrawPoint(canSee ? hit.point : ray.GetPoint(1.5f),canSee && bookTargets.ContainsKey(hit.collider));
+                else pointer.DrawPoint(canSee ? hit.point : ray.GetPoint(1.5f),canSee && (bookTargets.ContainsKey(hit.collider) || hit.collider==lounge || hit.collider==terminal));
             }
             bool interact = player.Bindings.InteractAction.WasPressedThisFrame() || (spatial && TrackedView.Selected);
             if (mode == Mode.Visitor)

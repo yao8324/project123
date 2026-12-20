@@ -10,6 +10,7 @@ namespace ArcaneArchive.Visuals
         GameObject root;
         readonly List<LineRenderer> lines=new List<LineRenderer>();
         readonly List<float> widths=new List<float>();
+        readonly int[] spearRuneStart=new int[4];
         sealed class Tint { public Renderer renderer;public int slot;public Color color;public MaterialPropertyBlock original,working; }
         sealed class Echo { public GameObject root;public float born;public LineRenderer[] lines; }
         readonly List<Tint> tints=new List<Tint>();
@@ -28,13 +29,25 @@ namespace ArcaneArchive.Visuals
             bool changed=state!=owner.CurrentState||move!=owner.KnightCurrentMove||clock<lastClock;
             if(changed)
             {
-                ClearWindup();state=owner.CurrentState;move=owner.KnightCurrentMove;
+                // The second and third spears finish charging after the attack state starts.
+                bool continueSpears=move==KnightMove.SealBolts && owner.KnightCurrentMove==move &&
+                    state==BossEncounter.State.Telegraph && owner.CurrentState==BossEncounter.State.Attack;
+                if(!continueSpears)ClearWindup();
+                state=owner.CurrentState;move=owner.KnightCurrentMove;
                 if(state==BossEncounter.State.Telegraph){echoCount=0;Build();}
             }
             if(state==BossEncounter.State.Telegraph && !root)Build();
             if(root)
             {
-                float p=Mathf.Clamp01(owner.AttackElapsed/Mathf.Max(.01f,owner.KnightCurrentSpec.warning));
+                float p=state==BossEncounter.State.Attack?1:Mathf.Clamp01(owner.AttackElapsed/Mathf.Max(.01f,owner.KnightCurrentSpec.warning));
+                if(move==KnightMove.SealBolts)
+                {
+                    for(int i=0;i<3;i++)
+                    {
+                        bool visible=owner.KnightSpearVisible(i);
+                        for(int j=spearRuneStart[i];j<spearRuneStart[i+1];j++)lines[j].enabled=visible;
+                    }
+                }
                 float pulse=.85f+.15f*Mathf.Sin(clock*7);
                 for(int i=0;i<lines.Count;i++)if(lines[i]){lines[i].widthMultiplier=widths[i]*(.55f+.65f*p);lines[i].startColor=lines[i].endColor=new Color(1,1,1,(.45f+.55f*p)*pulse);}
                 if(move==KnightMove.LeapCleave || move==KnightMove.Heavenfall)TintArmor(p);
@@ -77,7 +90,13 @@ namespace ArcaneArchive.Visuals
                     for(int i=0;i<3;i++)Rune(new Vector3(0,1.35f,.8f+i*.65f),.18f+i*.06f,true);
                     Add("Committed lance charge",new[]{new Vector3(0,1.35f,.6f),new Vector3(0,1.35f,2.5f)},.055f);break;
                 case KnightMove.SealBolts:
-                    for(int i=0;i<3;i++)Rune(new Vector3((i-1)*.85f,i==1?2.8f:2.25f,.1f),.32f,true);break;
+                    for(int i=0;i<3;i++)
+                    {
+                        spearRuneStart[i]=lines.Count;
+                        Rune(new Vector3((i-1)*.85f,i==1?2.8f:2.25f,.1f),.32f,true);
+                    }
+                    spearRuneStart[3]=lines.Count;
+                    break;
                 case KnightMove.OrbitSweep:
                     Ring("Waist orbit seal",new Vector3(0,1.0f,0),1.15f,false,20,260);
                     Ring("Opposed orbit seal",new Vector3(0,1.28f,0),.95f,false,190,140);break;

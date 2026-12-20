@@ -15,7 +15,9 @@ namespace ArcaneArchive.Interaction
             {
                 if(!record)return "";
                 var bindings=FindFirstObjectByType<ArcaneArchive.Core.LibraryInputBindings>();
-                return T(record.title)+"\n["+(bindings?bindings.Display("Interact"):"E")+"] "+(record.opensTrial?T("查看封印试炼"):T("查看书籍介绍"));
+                var key=bindings?bindings.Display("Interact"):ArcaneArchive.Core.TrackedView.Active?
+                    ArcaneArchive.Core.LibraryLanguage.L("右扳机","Right trigger"):"E";
+                return T(record.title)+"\n["+key+"] "+(record.opensTrial?T("查看封印试炼"):T("查看书籍介绍"));
             }
         }
         public void Interact(PlayerInteractor interactor)

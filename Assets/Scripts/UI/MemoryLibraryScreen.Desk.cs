@@ -162,7 +162,8 @@ namespace ArcaneArchive.UI
         private bool Registering => registrationAvailable && books.Length == 0 && !personalRoute;
 
         bool directBridge;
-        Vector3 originalShelf;
+        Pose originalShelf;
+        Vector3 originalBookScale;
         string originalAddress;
         BoxCollider readingTable;
 
@@ -179,13 +180,11 @@ namespace ArcaneArchive.UI
                 directBridge=true;
                 guided=true;
                 var book=bookObjects[0].transform;
-                originalShelf=book.position;
+                originalShelf=new Pose(book.position,book.rotation);
+                originalBookScale=book.localScale;
                 originalAddress=addresses[0];
                 addresses[0]=L("阅读角","Reading corner");
-                var top=readingTable.bounds;
-                book.localScale*=.79f;
-                book.SetPositionAndRotation(new Vector3(top.center.x+.09f,top.max.y+book.localScale.z*.5f+.013f,top.center.z+.036f),
-                    Quaternion.Euler(90,-6,0));
+                PlaceLastPageOnStack(book);
                 pathInk.SetFloat("_FinalPage",1);
                 LeadTo(Stop.Lounge,false);
                 Announce(L("IRIS：还有最后一页，我想和你一起读完。","IRIS: One last page. I'd like to read it with you."));
@@ -406,7 +405,7 @@ namespace ArcaneArchive.UI
             {
                 if (seated) { LoungeInput(interact); return; }
                 bool near = Vector3.ProjectOnPlane(player.transform.position-lounge.bounds.center,Vector3.up).sqrMagnitude<4.84f;
-                SetPrompt(near ? spatial ? L("扳机 · 坐下阅读《纸桥》","Trigger · Sit and read Paper Bridge") : L("E / 左键 · 坐下阅读《纸桥》","E / Click · Sit and read Paper Bridge") :
+                SetPrompt(near ? spatial ? L("右扳机 · 坐下阅读《纸桥》","Right trigger · Sit and read Paper Bridge") : L("E / 左键 · 坐下阅读《纸桥》","E / Click · Sit and read Paper Bridge") :
                     L("跟随金色星尘前往红沙发", "Follow the golden trail to the red chair"));
                 if (interact && near) StartCoroutine(SitInLounge());
                 return;
@@ -419,13 +418,13 @@ namespace ArcaneArchive.UI
             if (keys?.xKey.wasPressedThisFrame==true && destination==Stop.Shelf)
             {
                 LeadTo(Stop.None,false);
-                Announce(L("已结束定位，按 F 找书或到电脑继续参观", "Route ended. Press F to find a book."));
+                Announce(spatial ? L("已结束定位 · 左主键打开书单","Route ended · Left primary for books") : L("已结束定位，按 F 找书或到电脑继续参观", "Route ended. Press F to find a book."));
             }
             if (keys?.fKey.wasPressedThisFrame==true) { ShowSearch(); return; }
             if (hit && bookTargets.TryGetValue(hit,out var i))
             {
                 Hover(i);
-                string action = spatial ? L("扳机打开", "Trigger to open") : L("左键打开", "Click to open");
+                string action = spatial ? L("右扳机打开", "Right trigger to open") : L("左键打开", "Click to open");
                 SetPrompt($"{action}  ·  {addresses[i]}  ·  {BookTitle(i)}");
                 if (interact) StartCoroutine(TakeBook(i));
                 return;
@@ -435,22 +434,22 @@ namespace ArcaneArchive.UI
             {
                 if (Registering)
                 {
-                    SetPrompt(spatial ? L("登记桌 · 扳机登记","Registration · Press the trigger") : L("登记桌 · 左键或 E 登记", "Registration desk · Click or press E"));
+                    SetPrompt(spatial ? L("登记桌 · 右扳机登记","Registration · Press the right trigger") : L("登记桌 · 左键或 E 登记", "Registration desk · Click or press E"));
                     if (interact) ShowVisitMenu();
                     return;
                 }
                 if (personalRoute)
                 {
-                    SetPrompt(spatial ? L("馆藏电脑 · 扳机管理个人馆藏","PC · Trigger to manage your files") : L("馆藏电脑 · 左键管理个人馆藏", "Library PC · Click to manage your files"));
+                    SetPrompt(spatial ? L("馆藏电脑 · 右扳机管理个人馆藏","PC · Right trigger to manage your files") : L("馆藏电脑 · 左键管理个人馆藏", "Library PC · Click to manage your files"));
                     if (interact) { personalRoute = false; ShowPersonalRegister(); }
                     return;
                 }
-                SetPrompt(spatial ? L("馆藏电脑 · 扳机添加或检索文件","PC · Trigger to add or find files") : L("馆藏电脑    /    左键使用     ·     添加文件与检索", "Library PC   /   Click to add or find files"));
+                SetPrompt(spatial ? L("馆藏电脑 · 右扳机添加或检索文件","PC · Right trigger to add or find files") : L("馆藏电脑    /    左键使用     ·     添加文件与检索", "Library PC   /   Click to add or find files"));
                 if (interact) { if (books.Length == 0) ShowVisitMenu(); else ShowTerminal(); }
             }
             else if (hit && hit==lounge)
             {
-                SetPrompt(spatial ? L("阅读角    /    扳机坐下", "Lounge   /   Trigger to sit")
+                SetPrompt(spatial ? L("阅读角    /    右扳机坐下", "Lounge   /   Right trigger to sit")
                     : L("阅读角    /    左键坐下     ·     E  入座", "Lounge   /   Click or press E to sit"));
                 if (interact) StartCoroutine(SitInLounge());
             }

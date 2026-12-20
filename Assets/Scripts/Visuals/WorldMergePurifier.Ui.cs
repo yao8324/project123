@@ -184,7 +184,7 @@ namespace ArcaneArchive.Visuals
             backpackRows.sizeDelta = new Vector2(700, 320);
 
             MakeText(frame.transform, "Backpack hint",
-                TrackedView.Active ? WorldMergePurifyConfig.Pick("用扳机选中碎片。关闭背包，靠近对应书架，瞄准后扣动扳机净化。","Select a shard with the trigger. Close the backpack, approach its shelf, aim and press the trigger.") : WorldMergePurifyConfig.Pick("点击碎片设为「已选」。关闭后靠近对应书架并瞄准，按 E 净化。", "Click a shard to select it. Close this panel, aim at the matching shelf and press E to purify."),
+                TrackedView.Active ? WorldMergePurifyConfig.Pick("用右扳机选中碎片。关闭背包，靠近对应书架，瞄准后扣动右扳机净化。","Select a shard with the right trigger. Close the backpack, approach its shelf, aim and press the right trigger.") : WorldMergePurifyConfig.Pick("点击碎片设为「已选」。关闭后靠近对应书架并瞄准，按 E 净化。", "Click a shard to select it. Close this panel, aim at the matching shelf and press E to purify."),
                 17, Muted, false, TextAlignmentOptions.Top, new Vector2(0, -180), new Vector2(700, 60));
             MakeButton(frame.transform, "Backpack close", TrackedView.Active ? WorldMergePurifyConfig.Pick("关闭","Close") : WorldMergePurifyConfig.Pick("关闭  Tab", "Close  Tab"), new Vector2(0, -238), new Vector2(220, 42),
                 new Color(0.2f, 0.17f, 0.14f, 1f), new Color(0.3f, 0.25f, 0.19f, 1f), Paper, false, () => CloseBackpack());
@@ -462,7 +462,6 @@ namespace ArcaneArchive.Visuals
             camGo.transform.localPosition = new Vector3(0f, 0f, -InspectDistance);
             camGo.transform.localRotation = Quaternion.identity;
             inspectCam = camGo.AddComponent<Camera>();
-            inspectCam.stereoTargetEye = StereoTargetEyeMask.None;
             inspectCam.GetUniversalAdditionalCameraData().allowXRRendering=false;
             inspectCam.clearFlags = CameraClearFlags.SolidColor;
             inspectCam.backgroundColor = new Color(0.03f, 0.037f, 0.07f, 1f);

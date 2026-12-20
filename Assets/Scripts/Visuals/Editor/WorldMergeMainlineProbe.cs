@@ -764,6 +764,14 @@ namespace ArcaneArchive.Visuals.Editor
             var visitorScreen = Object.FindFirstObjectByType<MemoryLibraryScreen>();
             object Field(string id)=>typeof(MemoryLibraryScreen).GetField(id,Private).GetValue(visitorScreen);
             Check((bool)Field("directBridge"),"First visit leads straight to the reading corner");
+            var lastPage=((List<GameObject>)Field("bookObjects"))[0].GetComponent<Collider>().bounds;
+            var tableFrame=((Collider)Field("readingTable")).transform.parent;
+            var stackTop=tableFrame.TransformPoint(new Vector3(2.28f,.7052f,-3.46f));
+            var cupRim=tableFrame.TransformPoint(new Vector3(2.555f,.736f,-3.515f));
+            Check(lastPage.min.y>=stackTop.y && lastPage.min.y-stackTop.y<.003f &&
+                  Vector3.ProjectOnPlane(lastPage.center-stackTop,Vector3.up).magnitude<.005f &&
+                  lastPage.SqrDistance(cupRim)>.079f*.079f,
+                  "Paper Bridge rests on the book stack and clears the cup");
             var seat=((Collider)Field("lounge")).bounds.center;
             var table=((Collider)Field("readingTable")).bounds.center;
             var feet=seat+new Vector3(-1.15f,0,1.39f);feet.y=.08f;

@@ -7,6 +7,22 @@ namespace ArcaneArchive.UI
         // The imported table, stack and lamp are a single authored arrangement.
         // Keep the steam emitter tied to the top of the porcelain, not the collider.
         static readonly Vector3 Saucer = new(2.555f,.599f,-3.515f);
+        const int StackCount = 3;
+        const float StackCoverWidth = .198f;
+        static Vector3 StackCenter(int index) => new(2.28f,.617f+index*.035f,-3.46f);
+        static Quaternion StackRotation(int index) => Quaternion.AngleAxis(-12*index,Vector3.up);
+
+        void PlaceLastPageOnStack(Transform book)
+        {
+            // The table collider ends below the three decorative books in the archive model.
+            var room = readingTable.transform.parent;
+            int top = StackCount-1;
+            book.localScale *= StackCoverWidth/book.localScale.x;
+            // Allow for the top board and its raised clock, then rest the back cover on it.
+            var center = StackCenter(top) + Vector3.up*(.019f + book.localScale.z*.5f);
+            var facing = StackRotation(top)*Quaternion.Euler(90,-90,0);
+            book.SetPositionAndRotation(room.TransformPoint(center),room.rotation*facing);
+        }
 
         static void DressReadingCorner(Craft b)
         {
@@ -28,17 +44,17 @@ namespace ArcaneArchive.UI
 
             // Jackets wrap the three plain page blocks already in the FBX.
             // No titles, colliders or registration slots on these decorative books.
-            for (int i=0; i<3; i++)
+            for (int i=0; i<StackCount; i++)
             {
-                var c = new Vector3(2.28f,.617f+i*.035f,-3.46f);
-                var q = Quaternion.AngleAxis(-12*i,Vector3.up);
+                var c = StackCenter(i);
+                var q = StackRotation(i);
                 var cover = i switch { 0 => Morocco, 1 => new Color(.39f,.058f,.042f), _ => new Color(.83f,.685f,.454f) };
                 var ink = i==2 ? Morocco : Foil;
                 void Box(float x,float y,float z,float w,float h,float d,Color tint)
                     => b.Beam(c+q*new Vector3(x,y,z),new Vector3(w,h,d),tint,q);
                 // Split shared colour interfaces between volumes to prevent z-fighting.
-                Box(0,.016f,0,.278f,.003f,.198f,cover);
-                Box(0,-.0155f,0,.278f,.0036f,.198f,cover);
+                Box(0,.016f,0,.278f,.003f,StackCoverWidth,cover);
+                Box(0,-.0155f,0,.278f,.0036f,StackCoverWidth,cover);
                 Box(0,0,.096f,.276f,.031f,.007f,cover);
                 foreach (float x in new[] {-.111f,-.102f,.102f,.111f})
                     Box(x,0,.0997f,.003f,.028f,.001f,ink);

@@ -84,6 +84,12 @@ namespace ArcaneArchive.Visuals
             if(instance && instance.page)instance.foley.PlayOneShot(instance.page,.24f);
         }
 
+        float StepVolume(bool sprinting)
+        {
+            float volume=sprinting?.37f:.21f;
+            return scene==MemoryLibraryFlow.Visitor ? volume*.35f : volume;
+        }
+
         static void Fade(AudioSource source,float target,float rate)
         {
             if(target>0 && source.clip && !source.isPlaying)source.Play();
@@ -152,7 +158,7 @@ namespace ArcaneArchive.Visuals
                 {
                     stride=0;
                     var clip=steps[step++%steps.Length];
-                    if(clip)foley.PlayOneShot(clip,feet.IsSprinting?.37f:.21f);
+                    if(clip)foley.PlayOneShot(clip,StepVolume(feet.IsSprinting));
                 }
             }
             else stride=0;

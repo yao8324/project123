@@ -45,9 +45,10 @@ namespace ArcaneArchive.UI
             message.enableAutoSizing = true;
             message.fontSizeMin = 14;
             message.fontSizeMax = 21;
-            narrativeBackdrop=Box("Knight narrative backdrop",new Vector2(.5f,0),new Vector2(0,207),new Vector2(1040,64),BookPanelStyle.Surface);
+            bool firstBattle=owner is ArcaneArchive.Soulbinder.SoulbinderLevel;
+            narrativeBackdrop=Box("Combat narrative backdrop",new Vector2(.5f,0),new Vector2(0,207),new Vector2(firstBattle?560:1040,firstBattle?72:64),BookPanelStyle.Surface);
             BookPanelStyle.Attach(narrativeBackdrop.transform, BookPanelSize.Medium);
-            narrative=Text("",new Vector2(.5f,0),new Vector2(0,207),new Vector2(1000,60),19,Paper);
+            narrative=Text("",new Vector2(.5f,0),new Vector2(0,207),new Vector2(firstBattle?540:1000,60),firstBattle?18:19,Paper);
             staminaFill=Bar(new Vector2(0,0),new Vector2(154,39),new Vector2(230,9),new Color(.36f,.67f,.50f));
             staminaText=Text("",new Vector2(0,0),new Vector2(154,62),new Vector2(300,28),17,Paper);
             skillBadges=new SkillCooldownBadge[4];
@@ -95,7 +96,7 @@ namespace ArcaneArchive.UI
             narrative.rectTransform.sizeDelta=new Vector2(638,60);
             narrative.enableAutoSizing=true;
             narrative.fontSizeMin=14;
-            narrative.fontSizeMax=19;
+            narrative.fontSizeMax=narrative.fontSize;
             life.fontSize=staminaText.fontSize=21;
             staminaStatus.fontSize=16;
             instruction.fontSize=19;
@@ -114,7 +115,7 @@ namespace ArcaneArchive.UI
             bossName.text = T(encounter.DisplayName);
             bossFill.fillAmount = encounter.BossHealth / encounter.MaxBossHealth;
             playerFill.fillAmount = combat.Health / encounter.Definition.playerHealth;
-            staminaStatus.text=melee && melee.Exhausted?T("体力耗尽  ")+melee.ExhaustionRemaining.ToString("F1")+"s":combat.GuardBroken?T("破防  ")+combat.GuardBreakRemaining.ToString("F1")+"s":combat.GuardNeedsRelease?T("松开防御键 · 重新格挡"):combat.Guarding?T("格挡中 · 攻防共用体力"):T("突进 / 攻击 / 防御共用体力");
+            staminaStatus.text=melee && melee.Exhausted?T("体力耗尽  ")+melee.ExhaustionRemaining.ToString("F1")+"s":combat.GuardBroken?T("破防  ")+combat.GuardBreakRemaining.ToString("F1")+"s":combat.GuardNeedsRelease?T("松开防御键 · 重新格挡"):combat.Guarding?T("格挡中 · 持续消耗体力"):T("技能只需冷却，不消耗体力");
             life.text = T("生命  ") + Mathf.CeilToInt(combat.Health) + " / " + encounter.Definition.playerHealth;
             var b = GetComponent<LibraryInputBindings>();
             string absorb = b ? b.Display("Absorb") : T("右键");
@@ -132,10 +133,11 @@ namespace ArcaneArchive.UI
                 for(int i=0;i<4;i++)
                 {
                     var skill=melee.loadout.skills[i];float cooldown=melee.Cooldown(i);
-                    skillBadges[i].Refresh(cooldown,skill.cooldown,!melee.Exhausted && melee.Stamina>=skill.stamina,encounter.BattleTime);
+                    skillBadges[i].Refresh(cooldown,skill.cooldown,encounter.BattleTime);
                 }
             }
-            narrative.text=T(encounter.CombatNarrative) ?? "";
+            string caption=encounter.CombatNarrative;
+            narrative.text=encounter is BossEncounter ? T(caption) ?? "" : caption;
             bool hasNarrative=!string.IsNullOrEmpty(narrative.text);
             narrative.gameObject.SetActive(hasNarrative);narrativeBackdrop.gameObject.SetActive(hasNarrative);
             message.text = T(encounter.Message) ?? "";

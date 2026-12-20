@@ -18,12 +18,14 @@ namespace ArcaneArchive.Visuals.Editor
         const string Menu = "Arcane Archive/跟踪交互预览/";
         const string Visitor = Menu + "白馆";
         const string Story = Menu + "主线";
+        const string Hardware = "Arcane Archive/PC VR 真机测试/";
         const string Session = "SixthChime.TrackedPreview";
         const string PreviousScene = Session + ".PreviousScene";
 
         static TrackedPreview() => EditorApplication.playModeStateChanged += OnPlayMode;
 
         [MenuItem(Visitor, true), MenuItem(Story, true)]
+        [MenuItem(Hardware+"白馆",true), MenuItem(Hardware+"主线",true)]
         static bool CanStart() => !EditorApplication.isPlayingOrWillChangePlaymode &&
             !EditorApplication.isCompiling && !EditorUtility.scriptCompilationFailed &&
             !LibraryDataPaths.IsTest && !TrackedView.Active && TrackedView.ReadControls == null;
@@ -34,7 +36,13 @@ namespace ArcaneArchive.Visuals.Editor
         [MenuItem(Story)]
         static void OpenStory() => Start(MemoryLibraryFlow.Menu);
 
-        static void Start(string scene)
+        [MenuItem(Hardware+"白馆")]
+        static void DeviceVisit() => Start(MemoryLibraryFlow.Visitor,true);
+
+        [MenuItem(Hardware+"主线")]
+        static void DeviceStory() => Start(MemoryLibraryFlow.Menu,true);
+
+        static void Start(string scene,bool hardware=false)
         {
             if (!CanStart()) return;
             var entry = AssetDatabase.LoadAssetAtPath<SceneAsset>($"Assets/CloudMemoryLibrary/Scenes/{scene}.unity");
@@ -49,6 +57,7 @@ namespace ArcaneArchive.Visuals.Editor
             {
                 Environment.SetEnvironmentVariable(LibraryDataPaths.TestRootVariable, path);
                 LibraryDataPaths.RequireIsolatedTestRoot();
+                SessionState.SetBool("SixthChime.PcVr",hardware);
                 EditorSceneManager.playModeStartScene = entry;
                 EditorApplication.EnterPlaymode();
             }
@@ -64,7 +73,7 @@ namespace ArcaneArchive.Visuals.Editor
             var path = SessionState.GetString(Session, "");
             if (path.Length == 0) return;
             if (state == PlayModeStateChange.EnteredEditMode) Restore(path);
-            if (state != PlayModeStateChange.EnteredPlayMode || TrackedView.Active) return;
+            if (state != PlayModeStateChange.EnteredPlayMode || TrackedView.Active || SessionState.GetBool("SixthChime.PcVr",false)) return;
             TrackedView.ReadControls = Read;
             TrackedView.UseTracking = true;
             Debug.Log("跟踪交互预览 · 鼠标指向，中键或 V 选择，J/L 左右看，U/O 上下看，Y 重新居中，方向键翻页或滚动，N 返回。使用独立测试存档。");
@@ -81,6 +90,7 @@ namespace ArcaneArchive.Visuals.Editor
                 Environment.SetEnvironmentVariable(LibraryDataPaths.TestRootVariable, null);
             var previous = SessionState.GetString(PreviousScene, "");
             EditorSceneManager.playModeStartScene = previous.Length == 0 ? null : AssetDatabase.LoadAssetAtPath<SceneAsset>(previous);
+            SessionState.EraseBool("SixthChime.PcVr");
             SessionState.EraseString(PreviousScene);
             SessionState.EraseString(Session);
         }

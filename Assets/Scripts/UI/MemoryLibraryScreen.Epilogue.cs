@@ -147,7 +147,7 @@ namespace ArcaneArchive.UI
                 newWingAwaiting = false;
                 destination = beforeWing;
                 nextRoute = 0;
-                Announce(L("试试按 F 搜索「摇篮曲」。", "Press F and try searching for ‘lullaby’."));
+                Announce(spatial ? L("左主键打开书单，找找「摇篮曲」。","Open the book list with left primary and look for ‘lullaby’.") : L("试试按 F 搜索「摇篮曲」。", "Press F and try searching for ‘lullaby’."));
             }
         }
     }

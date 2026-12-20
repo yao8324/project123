@@ -9,7 +9,8 @@ namespace ArcaneArchive.Player
     public sealed class PlayerDash : MonoBehaviour
     {
         public const float Distance = 4.8f, Duration = .24f, Cost = 20f, Cooldown = .85f;
-        public const float PerfectWindow = .22f, SlowDuration = .75f, SlowHold = .45f;
+        public const float PerfectWindow = .38f, SlowDuration = 1.5f, SlowHold = 1.15f;
+        const float MinimumDodgeDistance = .35f;
         public const float WorldSlowScale = .05f, RewardProtection = .30f;
         FirstPersonController player;
         CharacterController capsule;
@@ -45,7 +46,7 @@ namespace ArcaneArchive.Player
         public bool CanCheckPerfect => eligible && !rewarded && age > 0 && age <= PerfectWindow &&
             player && player.GameplayInputEnabled && !player.SimulationPaused &&
             (!combat || (!combat.Guarding && !combat.Absorbing && !combat.GuardBroken)) &&
-            (Vector3.ProjectOnPlane(transform.position - StartPosition, Vector3.up).sqrMagnitude >= .36f);
+            (Vector3.ProjectOnPlane(transform.position - StartPosition, Vector3.up).sqrMagnitude >= MinimumDodgeDistance * MinimumDodgeDistance);
 
         public void Initialize(FirstPersonController owner, CharacterController controller)
         { player = owner; capsule = controller; }

@@ -109,13 +109,13 @@ namespace ArcaneArchive.UI
             nextSoulHint=Time.unscaledTime+.16f;
             var model=soulbinder.Model;
             string L(string zh,string en)=>LibraryLanguage.L(zh,en);
-            string Seal(int i)=>model.Anchors[i] ? ((int)model.AnchorHealth[i]).ToString() : L("已关闭","closed");
+            string Crystal(int i)=>model.Anchors[i] ? ((int)model.AnchorHealth[i]).ToString() : L("已碎","broken");
             soulHint.text=model.Phase==EncounterPhase.Won
                 ? soulbinder.AtConsole ? L("右扳机 · 处理灵魂契约","Right trigger · Open the console") :
                     L("跟随光线前往北侧控制台","Follow the trail to the north console")
                 : model.Channel ? T("打断进度 ")+(int)model.InterruptProgress+" / 180"
                 : model.Cast==Invocation.Casting ? T("群体召唤")
-                : L("西印 ","West ")+Seal(0)+L("     东印 ","     East ")+Seal(1)+L("     北印 ","     North ")+Seal(2)
+                : L("西侧水晶 ","West crystal ")+Crystal(0)+L("    东侧水晶 ","    East ")+Crystal(1)+L("    北侧水晶 ","    North ")+Crystal(2)
                     +"      "+T("军团 ")+model.Occupied+" / 5";
         }
     }

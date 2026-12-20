@@ -63,6 +63,7 @@ namespace ArcaneArchive.Visuals
                 glyphs[i] = Trace(tile.transform, .025f);
             }
 
+            BuildDial();
             crack = Trace(transform, .042f);
             crack.positionCount = Seam.Length;
             crack.SetPositions(Seam);
@@ -79,6 +80,7 @@ namespace ArcaneArchive.Visuals
             float opening = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,.65f,time));
             float fracture = repair ? 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.48f, .88f, time)) : opening;
             AnimateVault(time,fracture);
+            Pulse(time);
             for (int i = 0; i < segments.Length; i++)
             {
                 float angle = (22.5f + i * 45) * Mathf.Deg2Rad;
@@ -107,7 +109,7 @@ namespace ArcaneArchive.Visuals
             for (int i = 0; i < repairers.Length; i++)
             {
                 float side = i == 0 ? -1 : 1;
-                float sweep = Mathf.PingPong(time * 5 + i * .4f, 1);
+                float sweep = Mathf.SmoothStep(0,1,Mathf.PingPong(time * 5 + i * .4f, 1));
                 var shoulder=new Vector3(side*.72f,-.88f,.43f);
                 var tip=new Vector3(side*Mathf.Lerp(.72f,.54f,sweep),Mathf.Lerp(-.86f,-.58f,sweep),.10f);
                 if (time > .89f) tip = Vector3.Lerp(tip, shoulder + Vector3.down * .23f, Mathf.InverseLerp(.89f, 1, time));
@@ -201,6 +203,8 @@ namespace ArcaneArchive.Visuals
             Destroy(fractureLight);
             foreach(var mesh in coreMeshes)if(mesh)Destroy(mesh);
             if(vaultMaterial)Destroy(vaultMaterial);
+            foreach(var mesh in inlays)if(mesh)Destroy(mesh);
+            if(gilt)Destroy(gilt);
         }
     }
 }

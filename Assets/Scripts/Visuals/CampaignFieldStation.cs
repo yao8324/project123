@@ -7,6 +7,14 @@ namespace ArcaneArchive.Visuals
         Material stone, beacon;
         Mesh desk;
         Transform signal;
+        Material bezel;
+        bool ready;
+        public void SetReady(bool available)
+        {
+            if(!signal || available==ready)return;
+            ready=available;
+            beacon.color=available?new Color(1,.77f,.31f):new Color(.37f,.81f,.77f);
+        }
         readonly System.Collections.Generic.List<StationPortrait> characters = new System.Collections.Generic.List<StationPortrait>();
 
         public void PlaceCharacter(string label, GameObject prefab, Vector3 approach, float lateral, bool lantern)
@@ -77,8 +85,25 @@ namespace ArcaneArchive.Visuals
                 Part("Stepped collar",PrimitiveType.Cube,new Vector3(0,y,0),new Vector3(.45f,.056f,.42f),stone);
             Part("Recessed lip",PrimitiveType.Cube,new Vector3(0,.76f,0),new Vector3(.56f,.041f,.47f),stone);
             Part("Station plate",PrimitiveType.Cube,new Vector3(0,.80f,0),new Vector3(.62f,.10f,.52f),stone);
-            signal=Part(archive?"Maintenance volume":"Relay beacon",PrimitiveType.Cube,new Vector3(0,1.12f,0),
-                archive?new Vector3(.27f,.055f,.36f):Vector3.one*.17f,beacon);
+            signal=Part("Relay beacon",PrimitiveType.Cube,new Vector3(0,1.12f,0),Vector3.one*.17f,beacon);
+            bezel=new Material(Shader.Find("Universal Render Pipeline/Lit")){color=new Color(.59f,.38f,.16f)};
+            bezel.SetFloat("_Metallic",.52f);
+            bezel.SetFloat("_Smoothness",.61f);
+            // Brass ribs give the luminous cube a readable silhouette from every approach.
+            for(int axis=0;axis<3;axis++)
+            for(int i=-1;i<=1;i+=2)
+            for(int j=-1;j<=1;j+=2)
+            {
+                Vector3 size=Vector3.one*.085f, offset=Vector3.zero;
+                size[axis]=1.07f;
+                offset[(axis+1)%3]=i*.49f;
+                offset[(axis+2)%3]=j*.49f;
+                var rib=Part("Relay trim",PrimitiveType.Cube,offset,size,bezel);
+                rib.SetParent(signal,false);
+            }
+            Part("Socket",PrimitiveType.Cylinder,Vector3.up*.854f,new Vector3(.35f,.009f,.35f),bezel);
+            Part("Inner light",PrimitiveType.Cylinder,Vector3.up*.864f,new Vector3(.28f,.002f,.28f),beacon);
+            Part("Inlaid centre",PrimitiveType.Cylinder,Vector3.up*.868f,new Vector3(.246f,.003f,.246f),bezel);
         }
 
         Transform Part(string label,PrimitiveType type,Vector3 position,Vector3 size,Material material)
@@ -98,8 +123,12 @@ namespace ArcaneArchive.Visuals
         void Update()
         {
             float t=Time.unscaledTime;
-            if(signal) signal.localPosition=new Vector3(0,1.12f+Mathf.Sin(t*2.7f)*.055f,0);
-            if(signal) signal.localRotation=Quaternion.Euler(18,t*38,13);
+            if(signal)
+            {
+                float phase=ArcaneArchive.Core.WorldMergeSettings.ReducedMotion?0:t;
+                signal.localPosition=new Vector3(0,1.12f+Mathf.Sin(phase*2.7f)*.035f,0);
+                signal.localRotation=Quaternion.Euler(25,phase*38,24);
+            }
             if (characters.Count == 0) return;
             var viewer = Camera.main;
             foreach (var character in characters)
@@ -167,6 +196,7 @@ namespace ArcaneArchive.Visuals
             foreach (var character in characters) character.Release();
             if(stone)Destroy(stone);
             if(beacon)Destroy(beacon);
+            if(bezel)Destroy(bezel);
         }
     }
 }

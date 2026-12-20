@@ -267,7 +267,12 @@ namespace ArcaneArchive.Visuals
                 hoverShard = i;
             }
 
-            if (hoverShard >= 0) return;
+            if (hoverShard >= 0)
+            {
+                if (TrackedView.Active)
+                    TrackedAimGuide.Target(view,origin+forward*Vector3.Distance(origin,ShardBasePosition(hoverShard)),true);
+                return;
+            }
 
             float bestShelfAngle = 999f;
             Vector3 flatPlayer = new Vector3(player.transform.position.x, 0f, player.transform.position.z);
@@ -289,6 +294,12 @@ namespace ArcaneArchive.Visuals
             {
                 int shard = config.ShardIndexForShelf(hoverShelf);
                 hoverReady = shard >= 0 && WorldMergeProgress.IsSelected(shard);
+                if (TrackedView.Active)
+                {
+                    var shelf=config.shelves[hoverShelf];
+                    float depth=Vector3.Distance(origin,new Vector3(shelf.x,1.12f,shelf.z));
+                    TrackedAimGuide.Target(view,origin+forward*depth,hoverReady);
+                }
             }
         }
 
@@ -496,7 +507,9 @@ namespace ArcaneArchive.Visuals
             {
                 int selected = WorldMergeProgress.Selected;
                 if (selected < 0)
-                    ShowToast(WorldMergePurifyConfig.Pick("请先按 Tab 打开记忆背包，选中「" + shardName + "」", "Press Tab, open the backpack and select \"" + shardName + "\""));
+                    ShowToast(TrackedView.Active
+                        ? WorldMergePurifyConfig.Pick("左主键打开背包，用右扳机选中「"+shardName+"」","Left primary to open bag, right trigger to select "+shardName)
+                        : WorldMergePurifyConfig.Pick("请先按 Tab 打开记忆背包，选中「" + shardName + "」", "Press Tab, open the backpack and select \"" + shardName + "\""));
                 else
                     ShowToast(WorldMergePurifyConfig.Pick("选中的「" + config.ShardName(selected) + "」不匹配——需要「" + shardName + "」", "Selected \"" + config.ShardName(selected) + "\" does not match — needs \"" + shardName + "\""));
                 return;

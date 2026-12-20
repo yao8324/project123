@@ -41,7 +41,7 @@ namespace ArcaneArchive.UI
             {
                 var skill=data.skills[i];float y=-37-i*42;
                 var title=Label(parent,(i+1)+"  "+T(skill.title),new Vector2(42,y),new Vector2(222,34),19,paper);title.alignment=TextAlignmentOptions.Left;
-                var values=Label(parent,skill.damage+T(" 伤害   ")+skill.stamina+T(" 体力   ")+skill.cooldown+"s",new Vector2(275,y),new Vector2(236,34),16,new Color(.78f,.73f,.65f));values.alignment=TextAlignmentOptions.Right;
+                var values=Label(parent,skill.damage+T(" 伤害   ")+T("冷却")+" "+skill.cooldown+"s",new Vector2(275,y),new Vector2(236,34),16,new Color(.78f,.73f,.65f));values.alignment=TextAlignmentOptions.Right;
                 var line=Panel(parent,"SkillRule",new Vector2(155,y-19),new Vector2(480,1),new Color(brass.r,brass.g,brass.b,.22f));
                 line.GetComponent<Image>().raycastTarget=false;
             }

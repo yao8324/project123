@@ -41,28 +41,25 @@ namespace ArcaneArchive.UI
             titleLabel.enableAutoSizing=true;
             titleLabel.fontSizeMin=11;
             titleLabel.fontSizeMax=15;
-            Refresh(0,skill.cooldown,true,0);
+            Refresh(0,skill.cooldown,0);
         }
         static void Radial(Image image)
         {
             image.type=Image.Type.Filled;image.fillMethod=Image.FillMethod.Radial360;
             image.fillOrigin=(int)Image.Origin360.Top;image.fillClockwise=true;
         }
-        public void Refresh(float remaining,float duration,bool affordable,float clock)
+        public void Refresh(float remaining,float duration,float clock)
         {
             if(!initialized)return;
             Cooling=remaining>0;
             RecoveryFraction=Cooling?1-Mathf.Clamp01(remaining/Mathf.Max(.001f,duration)):1;
             colorIcon.fillAmount=RecoveryFraction;clockFill.fillAmount=RecoveryFraction;
             grayIcon.enabled=Cooling;
-            // Ready-but-unaffordable remains distinct from cooldown: no false countdown.
-            colorIcon.color=affordable || Cooling?Color.white:new Color(.58f,.58f,.58f,1);
-            clockFill.color=Cooling?accent:affordable?accent:new Color(.44f,.34f,.25f);
             clockHand.gameObject.SetActive(Cooling);clockHand.localRotation=Quaternion.Euler(0,0,-360*RecoveryFraction);
             remainingLabel.gameObject.SetActive(Cooling);numberShade.gameObject.SetActive(Cooling);
             remainingLabel.text=Cooling?(remaining>=1?Mathf.CeilToInt(remaining).ToString():(Mathf.Ceil(remaining*10)*.1f).ToString("0.0")):"";
-            statusLabel.text=Cooling?T("冷却"):affordable?T("就绪"):T("体力不足");
-            statusLabel.color=Cooling?new Color(.76f,.72f,.66f):affordable?accent:new Color(.94f,.59f,.36f);
+            statusLabel.text=Cooling?T("冷却"):T("就绪");
+            statusLabel.color=Cooling?new Color(.76f,.72f,.66f):accent;
             if(wasCooling && !Cooling)readyAt=clock;
             float pulse=Cooling?0:Mathf.Clamp01(1-(clock-readyAt)/.35f);
             flashRing.color=new Color(1,.81f,.39f,pulse*.88f);flashRing.rectTransform.localScale=Vector3.one*(1+(1-pulse)*.10f);

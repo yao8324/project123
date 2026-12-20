@@ -138,36 +138,19 @@ namespace ArcaneArchive.Visuals
 
         public void SampleCamera(float time,Camera camera)
         {
-            float t;
-            Vector3 from,to,focus;
-            if(time<.31f)
-            {
-                t=Mathf.SmoothStep(0,1,time/.31f);
-                from=new Vector3(-2.32f,-.91f,2.94f);
-                to=new Vector3(-1.47f,-.68f,2.50f);
-                focus=new Vector3(0,.025f,0);
-                camera.fieldOfView=52;
-            }
-            else if(time<.66f)
-            {
-                t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.31f,.66f,time));
-                from=new Vector3(.95f,-.63f,1.50f);
-                to=new Vector3(.49f,-.39f,1.46f);
-                focus=new Vector3(0,-.28f,0);
-                camera.fieldOfView=repair?49:57;
-            }
-            else
-            {
-                t=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.66f,1,time));
-                from=new Vector3(1.12f,-.84f,2.28f);
-                to=new Vector3(1.89f,-.68f,2.92f);
-                focus=new Vector3(0,-.13f,0);
-                camera.fieldOfView=51;
-            }
-            float shake=repair?0:Mathf.Sin(time*169f)*Mathf.Exp(-Mathf.Pow((time-.50f)*10f,2));
-            var position=transform.TransformPoint(Vector3.Lerp(from,to,t)+new Vector3(shake*.015f,shake*.013f,0));
-            var direction=transform.TransformPoint(focus)-position;
-            camera.transform.SetPositionAndRotation(position,Quaternion.LookRotation(direction)*Quaternion.Euler(0,0,shake*1.9f));
+            bool still=ArcaneArchive.Core.WorldMergeSettings.ReducedMotion;
+            float t=still?.5f:Mathf.SmoothStep(0,1,time);
+            float sweep=repair?1-t:t;
+            float approach=still?0:Mathf.Sin(Mathf.PI*t);
+            float impact=repair?.84f:.46f;
+            float shake=repair || !ArcaneArchive.Core.WorldMergeSettings.ShakeEnabled ? 0 :
+                Mathf.Sin(time*141)*Mathf.Exp(-Mathf.Pow((time-impact)*14,2));
+            camera.fieldOfView=50-2*approach;
+            var travel=new Vector3(Mathf.Lerp(-1.27f,1.02f,sweep)+shake*.009f,
+                -.42f+.55f*approach+shake*.006f,3.67f-1.04f*approach);
+            var focus=new Vector3(.09f*(sweep-.5f),-.1f+.14f*approach,0);
+            var position=transform.TransformPoint(travel);
+            camera.transform.SetPositionAndRotation(position,Quaternion.LookRotation(transform.TransformPoint(focus)-position));
         }
 
         static Mesh Extrude(string name,Vector3[] low,Vector3[] high,float depth)

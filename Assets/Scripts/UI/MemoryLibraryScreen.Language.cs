@@ -123,26 +123,80 @@ namespace ArcaneArchive.UI
 
         private void ShowStorySlots()
         {
-            OpenPanel(new Vector2(840, 590));
-            Label(card, "Story slots", L("存档", "Story Slots"), 0, 247, 720, 52, 32, Ink);
-            ActionButton(card, L("新故事", "New Story"), 275, 247, 150, 42, NewStory, Tone.Soft, Symbol.Right, 17);
-            var slots = StorySlots.All();
-            if(!string.IsNullOrEmpty(StorySlots.WriteError))Label(card,"Save error",StorySlots.SaveFailureMessage,0,196,715,32,17,WarmInk);
-            else if(StorySlots.UnreadableCount>0)Label(card,"Unreadable slots",L("部分旧档无法读取，原件保留。","Some slots cannot be read. Originals are retained."),0,196,715,32,17,WarmInk);
-            int pages = Mathf.Max(1, (slots.Count + 3) / 4);
-            storySlotPage = Mathf.Clamp(storySlotPage, 0, pages - 1);
-            for (int row = 0; row < 4 && storySlotPage * 4 + row < slots.Count; row++)
+            OpenPanel(new Vector2(736,590),true);
+            var wine = new Color32(96,43,49,255);
+            var vellum = new Color32(250,239,215,255);
+            var faded = new Color32(116,83,64,255);
+            var rule = new Color32(179,125,63,136);
+            float xOffset=Mathf.Clamp(canvas.rect.width*.5f-396,0,158);
+            var ledger = Area(card,"Register",new Vector2(xOffset,0),new Vector2(736,590));
+            Box(ledger,"Shadow",4,-9,760,609,new Color32(30,19,18,78),true,true);
+            Box(ledger,"Binding",0,-4,740,592,wine);
+            Box(ledger,"Edges",3,-3,727,583,new Color32(199,158,106,255));
+            Box(ledger,"Flyleaf",4,0,726,580,vellum);
+            Box(ledger,"Spine",-353,0,15,580,wine);
+            Box(ledger,"Tooling",-353,0,2,572,Brass);
+            foreach(int s in new[]{-1,1})
             {
-                var slot = slots[storySlotPage * 4 + row];
-                float y = 150 - row * 86;
-                Label(card, "Slot label", StorySlots.Clock(slot) + "  ·  " + StorySlots.Describe(slot), -100, y + 15, 520, 35, 20, Ink);
-                Label(card, "Slot created", slot.created, -100, y - 9, 520, 24, 14, Muted);
-                ActionButton(card, L("选中", "Select"), 275, y, 150, 46, () => { if(StorySlots.TrySelect(slot.id))ShowMainChoices();else ShowStorySlots(); }, Tone.Main, Symbol.Check, 18);
+                Box(ledger,"Margin",10+s*340,0,1,542,rule);
+                Rule(ledger,10,s*271,680,rule);
+                foreach(int edge in new[]{-330,350})
+                    Box(ledger,"Corner",edge,s*271,8,8,Brass).localRotation=Quaternion.Euler(0,0,45);
             }
-            if (slots.Count == 0) Label(card, "Empty slots", L("还没有故事存档。", "There are no story slots yet."), 0, 65, 710, 52, 22, Muted);
-            ActionButton(card, L("上一页", "Previous"), -250, -225, 175, 42, () => { if (storySlotPage > 0) storySlotPage--; ShowStorySlots(); }, Tone.Soft, Symbol.Left, 16);
-            ActionButton(card, L("下一页", "Next"), 250, -225, 175, 42, () => { if (storySlotPage + 1 < pages) storySlotPage++; ShowStorySlots(); }, Tone.Soft, Symbol.Right, 16);
-            ActionButton(card, L("返回", "Back"), 0, -225, 200, 42, ShowMainChoices, Tone.Soft, Symbol.Left, 17);
+            void Choice(string text, float x, float y, float width, Action action, bool seal=false, bool enabled=true)
+            {
+                var row=Area(ledger,text,new Vector2(x,y),new Vector2(width,46));
+                var fill=row.gameObject.AddComponent<Image>();
+                var button=row.gameObject.AddComponent<Button>();
+                button.targetGraphic=fill;
+                var colors=button.colors;
+                colors.normalColor=seal?wine:Color.clear;
+                colors.highlightedColor=colors.selectedColor=seal?new Color32(139,63,53,255):new Color32(187,130,49,42);
+                colors.pressedColor=seal?Sepia:rule;
+                colors.disabledColor=Color.clear;
+                button.colors=colors;
+                button.interactable=enabled;
+                button.onClick.AddListener(()=>action());
+                var word=Label(row,"Choice",text,0,0,width-6,40,19,seal?vellum:enabled?Sepia:new Color32(155,136,107,255),false,TextAlignmentOptions.Center);
+                word.raycastTarget=false;
+                word.font=LetterFace(IsEnglish,font);
+                SingleLine(word,14);
+                Rule(row,0,-19,width-(seal?10:48),enabled?Brass:rule);
+            }
+            var title=Label(ledger,"Story slots",L("故事存档","Story Slots"),-63,224,478,55,38,Sepia);
+            title.font=LetterFace(IsEnglish,font);
+            title.characterSpacing=3;
+            Choice(L("新故事","New Story"),254,224,142,NewStory);
+            Rule(ledger,10,188,632,Brass);
+            var slots=StorySlots.All();
+            var selected=StorySlots.Selected;
+            int pages=Mathf.Max(1,(slots.Count+3)/4);
+            storySlotPage=Mathf.Clamp(storySlotPage,0,pages-1);
+            if(!string.IsNullOrEmpty(StorySlots.WriteError))Label(ledger,"Save error",StorySlots.SaveFailureMessage,10,167,630,34,15,wine);
+            else if(StorySlots.UnreadableCount>0)Label(ledger,"Unreadable slots",L("部分旧档无法读取，原件保留。","Some slots cannot be read. Originals are retained."),10,167,630,30,15,wine);
+            else Label(ledger,"Folio",L("卷 页  ","F O L I O   ")+(storySlotPage+1).ToString("00")+"  /  "+pages.ToString("00"),10,167,630,26,13,faded,false,TextAlignmentOptions.MidlineRight);
+            for(int row=0;row<4;row++)
+            {
+                float y=111-row*81;
+                Rule(ledger,10,y-40,632,rule);
+                int index=storySlotPage*4+row;
+                if(index>=slots.Count)continue;
+                var slot=slots[index];
+                bool current=slot.id==selected?.id;
+                if(current)Box(ledger,"Bookmark",-318,y,5,58,wine);
+                var stamp=Box(ledger,"Stamp",-274,y,34,34,Brass);
+                stamp.localRotation=Quaternion.Euler(0,0,45);
+                Box(stamp,"Enamel",0,0,31,31,current?wine:vellum);
+                Label(ledger,"Number",(index+1).ToString("00"),-274,y,46,38,17,current?vellum:Sepia,false,TextAlignmentOptions.Center);
+                var heading=Label(ledger,"Slot label",StorySlots.Clock(slot)+"  ·  "+StorySlots.Describe(slot),-16,y+12,424,34,21,Sepia);
+                SingleLine(heading,15);
+                Label(ledger,"Slot created",slot.created,-16,y-14,424,23,15,faded);
+                Choice(L("选中","Select"),264,y,120,()=>{if(StorySlots.TrySelect(slot.id))ShowMainChoices();else ShowStorySlots();},true);
+            }
+            if(slots.Count==0)Label(ledger,"Empty slots",L("还没有故事存档。","There are no story slots yet."),10,112,600,40,20,faded,false,TextAlignmentOptions.Center);
+            Choice(L("上一页","Previous"),-208,-222,152,()=>{storySlotPage--; ShowStorySlots();},false,storySlotPage>0);
+            Choice(L("下一页","Next"),228,-222,152,()=>{storySlotPage++; ShowStorySlots();},false,storySlotPage+1<pages);
+            Choice(L("返回","Back"),10,-222,152,ShowMainChoices);
         }
 
         private void ShowLanguageSettings()
@@ -168,10 +222,18 @@ namespace ArcaneArchive.UI
             Label(card, "Quality", L("画质", "Quality"), 205, 80, 355, 32, 20, Muted);
             ActionButton(card, L("均衡", "Balanced"), 111, 34, 170, 48, () => { WorldMergeSettings.SetQuality("Balanced"); ShowLanguageSettings(); }, WorldMergeSettings.Quality == "Balanced" ? Tone.Main : Tone.Soft, Symbol.None, 18);
             ActionButton(card, L("高画质", "High"), 299, 34, 170, 48, () => { WorldMergeSettings.SetQuality("Ultra"); ShowLanguageSettings(); }, WorldMergeSettings.Quality == "Ultra" ? Tone.Main : Tone.Soft, Symbol.None, 18);
-            Label(card, "Sensitivity", L("鼠标灵敏度", "Mouse sensitivity"), 205, -18, 355, 32, 20, Muted);
-            ActionButton(card, "−", 65, -62, 70, 48, () => ChangeSensitivity(-.1f), Tone.Soft, Symbol.None, 22);
-            Label(card, "Sensitivity value", WorldMergeSettings.Sensitivity.ToString("F1") + "x", 205, -62, 160, 48, 24, Ink, true, TextAlignmentOptions.Center);
-            ActionButton(card, "+", 345, -62, 70, 48, () => ChangeSensitivity(.1f), Tone.Soft, Symbol.None, 22);
+            if(TrackedView.Active)
+            {
+                Label(card,"Ray",L("手柄射线","Controller ray"),205,-18,355,32,20,Muted);
+                Label(card,"Aim",L("指向目标，射线变金后扣右扳机","Aim until gold, then press right trigger"),205,-62,355,48,18,Ink);
+            }
+            else
+            {
+                Label(card, "Sensitivity", L("鼠标灵敏度", "Mouse sensitivity"), 205, -18, 355, 32, 20, Muted);
+                ActionButton(card, "−", 65, -62, 70, 48, () => ChangeSensitivity(-.1f), Tone.Soft, Symbol.None, 22);
+                Label(card, "Sensitivity value", WorldMergeSettings.Sensitivity.ToString("F1") + "x", 205, -62, 160, 48, 24, Ink, true, TextAlignmentOptions.Center);
+                ActionButton(card, "+", 345, -62, 70, 48, () => ChangeSensitivity(.1f), Tone.Soft, Symbol.None, 22);
+            }
             ActionButton(card, L("按键设置", "Controls"), -170, -145, 300, 46, ShowControlsSettings, Tone.Soft, Symbol.Settings, 19);
             ActionButton(card, L("镜头晃动", "Camera shake") + (WorldMergeSettings.ShakeEnabled ? L(" · 开", " · On") : L(" · 关", " · Off")), 170, -145, 300, 46,
                 ()=>{ WorldMergeSettings.ToggleShake(); ShowLanguageSettings(); }, Tone.Soft, Symbol.Settings, 19).interactable = !WorldMergeSettings.ReducedMotion;
@@ -204,7 +266,7 @@ namespace ArcaneArchive.UI
                 Label(card,"Control title",L("手柄操作","Controller guide"),0,242,710,52,30,Ink);
                 void Row(int i, string action, string control)
                 {
-                    float y = 176-i*48;
+                    float y = 176-i*43;
                     Label(card,"Action",action,-187,y,252,40,18,Teal,true);
                     Label(card,"Control",control,112,y,408,40,18,Ink);
                 }
@@ -216,6 +278,7 @@ namespace ArcaneArchive.UI
                 Row(5,L("返回与暂停","Back or pause"),L("右手次键，演出中可跳过","Right secondary, also skips films"));
                 Row(6,L("挥剑与格挡","Strike or guard"),L("左扳机挥剑，右握把举盾","Left trigger or right grip"));
                 Row(7,L("技能 1 至 4","Skills 1 to 4"),L("按住左握把，右摇杆上、右、下、左","Hold left grip, flick right stick ↑ → ↓ ←"));
+                Row(8,L("突进与跳跃","Dash or jump"),L("按下左摇杆突进，左次键跳跃","Click left stick or press left secondary"));
                 ActionButton(card,L("返回","Back"),0,-237,228,48,ShowLanguageSettings,Tone.Main,Symbol.Left,18);
                 return;
             }

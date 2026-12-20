@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 using ArcaneArchive.UI;
 using ArcaneArchive.Player;
 using ArcaneArchive.Visuals;
@@ -81,6 +82,9 @@ namespace ArcaneArchive.Core
         FirstPersonController player;
         CampaignFieldStation fieldStation;
         InputAction fieldInteract;
+        float interactionUntil=-1;
+        int stationOpenedFrame;
+        Vector3 StationFocus => FieldTarget+Vector3.up*(seekingWell?.32f:findingManual?.85f:1.12f);
         bool findingManual, seekingWell;
         public string StationName => seekingWell ? LibraryLanguage.L("井口", "Well") :
             findingManual ? LibraryLanguage.L("维护手册", "Manual") : LibraryLanguage.L("中继站", "Relay");
@@ -91,6 +95,23 @@ namespace ArcaneArchive.Core
         float cinematicElapsed;
         Transform cinematicCamera;
         SealRepairCinematic seal;
+        Camera sealProjector;
+        internal RenderTexture SealScreen { get; private set; }
+
+        void StartSealProjection()
+        {
+            // Isolate the travelling shot from the tracked eye. Only the cinema screen moves.
+            SealScreen=new RenderTexture(1280,720,24){ name="Seal projection" };
+            sealProjector=new GameObject("Seal projector",typeof(Camera)).GetComponent<Camera>();
+            sealProjector.GetUniversalAdditionalCameraData().allowXRRendering=false;
+            sealProjector.targetTexture=SealScreen;
+            sealProjector.depth=-10;
+            sealProjector.nearClipPlane=.1f;
+            sealProjector.farClipPlane=30;
+            sealProjector.clearFlags=CameraClearFlags.SolidColor;
+            sealProjector.backgroundColor=new Color(.045f,.05f,.084f);
+            seal.SampleCamera(0,sealProjector);
+        }
         Quaternion cameraRotation;
         float cameraFov;
         bool cinematicImpactPlayed;
@@ -155,35 +176,63 @@ namespace ArcaneArchive.Core
 
         void Update()
         {
-            if (!fieldStation || menu.IsOpen || !player.Bindings) return;
-            if (WorldMergePurifier.BlocksGameMenu) { menu.HideFieldObjective(); return; }
+            if (!fieldStation || menu.IsOpen || !player.Bindings) { interactionUntil=-1; return; }
+            if (WorldMergePurifier.BlocksGameMenu) { interactionUntil=-1; menu.HideFieldObjective(); return; }
+            if (TrackedView.Active) TrackedView.Sample(encounter.View);
+            if (!player.Bindings.SuppressInputThisFrame && player.Bindings.InteractPressed) QueueStationUse();
             bool reachable = CanReachFieldStation();
+            fieldStation.SetReady(reachable);
+            if (TrackedView.Active)
+                TrackedAimGuide.Station(encounter.View,transform.position,StationFocus,reachable);
+            if (reachable && Time.unscaledTime<=interactionUntil)
+            {
+                interactionUntil=-1;
+                TryUseFieldStation();
+                return;
+            }
             string key=player.Bindings.Display("Interact");
             string action=seekingWell ? LibraryLanguage.L("进入井底","Enter the well") : findingManual?T("查阅维护手册"):T(Chapter.repairTask);
             float distance=Vector2.Distance(new Vector2(transform.position.x,transform.position.z),
                 new Vector2(FieldTarget.x,FieldTarget.z));
-            string hint=reachable?T("按 ")+key+"  "+action:
+            string hint=reachable?(TrackedView.Active ? key+"  ·  " : T("按 ")+key+"  ")+action:
+                distance<=StationReach ? LibraryLanguage.L("对准亮起的目标，移到无遮挡处","Aim at the marker from a clear position") :
                 Mathf.CeilToInt(distance)+T(" 米");
             menu.ShowFieldObjective(FieldObjective, seekingWell || findingManual ? "" : FieldDetail, hint);
         }
 
         void OnFieldInteract(InputAction.CallbackContext context)
         {
-            if(!player.Bindings.SuppressInputThisFrame && CanReachFieldStation())
-                TryUseFieldStation();
+            if(!player.Bindings.SuppressInputThisFrame)QueueStationUse();
         }
+
+        // Sample input and proximity in the same frame, with a short grace period when walking up.
+        void QueueStationUse()
+        {
+            if(Time.frameCount<=stationOpenedFrame || menu.IsOpen || !player.GameplayInputEnabled ||
+               WorldMergePurifier.BlocksGameMenu)return;
+            interactionUntil=Time.unscaledTime+.24f;
+        }
+
+        float StationReach => findingManual || seekingWell ? 2.1f : 2.55f;
 
         bool CanReachFieldStation()
         {
             if(!fieldStation || !player.Bindings || !player.GameplayInputEnabled || menu.IsOpen)
                 return false;
             Vector3 displacement=transform.position-FieldTarget;
-            if (findingManual && encounter.View && Vector3.Angle(encounter.View.transform.forward,
-                    FieldTarget + Vector3.up*.8f - encounter.View.transform.position)>45f) return false;
+            if(!encounter.View)return false;
+            var eye=encounter.View.transform;
+            if(TrackedView.Active)
+            {
+                var ray=TrackedView.Sample(encounter.View).Pointer;
+                if(!TrackedAimGuide.AimedAtStation(ray,StationFocus))return false;
+            }
+            else if (findingManual && Vector3.Angle(eye.forward,
+                    StationFocus-eye.position)>45f) return false;
             return Mathf.Abs(displacement.y)<.9f &&
-                displacement.x*displacement.x+displacement.z*displacement.z<=2.1f*2.1f &&
+                displacement.x*displacement.x+displacement.z*displacement.z<=StationReach*StationReach &&
                 ArcaneArchive.Interaction.InteractionSight.IsClear(player.transform,encounter.View.transform.position,
-                    FieldTarget+Vector3.up*.8f,fieldStation.transform);
+                    StationFocus,fieldStation.transform);
         }
 
         bool BeginField(bool archive, bool keepPosition = false, bool well = false)
@@ -213,6 +262,7 @@ namespace ArcaneArchive.Core
                 if (!archive && ChapterIndex == definition.chapters.Length - 1)
                     fieldStation.PlaceCharacter("Librarian", definition.librarian, direction, .91f, false);
             }
+            stationOpenedFrame=Time.frameCount;
             fieldInteract=player.Bindings.InteractAction;
             fieldInteract.performed+=OnFieldInteract;
             ShowingStory=false;
@@ -257,6 +307,7 @@ namespace ArcaneArchive.Core
 
         void ClearField()
         {
+            interactionUntil=-1;
             if(fieldInteract!=null)
             {
                 fieldInteract.performed-=OnFieldInteract;
@@ -310,7 +361,8 @@ namespace ArcaneArchive.Core
             if (seal)
             {
                 seal.Sample(progress);
-                if(!TrackedView.Active)seal.SampleCamera(progress,encounter.View);
+                if(sealProjector)seal.SampleCamera(progress,sealProjector);
+                else if(!TrackedView.Active)seal.SampleCamera(progress,encounter.View);
                 float impactTime=step==StoryStep.Prologue?.46f:.84f;
                 if(!cinematicImpactPlayed && progress>=impactTime)
                 {
@@ -419,7 +471,8 @@ namespace ArcaneArchive.Core
                         staging.transform.localScale=Vector3.one*3.2f;
                         seal=staging.AddComponent<SealRepairCinematic>();
                         seal.Initialize(step==StoryStep.Ending,definition.sealStone);
-                        if(!TrackedView.Active)seal.SampleCamera(0,encounter.View);
+                        if(TrackedView.Active)StartSealProjection();
+                        else seal.SampleCamera(0,encounter.View);
                     }
                 }
                 cinematicElapsed = 0;
@@ -438,6 +491,14 @@ namespace ArcaneArchive.Core
             cinematicCamera = null;
             if (seal)
             {
+                if(sealProjector)
+                {
+                    sealProjector.enabled=false;
+                    sealProjector.targetTexture=null;
+                    Destroy(sealProjector.gameObject);
+                    sealProjector=null;
+                }
+                if(SealScreen) { SealScreen.Release(); Destroy(SealScreen); SealScreen=null; }
                 seal.gameObject.SetActive(false);
                 Destroy(seal.gameObject);
                 seal = null;

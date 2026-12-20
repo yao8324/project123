@@ -108,8 +108,14 @@ namespace ArcaneArchive.Soulbinder {
      }
      else {
       float range=Index==3?2.2f:SoulbinderMotion.Reach;
-      if(distance<=range&&(Index==3||Vector3.Angle(lockedDirection,to)<=SoulbinderMotion.HalfAngle)&&Sight())
+      bool InStrike(Vector3 offset)=>offset.magnitude<=range&&(Index==3||Vector3.Angle(lockedDirection,offset)<=SoulbinderMotion.HalfAngle);
+      var dash=level.player.Dash;
+      if(InStrike(to)&&Sight())
        level.Hurt(Index==3?20:Index==1?15:10,transform.position+Vector3.up*1.3f,Index==3,Index!=3,this);
+      else if(dash&&dash.CanCheckPerfect){
+       var from=dash.StartPosition-transform.position;from.y=0;
+       dash.ConsiderNearMiss(InStrike(from)&&SightTo(dash.StartPosition),false);
+      }
       FinishAttack();
      }
     }return;
@@ -140,7 +146,8 @@ namespace ArcaneArchive.Soulbinder {
    lastPosition=transform.position;
    if(stuck>=5){stuck=0;CancelAttack();if(level.Relocate(this))relocating=1.2f;}
   }
-  bool Sight(){var from=transform.position+Vector3.up*1.4f;var delta=level.player.transform.position+Vector3.up-from;return !Physics.Raycast(from,delta.normalized,out var h,delta.magnitude,~0,QueryTriggerInteraction.Ignore)||h.collider.GetComponent<ArcaneArchive.Player.FirstPersonController>();}
+  bool Sight()=>SightTo(level.player.transform.position);
+  bool SightTo(Vector3 feet){var from=transform.position+Vector3.up*1.4f;var delta=feet+Vector3.up-from;return !Physics.Raycast(from,delta.normalized,out var h,delta.magnitude,~0,QueryTriggerInteraction.Ignore)||h.collider.GetComponent<ArcaneArchive.Player.FirstPersonController>();}
   void FinishAttack(){attacking=false;recoveringAttack=true;recovery=Recover[Index];cooldown=Index==2?2.7f:recovery+.5f;agent.updateRotation=true;level.Release(Index);}
   void OnDisable(){if(attackWarning)attackWarning.enabled=false;}
   void OnDestroy(){ReleaseFade();if(level)level.Release(Index);}

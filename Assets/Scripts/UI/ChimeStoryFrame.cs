@@ -9,6 +9,20 @@ namespace ArcaneArchive.UI
     {
         const string Folder="WorldMerge/InkStory/";
         RawImage left,right,detail;
+        TMPro.TMP_Text knockWord,scratchWord;
+        TMPro.TMP_Text SoundWord(string word,Vector2 position,float size,float angle,Color32 ink)
+        {
+            var t=new GameObject("Ink sound "+word,typeof(RectTransform),typeof(TMPro.TextMeshProUGUI)).GetComponent<TMPro.TextMeshProUGUI>();
+            t.transform.SetParent(transform,false);
+            t.rectTransform.anchoredPosition=position;
+            t.rectTransform.localRotation=Quaternion.Euler(0,0,angle);
+            t.rectTransform.sizeDelta=new Vector2(290,78);
+            t.text=word;t.fontSize=size;t.fontStyle=TMPro.FontStyles.Bold | TMPro.FontStyles.Italic;
+            t.characterSpacing=3;t.alignment=TMPro.TextAlignmentOptions.Center;
+            t.color=ink;t.raycastTarget=false;
+            t.gameObject.SetActive(false);
+            return t;
+        }
         RectTransform page;
         CanvasGroup detailGroup;
         Texture open,closed,quiet,noise,pen,tap;
@@ -35,6 +49,8 @@ namespace ArcaneArchive.UI
             detail=PanelAt("Pen and table",239,-37,706,274);
             detailGroup=detail.gameObject.AddComponent<CanvasGroup>();
             detailGroup.blocksRaycasts=false;
+            knockWord=SoundWord("TAP",new Vector2(3,-30),49,10,new Color32(29,38,51,255));
+            scratchWord=SoundWord("SCRR...",new Vector2(240,208),36,-10,new Color32(255,240,198,255));
 
         }
 
@@ -112,6 +128,8 @@ namespace ArcaneArchive.UI
             right.texture=quiet;
             baseUv=Crop(quiet,706f/466);
             detail.gameObject.SetActive(knocking);
+            knockWord.gameObject.SetActive(false);
+            scratchWord.gameObject.SetActive(false);
             if(knocking)
             {
                 pen=Plate("pen");tap=Plate("tap");
@@ -134,21 +152,28 @@ namespace ArcaneArchive.UI
             float k=still?0:Mathf.SmoothStep(0,1,t/5f);
             Vector2 size=baseUv.size*(1-.055f*k);
             right.uvRect=new Rect(baseUv.center-size*.5f,size);
-            float cut=still?0:1-Mathf.SmoothStep(0,1,t/.32f);
-            left.rectTransform.anchoredPosition=new Vector2(-362-3*cut,59);
-            right.rectTransform.anchoredPosition=new Vector2(239+3*cut,59);
+            float cut=still?0:1-Mathf.SmoothStep(0,1,t/.37f);
+            float second=still?0:1-Mathf.SmoothStep(0,1,(t-.065f)/.43f);
+            left.color=new Color(1,1,1,1-.64f*cut);
+            right.color=new Color(1,1,1,1-.8f*second);
+            left.rectTransform.anchoredPosition=new Vector2(-362-14*cut,59-6*cut);
+            right.rectTransform.anchoredPosition=new Vector2(239+14*second,59-8*second);
             if(record && record.gameObject.activeSelf)
             {
                 float lift=still?1:Mathf.SmoothStep(0,1,t/1.1f);
-                record.rectTransform.anchoredPosition=new Vector2(-362,59);
+                record.rectTransform.anchoredPosition=left.rectTransform.anchoredPosition;
                 record.Lift(lift);
             }
             if(!knocking)return;
             float beat=sound.TapTime;
             float revealTime=t-penDelay;
-            right.texture=beat>=2.82f && beat<3.40f?noise:quiet;
+            bool english=LibraryLanguage.IsEnglish;
+            bool scraping=beat>=2.82f && beat<3.40f;
+            right.texture=scraping && !english?noise:quiet;
+            scratchWord.gameObject.SetActive(english && scraping);
             float strike=Mathf.Min(Mathf.Abs(beat-.07f),Mathf.Abs(beat-.55f));
-            detail.texture=!still && strike<.085f ? tap:pen;
+            detail.texture=!english && !still && strike<.085f ? tap:pen;
+            knockWord.gameObject.SetActive(english && !still && strike<.14f && revealTime>=-.15f);
             float reveal=Mathf.SmoothStep(0,1,(revealTime+.48f)/.33f);
             detailGroup.alpha=still?1:reveal;
             detail.rectTransform.anchoredPosition=new Vector2(239,still?-37:-37-(1-reveal)*45);

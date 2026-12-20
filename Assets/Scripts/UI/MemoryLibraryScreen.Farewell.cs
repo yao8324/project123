@@ -242,8 +242,9 @@ namespace ArcaneArchive.UI
             {
                 directBridge=false;
                 pathInk.SetFloat("_FinalPage",0);
-                bookObjects[lastRead].transform.localScale/=.79f;
-                bookObjects[lastRead].transform.SetPositionAndRotation(originalShelf, Quaternion.identity);
+                var volume=bookObjects[lastRead].transform;
+                volume.localScale=originalBookScale;
+                volume.SetPositionAndRotation(originalShelf.position,originalShelf.rotation);
                 addresses[lastRead]=originalAddress;
                 registrationAvailable=true;
                 OpenVolumes(false);

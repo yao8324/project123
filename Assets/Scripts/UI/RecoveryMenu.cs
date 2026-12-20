@@ -98,6 +98,7 @@ namespace ArcaneArchive.UI
             {
                 if (CoreSealSequence.IsActive) return;
                 var keys=Keyboard.current;
+                if(CurrentPage==Page.CampaignStory && Campaign.CinematicPlaying && TrackedView.Cancelled) { Campaign.SkipCurrentCinematic(); return; }
                 if((keys?.escapeKey.wasPressedThisFrame==true || TrackedView.Cancelled) && (!player.Bindings || !player.Bindings.SuppressInputThisFrame)) { HandleEscape(); return; }
                 if(CurrentPage==Page.CampaignStory && Campaign.CinematicPlaying && keys?.spaceKey.wasPressedThisFrame==true) { Campaign.SkipCurrentCinematic(); return; }
                 if(cinematicTitleGroup && Campaign.CinematicPlaying)
@@ -113,7 +114,8 @@ namespace ArcaneArchive.UI
             if(controls && !controls.SuppressInputThisFrame &&
                 (TrackedView.Cancelled || controls.MenuAction.WasPressedThisFrame() || Keyboard.current?.escapeKey.wasPressedThisFrame==true))HandleEscape();
             if(controls && !controls.SuppressInputThisFrame && controls.EquipmentAction.WasPressedThisFrame())ToggleEquipment();
-            if(qualityHintObject)qualityHintObject.SetActive(!IsOpen && Time.unscaledTime<qualityHintUntil);
+            if(qualityHintObject)qualityHintObject.SetActive(!TrackedView.Active && !IsOpen &&
+                Time.unscaledTime<qualityHintUntil && !(Campaign && Campaign.FieldActive));
             if(CurrentPage==Page.Settings && displayedQuality!=QualitySettings.GetQualityLevel())RefreshQualitySelection();
         }
         public void ShowCheckpointFailure()
@@ -404,8 +406,8 @@ namespace ArcaneArchive.UI
             Button(p,T("设置预览"),new Vector2(235,-8),new Vector2(330,44),()=>ShowPage(Page.Settings));
             RespawnButton=Button(p,T("返回大厅入口"),new Vector2(235,-62),new Vector2(330,44),ReturnToSpawn);
             Button(p,T("退出应用"),new Vector2(235,-116),new Vector2(330,44),()=>ShowPage(Page.Exit));
-            Button(p,T("属性与装备  [I]"),new Vector2(235,-170),new Vector2(330,44),()=>{equipmentFromMenu=true;ShowPage(Page.Equipment);});
-            footer.text=T("Esc 继续探索  ·  返回入口沿用原有恢复功能");
+            Button(p,TrackedView.Active?LibraryLanguage.L("属性与装备","Equipment"):T("属性与装备  [I]"),new Vector2(235,-170),new Vector2(330,44),()=>{equipmentFromMenu=true;ShowPage(Page.Equipment);});
+            footer.text=TrackedView.Active ? LibraryLanguage.L("右次键继续探索","Right secondary to resume") : T("Esc 继续探索  ·  返回入口沿用原有恢复功能");
         }
         private void ReturnToSpawn()
         {
@@ -423,6 +425,7 @@ namespace ArcaneArchive.UI
             }
             bindingVisuals.Clear();
             Label(p,T("探索指南"),new Vector2(0,164),new Vector2(700,48),30,brass);
+            if(TrackedView.Active) { TrackedGuide(p); return; }
             var move=InfoRow(p,"HelpRow_0",T("移动"),"",112,38);
             BindingButton(move.transform,"Forward",40,92);
             BindingButton(move.transform,"Backward",148,92);
@@ -478,10 +481,18 @@ namespace ArcaneArchive.UI
         {
             Label(p,T("设置"),new Vector2(0,164),new Vector2(700,48),30,brass);
             var qualityRow=InfoRow(p,"SettingsRow_0",T("画质模式"),"",101,56);
-            balancedQualityButton=Button(qualityRow.transform,T("均衡（F8）"),new Vector2(72,0),new Vector2(190,42),()=>SelectQuality("Balanced"));
-            ultraQualityButton=Button(qualityRow.transform,T("高画质（F9）"),new Vector2(280,0),new Vector2(190,42),()=>SelectQuality("Ultra"));
+            balancedQualityButton=Button(qualityRow.transform,TrackedView.Active?LibraryLanguage.L("均衡","Balanced"):T("均衡（F8）"),new Vector2(72,0),new Vector2(190,42),()=>SelectQuality("Balanced"));
+            ultraQualityButton=Button(qualityRow.transform,TrackedView.Active?LibraryLanguage.L("高画质","High"):T("高画质（F9）"),new Vector2(280,0),new Vector2(190,42),()=>SelectQuality("Ultra"));
             balancedQualityButton.interactable=ultraQualityButton.interactable=qualityOptions!=null;
             RefreshQualitySelection();
+            if(TrackedView.Active)
+                InfoRow(p,"SettingsRow_1",LibraryLanguage.L("交互","Selection"),LibraryLanguage.L("右手指向 · 右扳机确认","Point right · Right trigger to select"),44,56);
+            else BuildMouseSensitivity(p);
+            BuildAudioAndLanguage(p);
+        }
+
+        void BuildMouseSensitivity(Transform p)
+        {
             var sensitivityRow=InfoRow(p,"SettingsRow_1",T("鼠标灵敏度"),"",44,56);
             var value=Label(sensitivityRow.transform,player.MouseSensitivityMultiplier.ToString("F2")+"x",new Vector2(340,0),new Vector2(94,40),20,paper);
             var sliderObject=Panel(sensitivityRow.transform,"MouseSensitivity",new Vector2(105,0),new Vector2(330,42),Color.clear);
@@ -500,6 +511,10 @@ namespace ArcaneArchive.UI
             slider.fillRect=fillRect;slider.handleRect=(RectTransform)handle.transform;slider.targetGraphic=handle.GetComponent<Image>();
             slider.minValue=.25f;slider.maxValue=3f;slider.wholeNumbers=false;slider.SetValueWithoutNotify(player.MouseSensitivityMultiplier);
             slider.onValueChanged.AddListener(v=>{player.SetMouseSensitivityMultiplier(v);ArcaneArchive.Core.WorldMergeSettings.SetSensitivity(v);value.text=player.MouseSensitivityMultiplier.ToString("F2")+"x";});
+        }
+
+        void BuildAudioAndLanguage(Transform p)
+        {
             var audioRow=InfoRow(p,"SettingsRow_2",T("音量"),"",-13,56);
             var volume=Label(audioRow.transform,ArcaneArchive.Core.WorldMergeSettings.Volume+"%",new Vector2(180,0),new Vector2(140,42),21,paper);
             void AdjustVolume(int step)
@@ -645,7 +660,7 @@ namespace ArcaneArchive.UI
                 Label(p,T("守门誓约 · 剑盾挑战"),new Vector2(205,-72),new Vector2(370,55),20,paper);
             }
             Label(p,T("选择对手，进入封印试炼。"),new Vector2(0,-145),new Vector2(820,42),20,new Color(.78f,.66f,.57f));
-            footer.text=T("进入后可随时按 Esc 暂停或返回图书馆");
+            footer.text=TrackedView.Active ? LibraryLanguage.L("右次键暂停或返回图书馆","Right secondary to pause or return") : T("进入后可随时按 Esc 暂停或返回图书馆");
         }
         public void StartEncounter()
         {
@@ -670,6 +685,20 @@ namespace ArcaneArchive.UI
             Button(p,T("返回图书馆"),new Vector2(175,-110),new Vector2(270,48),()=>Encounter.ReturnToLibrary());
             footer.text="I AM A MONSTER";
         }
+        void TrackedGuide(Transform p)
+        {
+            string[] rows = {
+                LibraryLanguage.L("左摇杆移动 · 按下左摇杆突进 · 左次键跳跃","Left stick to move · Click to dash · Left secondary to jump"),
+                LibraryLanguage.L("右手指向 · 射线变金后扣右扳机交互","Point with your right hand · Press right trigger when the ray turns gold"),
+                LibraryLanguage.L("左主键打开背包 · 右主键将面板移回正前方","Left primary for bag · Right primary to centre panel"),
+                LibraryLanguage.L("左扳机挥剑 · 右握把格挡或弹反","Left trigger to strike · Right grip to guard or parry"),
+                LibraryLanguage.L("按住左握把，右摇杆上、右、下、左施放技能 1 至 4","Hold left grip and flick right stick up, right, down or left for skills 1–4"),
+                LibraryLanguage.L("技能只需冷却 · 普攻、突进和防御消耗体力","Skills use cooldowns · Strikes, dashes and guards cost stamina")
+            };
+            for(int i=0;i<rows.Length;i++) Label(p, rows[i], new Vector2(0,98-i*45), new Vector2(838,42),19,paper);
+            footer.text=LibraryLanguage.L("右次键返回","Right secondary to go back");
+        }
+
         private void BuildCombatControls(Transform p)
         {
             if(bindings!=player.Bindings)
@@ -679,9 +708,10 @@ namespace ArcaneArchive.UI
             }
             bindingVisuals.Clear();
             Label(p,T("战斗按键"),new Vector2(0,155),new Vector2(800,50),30,brass);
+            if(TrackedView.Active) { TrackedGuide(p); return; }
             var fire=InfoRow(p,"AttackBinding",T("剑术连斩"),"",90,52);BindingButton(fire.transform,"Attack",280,220);
             var absorb=InfoRow(p,"AbsorbBinding",T("举盾 / 弹反 / 吞印"),"",38,52);BindingButton(absorb.transform,"Absorb",280,220);
-            Label(p,T("1 破誓重斩   2 缄眼盾击   3 踏影突刺   4 回旋封印\n左键三段连斩；右键举盾瞬间可弹反近战，按住格挡。\n攻击、格挡、吞印共用体力；停手后恢复。I 查看属性。\n激光横移，环波跳跃，裂地侧移；冲撞锁线后侧闪。"),new Vector2(0,-90),new Vector2(850,150),18,paper);
+            Label(p,T("1 破誓重斩   2 缄眼盾击   3 踏影突刺   4 回旋封印\n左键三段连斩；右键举盾瞬间可弹反近战，按住格挡。\n技能只需冷却。普攻、突进和防御消耗体力。I 查看属性。\n激光横移，环波跳跃，裂地侧移；冲撞锁线后侧闪。"),new Vector2(0,-90),new Vector2(850,150),18,paper);
             RefreshBindingLabels();
         }
         private void BuildReading(Transform p)
@@ -695,7 +725,7 @@ namespace ArcaneArchive.UI
             var tr=(RectTransform)text.transform;tr.anchorMin=tr.anchorMax=new Vector2(.5f,1);tr.pivot=new Vector2(.5f,1);tr.anchoredPosition=new Vector2(0,-18);
             tr.sizeDelta=new Vector2(780,Mathf.Max(292,text.GetPreferredValues(selectedBook.previewText,780,Mathf.Infinity).y+36));
             scroll.content=tr;scroll.verticalNormalizedPosition=1;
-            footer.text=T("示例排版 · 滚轮阅读 · Esc 返回馆藏卡片");
+            footer.text=TrackedView.Active ? LibraryLanguage.L("右摇杆滚动 · 右次键返回","Right stick to scroll · Right secondary to return") : T("示例排版 · 滚轮阅读 · Esc 返回馆藏卡片");
         }
         private void BuildUpload(Transform p)
         {

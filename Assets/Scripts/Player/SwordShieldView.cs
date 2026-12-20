@@ -14,6 +14,7 @@ namespace ArcaneArchive.Player
         FirstPersonController movement;
         PlayerCombat combat;
         RecoveryMenu menu;
+        BookCampaign campaign;
         IPlayerCombatEncounter encounter => combat ? combat.Encounter : null;
         Renderer[] renderers;
         Transform rightGripHand;
@@ -48,6 +49,7 @@ namespace ArcaneArchive.Player
             if(!melee)melee=GetComponentInParent<PlayerMelee>();
             movement=melee.GetComponent<FirstPersonController>();combat=melee.GetComponent<PlayerCombat>();
             menu=melee.GetComponent<RecoveryMenu>();
+            campaign=melee.GetComponent<BookCampaign>();
             var go=new GameObject("Left sword blade light");go.transform.SetParent(transform,false);go.layer=gameObject.layer;
             ribbon=go.AddComponent<BladeRibbon>();ribbon.Initialize(melee.loadout.goldEffect);
             VeiledEyeLiner.Fit(shieldPivot);
@@ -176,6 +178,7 @@ namespace ArcaneArchive.Player
         {
             if(!movement || !melee.loadout)return;
             bool visible=(!menu || (!menu.IsOpen && !menu.SoulChoiceVisible)) && (encounter?.IsFinished!=true);
+            if(TrackedView.Active && campaign && campaign.FieldActive)visible=false;
             bool archive=menu && menu.ArchiveGuidanceActive;
             bool bookHand=archive && menu.IsCarryingArchiveBook && rightGripHand;
             foreach(var renderer in renderers)if(renderer)

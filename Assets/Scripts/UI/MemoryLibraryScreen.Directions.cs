@@ -166,6 +166,8 @@ namespace ArcaneArchive.UI
             if (guiding && (refresh || beginDeparture || !iris || !iris.gameObject.activeSelf ||
                 Time.unscaledTime - departure < 1f)) ChooseGuideSpot();
             AnimateDocent(guiding);
+            if (spatial && guiding && trail.Count>1)
+                ArcaneArchive.Core.TrackedAimGuide.Route(view,trail,TrailPoint);
             if (guiding && trail.Count > 1 && !followingPlayer) DrawStardust();
             else HideStardust();
         }
@@ -203,7 +205,7 @@ namespace ArcaneArchive.UI
                 approach.y=focal.y>nav.Upper?nav.Upper:0;
                 label=BookTitle(i);
                 focusTag.text=addresses[i];
-                detail.text=addresses[i]+(spatial ? L("   ·   扳机取书", "   ·   Trigger to read") : L("   ·   左键取书", "   ·   Click to read"));
+                detail.text=addresses[i]+(spatial ? L("   ·   右扳机取书", "   ·   Right trigger to read") : L("   ·   左键取书", "   ·   Click to read"));
             }
             else
             {
@@ -213,8 +215,8 @@ namespace ArcaneArchive.UI
                 approach.y=0;
                 label=chairGoal?L("到红沙发坐下阅读", "Sit in the red chair"):L("前往馆藏电脑", "Go to the library PC");
                 focusTag.text=chairGoal?L("阅读角", "Lounge"):L("馆藏电脑", "Library PC");
-                detail.text=chairGoal?spatial ? L("扳机坐下，继续读上一本书","Trigger to sit and resume reading.") : L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
-                    L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):spatial ? L("扳机使用，添加或检索文档","Trigger to add or find files.") : L("左键使用，添加或检索文档", "Click to add or find a file.");
+                detail.text=chairGoal?spatial ? L("右扳机坐下，继续读上一本书","Right trigger to sit and resume reading.") : L("左键坐下，继续读上一本书", "Click to sit and resume reading."):practice && books.Length==3 ?
+                    L("在电脑选择「加入《纸桥》」", "Choose Add Paper Bridge."):spatial ? L("右扳机使用，添加或检索文档","Right trigger to add or find files.") : L("左键使用，添加或检索文档", "Click to add or find a file.");
             }
             if (directBridge && destination == Stop.Lounge)
                 detail.text=L("坐下读完《纸桥》的最后一页","Read the last page of Paper Bridge");
@@ -222,7 +224,7 @@ namespace ArcaneArchive.UI
             {
                 label = L("前往登记桌", "Go to registration");
                 focusTag.text = L("登记桌", "Registration");
-                detail.text = spatial ? L("指向电脑，扣动扳机登记","Aim at the PC and press the trigger") : L("对准桌上电脑，左键登记", "Click the computer to register");
+                detail.text = spatial ? L("指向电脑，扣动右扳机登记","Aim at the PC and press the right trigger") : L("对准桌上电脑，左键登记", "Click the computer to register");
             }
             else if (destination == Stop.Terminal && personalRoute)
                 detail.text = L("UTF-8 · TXT / Markdown · 每份 ≤ 256 KB", "UTF-8 · TXT / Markdown · 256 KB max");
@@ -240,9 +242,10 @@ namespace ArcaneArchive.UI
             for(int i=1;i<trail.Count;i++)goalDistance+=Vector3.Distance(trail[i-1],trail[i]);
             bool up=approach.y>here.y+1.4f;
             bool down=approach.y<here.y-1.4f;
-            bool turnBack = Vector3.Dot((trail[Mathf.Min(1,trail.Count-1)]-here).normalized,player.transform.forward)<-.33f;
+            var facingDirection=spatial?Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).normalized:player.transform.forward;
+            bool turnBack = Vector3.Dot((trail[Mathf.Min(1,trail.Count-1)]-here).normalized,facingDirection)<-.33f;
             string where=up?L("上楼", "Go up"):down?L("下楼", "Go down"):goalDistance<.85f?L("已抵达", "Arrived"):
-                turnBack?L("请转身", "Turn back"):guided ? L("跟随路径", "Follow the trail") : L("查看地图", "Check map");
+                turnBack?L("请转身", "Turn back"):guided || spatial ? L("跟随路径", "Follow the trail") : L("查看地图", "Check map");
             string stage = directBridge ? L("IRIS  /  最后一页","IRIS  /  Last page") : guided ? L("IRIS  /  导览", "IRIS  /  Tour") : L("定位", "Route");
             caption.text=$"{stage}  ·  {where}  ·  {goalDistance:0.0} m";
             if (destination==Stop.Shelf && guided && veil.gameObject.activeSelf && revealAt<0)

@@ -106,7 +106,11 @@ namespace ArcaneArchive.Visuals.Editor
             Check(e.KnightImpactCount==dashImpacts+1,"Pursuit impact feedback releases only once");
             Check(Mathf.Abs(e.Arena.boss.localPosition.z-10)<.15f,"Pursuit stops 2.5 m before a nearer stationary target");
             Reset();e.BeginKnightMove(KnightMove.SealBolts);
-            for(int i=0;i<56;i++)Step(1/60f);
+            for(int i=0;i<36;i++)Step(1/60f);
+            Check(e.Message!=e.KnightCurrentSpec.hint && !e.KnightSpearVisible(0),"No early three-spear cue during retreat");
+            for(int i=0;i<20;i++)Step(1/60f);
+            Check(e.Message==e.KnightCurrentSpec.hint && e.KnightSpearVisible(0) && !e.KnightSpearVisible(1),
+                "Spear cue precedes release and each lance appears separately");
             Vector3 locked=e.KnightSpearTarget(0);e.transform.position+=Vector3.right*4;Physics.SyncTransforms();Step(1/60f);
             Check(Vector3.Distance(locked,e.KnightSpearTarget(0))<.001f,"First spear aim stays fixed after commit");
             Check(Vector3.Distance(locked,e.KnightSpearTarget(1))>3.9f,"Later spear can aim until its own commit");

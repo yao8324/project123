@@ -30,7 +30,30 @@ namespace ArcaneArchive.Soulbinder
         public float BossHealth => Model.BossHealth;
         public float MaxBossHealth => EncounterModel.BossMaxHealth;
         public string DisplayName => "缚魂者";
-        public string CombatNarrative => "";
+        private int lastCrystalCount = -1;
+        private bool crystalHintEnglish;
+        private string crystalHint;
+        public string CombatNarrative
+        {
+            get
+            {
+                if (!BossPresentationSettings.ShowHints ||
+                    (Model.Phase != EncounterPhase.Intro && Model.Phase != EncounterPhase.Combat)) return "";
+                int remaining = 0;
+                foreach (bool active in Model.Anchors) if (active) remaining++;
+                if (remaining == 0) return "";
+                if (remaining != lastCrystalCount || crystalHintEnglish != LibraryLanguage.IsEnglish)
+                {
+                    lastCrystalCount = remaining;
+                    crystalHintEnglish = LibraryLanguage.IsEnglish;
+                    crystalHint = string.Format(LibraryLanguage.L(
+                        "靠近并击碎紫色水晶  ·  剩余 {0}/{1}\n每击碎一颗，切断一路增援并恢复 10 点生命",
+                        "Break purple crystals up close  ·  {0}/{1} left\nEach cuts off reinforcements and restores 10 HP."),
+                        remaining, Model.Anchors.Length);
+                }
+                return crystalHint;
+            }
+        }
         public Transform EffectRoot => transform;
         internal float LightDamage => meleeCombat.loadout.lightDamage;
 

@@ -434,11 +434,15 @@ namespace ArcaneArchive.Visuals.Editor
    for(int i=0;i<4;i++)
    {
     melee.RestoreStamina(1000);
-    Check(melee.TrySkill(i) && melee.Action==i+1 && melee.Cooldown(i)>0,
-        "First chapter starts shared melee skill "+(i+1));
+    melee.DrainStamina(1000);
+    Check(melee.Exhausted && !melee.TryLightAttack() && melee.TrySkill(i) && melee.Stamina==0 &&
+        melee.Action==i+1 && melee.Cooldown(i)==melee.loadout.skills[i].cooldown,
+        "At zero stamina, only cooldown gates skill "+(i+1));
     for(int step=0;step<55;step++)level.Combat.Tick(.02f,false);
+    Check(!melee.Busy && !melee.TrySkill(i),"Skill cannot repeat before cooldown ends "+(i+1));
    }
    melee.RestoreStamina(1000);
+   level.Combat.Tick(melee.loadout.staminaExhaustionTime,false);
    float stamina=melee.Stamina;
    Check(level.player.Dash.TryStart(Vector2.right) && melee.Stamina<stamina,
        "First chapter Shift dash uses the same stamina pool as melee");
