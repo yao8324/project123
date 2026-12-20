@@ -133,7 +133,11 @@ namespace ArcaneArchive.Visuals
 
             int width = Screen.width > 0 ? Screen.width : 1280;
             int height = Screen.height > 0 ? Screen.height : 720;
-            if (projector) { width=1600; height=900; }
+            if (projector)
+            {
+                width = ArcaneArchive.Core.PcVrQuality.Density < .6f ? 1280 : 1600;
+                height = width*9/16;
+            }
             var stageGo = new GameObject("World Merge Stage");
             stageGo.transform.SetParent(transform, false);
             stage = stageGo.AddComponent<WorldMergeStage>();

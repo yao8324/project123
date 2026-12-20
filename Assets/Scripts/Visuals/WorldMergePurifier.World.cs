@@ -756,12 +756,12 @@ namespace ArcaneArchive.Visuals
             if (ashSystem == null || ashBuffer == null) return;
             if (!ashSystem.gameObject.activeSelf) return;
             bool reduced = WorldMergeSettings.ReducedMotion;
-            int activeCount = Mathf.RoundToInt(AshCount * (reduced ? 0.55f : 1f));
+            int activeCount = calm ? Mathf.RoundToInt(AshCount * PcVrQuality.Density * (reduced ? .55f : 1f)) : 0;
             Color ashColor = new Color(0.62f, 0.55f, 0.7f, 1f);
             Color goldColor = new Color(1f, 0.82f, 0.5f, 1f);
             Color baseColor = Color.Lerp(goldColor, ashColor, Mathf.Clamp01((pollution01 - 0.1f) / 0.7f));
             float t = worldTime;
-            for (int i = 0; i < AshCount; i++)
+            for (int i = 0; i < activeCount; i++)
             {
                 var seed = ashSeeds[i];
                 Vector3 p = seed.basePos;
@@ -774,7 +774,7 @@ namespace ArcaneArchive.Visuals
                 float twinkle = 0.55f + 0.45f * Mathf.Sin(t * (0.6f + seed.twinkle) + seed.phase * 2f);
                 Color c = baseColor;
                 float density = Mathf.Clamp01(0.12f + 0.88f * pollution01);
-                c.a = calm && i < activeCount ? Mathf.Clamp01((0.22f + 0.5f * pollution01) * twinkle * density) : 0f;
+                c.a = Mathf.Clamp01((0.22f + 0.5f * pollution01) * twinkle * density);
                 ashBuffer[i].position = p;
                 ashBuffer[i].startColor = c;
                 ashBuffer[i].startSize = seed.size;
@@ -782,7 +782,7 @@ namespace ArcaneArchive.Visuals
                 ashBuffer[i].remainingLifetime = 99999f;
                 ashBuffer[i].velocity = Vector3.zero;
             }
-            ashSystem.SetParticles(ashBuffer, AshCount);
+            ashSystem.SetParticles(ashBuffer, activeCount);
         }
 
         private void UpdateGold(float dt)

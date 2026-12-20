@@ -39,9 +39,10 @@ namespace ArcaneArchive.Visuals
             for (int i=1; i<route.Length; i++) distance += Vector3.Distance(route[i-1],route[i]);
             float length = Mathf.Min(10, distance);
             int count=0;
-            for (int i=0; i<Count; i++)
+            int limit = Mathf.RoundToInt(Count*ArcaneArchive.Core.PcVrQuality.Density);
+            for (int i=0; i<limit; i++)
             {
-                float along = Mathf.Repeat(i*.071f+time*1.32f,10.37f);
+                float along = Mathf.Repeat(i*(10.37f/limit)+time*1.32f,10.37f);
                 if (along>=length || along<.45f) continue;
                 float age = Mathf.Repeat(time*.74f+i*.618f,1);
                 float falloff = Mathf.Clamp01(length-along)*Mathf.Clamp01(along-.45f)*Mathf.Clamp01(distance-1);

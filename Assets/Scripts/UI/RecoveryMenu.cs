@@ -484,10 +484,10 @@ namespace ArcaneArchive.UI
         private void BuildSettings(Transform p)
         {
             Label(p,T("设置"),new Vector2(0,164),new Vector2(700,48),30,brass);
-            var qualityRow=InfoRow(p,"SettingsRow_0",T("画质模式"),"",101,56);
-            balancedQualityButton=Button(qualityRow.transform,TrackedView.Active?LibraryLanguage.L("均衡","Balanced"):T("均衡（F8）"),new Vector2(72,0),new Vector2(190,42),()=>SelectQuality("Balanced"));
-            ultraQualityButton=Button(qualityRow.transform,TrackedView.Active?LibraryLanguage.L("高画质","High"):T("高画质（F9）"),new Vector2(280,0),new Vector2(190,42),()=>SelectQuality("Ultra"));
-            balancedQualityButton.interactable=ultraQualityButton.interactable=qualityOptions!=null;
+            var qualityRow=InfoRow(p,"SettingsRow_0",TrackedView.Active?LibraryLanguage.L("VR 画质","VR quality"):T("画质模式"),"",101,56);
+            balancedQualityButton=Button(qualityRow.transform,TrackedView.Active?LibraryLanguage.L("流畅","Performance"):T("均衡（F8）"),new Vector2(72,0),new Vector2(190,42),()=>SelectQuality("Balanced"));
+            ultraQualityButton=Button(qualityRow.transform,TrackedView.Active?LibraryLanguage.L("清晰","Detail"):T("高画质（F9）"),new Vector2(280,0),new Vector2(190,42),()=>SelectQuality("Ultra"));
+            balancedQualityButton.interactable=ultraQualityButton.interactable=TrackedView.Active || qualityOptions!=null;
             RefreshQualitySelection();
             if(TrackedView.Active)
                 InfoRow(p,"SettingsRow_1",LibraryLanguage.L("交互","Selection"),LibraryLanguage.L("右手指向 · 右扳机确认","Point right · Right trigger to select"),44,56);
@@ -553,14 +553,15 @@ namespace ArcaneArchive.UI
         }
         private void SelectQuality(string name)
         {
-            if(!qualityOptions)return;
-            qualityOptions.Select(name);
+            if(TrackedView.Active)WorldMergeSettings.SetQuality(name);
+            else if(qualityOptions)qualityOptions.Select(name);
+            else return;
             RefreshQualitySelection();
         }
         private void RefreshQualitySelection()
         {
             displayedQuality=QualitySettings.GetQualityLevel();
-            string current=QualitySettings.names[displayedQuality];
+            string current=TrackedView.Active ? WorldMergeSettings.DisplayQuality : QualitySettings.names[displayedQuality];
             SetQualityButtonState(balancedQualityButton,current=="Balanced");
             SetQualityButtonState(ultraQualityButton,current=="Ultra");
         }

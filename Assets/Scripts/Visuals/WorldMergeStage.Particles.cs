@@ -172,7 +172,7 @@ namespace ArcaneArchive.Visuals
         public void UpdateDust(float time, float intensity, bool reduced)
         {
             if (!dustSystem || !dustSystem.gameObject.activeSelf) return;
-            int n = DustCount;
+            int n = Mathf.RoundToInt(DustCount*ArcaneArchive.Core.PcVrQuality.Density);
             for (int i = 0; i < n; i++)
             {
                 var seed = dustSeeds[i];
@@ -203,7 +203,7 @@ namespace ArcaneArchive.Visuals
         public void UpdateReform(float progress, bool reduced)
         {
             if (!reformSystem || !reformSystem.gameObject.activeSelf) return;
-            int n = ReformCount;
+            int n = Mathf.RoundToInt(ReformCount*ArcaneArchive.Core.PcVrQuality.Density);
             for (int i = 0; i < n; i++)
             {
                 var seed = reformSeeds[i];
@@ -237,7 +237,7 @@ namespace ArcaneArchive.Visuals
         public void UpdateAsh(float time, float convergence, float fallSpeed, bool reduced)
         {
             if (!ashSystem || !ashSystem.gameObject.activeSelf) return;
-            int n = AshCount;
+            int n = Mathf.RoundToInt(AshCount*ArcaneArchive.Core.PcVrQuality.Density);
             float c = Mathf.Clamp01(convergence);
             float easeC = c * c * (3f - 2f * c);
             Color ashColor = new Color(0.52f, 0.45f, 0.62f, 1f);

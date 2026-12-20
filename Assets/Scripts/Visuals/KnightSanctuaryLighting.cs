@@ -15,6 +15,7 @@ namespace ArcaneArchive.Visuals
         float oldIntensity,oldFogDensity,oldReflection;bool oldFog,ownsState;
         RenderPipelineAsset oldGraphics,oldQuality;
         int oldAntiAliasing;
+        bool stageProfile;
         BossEncounter encounter;float previousClock=-1;
         UniversalAdditionalCameraData cameraData;bool oldPost;
         void OnEnable()
@@ -23,7 +24,8 @@ namespace ArcaneArchive.Visuals
             oldMode=RenderSettings.ambientMode;oldSky=RenderSettings.ambientSkyColor;oldEquator=RenderSettings.ambientEquatorColor;oldGround=RenderSettings.ambientGroundColor;
             oldIntensity=RenderSettings.ambientIntensity;oldFog=RenderSettings.fog;oldFogColor=RenderSettings.fogColor;oldFogDensity=RenderSettings.fogDensity;oldReflection=RenderSettings.reflectionIntensity;
             oldAntiAliasing=QualitySettings.antiAliasing;oldGraphics=GraphicsSettings.defaultRenderPipeline;oldQuality=QualitySettings.renderPipeline;ownsState=true;
-            if(pipeline){GraphicsSettings.defaultRenderPipeline=pipeline;QualitySettings.renderPipeline=pipeline;}
+            stageProfile = PcVrQuality.EnterStage(pipeline);
+            if(pipeline && !stageProfile){GraphicsSettings.defaultRenderPipeline=pipeline;QualitySettings.renderPipeline=pipeline;}
             RenderSettings.ambientMode=AmbientMode.Trilight;
             RenderSettings.ambientSkyColor=new Color(.5f,.52f,.55f);RenderSettings.ambientEquatorColor=new Color(.31f,.30f,.29f);RenderSettings.ambientGroundColor=new Color(.23f,.22f,.21f);
             RenderSettings.ambientIntensity=1;RenderSettings.fog=false;RenderSettings.reflectionIntensity=.8f;
@@ -48,7 +50,9 @@ namespace ArcaneArchive.Visuals
             if(!ownsState)return;
             RenderSettings.ambientMode=oldMode;RenderSettings.ambientSkyColor=oldSky;RenderSettings.ambientEquatorColor=oldEquator;RenderSettings.ambientGroundColor=oldGround;RenderSettings.ambientIntensity=oldIntensity;
             RenderSettings.fog=oldFog;RenderSettings.fogColor=oldFogColor;RenderSettings.fogDensity=oldFogDensity;RenderSettings.reflectionIntensity=oldReflection;
-            GraphicsSettings.defaultRenderPipeline=oldGraphics;QualitySettings.renderPipeline=oldQuality;QualitySettings.antiAliasing=oldAntiAliasing;
+            if (stageProfile) PcVrQuality.LeaveStage(pipeline);
+            else {GraphicsSettings.defaultRenderPipeline=oldGraphics;QualitySettings.renderPipeline=oldQuality;QualitySettings.antiAliasing=oldAntiAliasing;}
+            stageProfile=false;
             if(cameraData)cameraData.renderPostProcessing=oldPost;
             ownsState=false;previousClock=-1;Pressure=0;
         }

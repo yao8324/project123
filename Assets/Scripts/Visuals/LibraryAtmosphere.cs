@@ -8,6 +8,8 @@ namespace ArcaneArchive.Visuals
     {
         Material haze;
         readonly List<Light> lamps=new();
+        readonly List<(ParticleSystem system,float rate)> fields = new();
+        float lastDensity = -1, nextFlicker;
         bool still;
         public void Install(Transform boss)
         {
@@ -51,11 +53,13 @@ namespace ArcaneArchive.Visuals
             main.startSpeed=0;
             main.startColor=color;
             main.startSize=new ParticleSystem.MinMaxCurve(size*.46f,size);
-            main.maxParticles=180;
+            float density = PcVrQuality.Density;
+            main.maxParticles = Mathf.CeilToInt(180*density);
             main.prewarm=true;
             main.loop=true;
             var shape=ps.shape;shape.shapeType=ParticleSystemShapeType.Box;shape.scale=box;
-            var emit=ps.emission;emit.rateOverTime=rate;
+            var emit=ps.emission;emit.rateOverTime=rate*density;
+            fields.Add((ps,rate));
             var velocity=ps.velocityOverLifetime;
             velocity.enabled=true;velocity.space=ParticleSystemSimulationSpace.World;
             velocity.y=steam?.095f:-.075f;
@@ -73,8 +77,25 @@ namespace ArcaneArchive.Visuals
 
         void Update()
         {
+            float density = PcVrQuality.Density;
+            if (density != lastDensity)
+            {
+                lastDensity = density;
+                foreach (var (system,rate) in fields)
+                {
+                    if (!system) continue;
+                    var emission = system.emission;
+                    emission.rateOverTime = rate*density;
+                    var main = system.main;
+                    main.maxParticles = Mathf.CeilToInt(180*density);
+                    var noise = system.noise;
+                    noise.quality = density < .6f ? ParticleSystemNoiseQuality.Low : ParticleSystemNoiseQuality.High;
+                }
+            }
             if(still)return;
             float t=Time.time;
+            if (density<1 && t < nextFlicker) return;
+            nextFlicker=t+1f/30f;
             for(int i=0;i<lamps.Count;i++)
                 if(lamps[i])lamps[i].intensity=4.8f+.24f*Mathf.Sin(t*5+i)+.14f*Mathf.Sin(t*8.6f+i*2);
         }

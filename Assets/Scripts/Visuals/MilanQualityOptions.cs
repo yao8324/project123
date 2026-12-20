@@ -9,6 +9,11 @@ namespace ArcaneArchive.Visuals
     {
         void Awake()
         {
+            if (ArcaneArchive.Core.TrackedView.Active)
+            {
+                ArcaneArchive.Core.PcVrQuality.Refresh();
+                return;
+            }
             string[] args = Environment.GetCommandLineArgs();
             // A tested window size on the target Mac; explicit launch dimensions take precedence.
             if (!Application.isEditor && Array.IndexOf(args, "-screen-width") < 0 &&
@@ -20,6 +25,7 @@ namespace ArcaneArchive.Visuals
         }
         void Update()
         {
+            if (ArcaneArchive.Core.TrackedView.Active) return;
             if (Keyboard.current?.f8Key.wasPressedThisFrame == true) Select("Balanced");
             if (Keyboard.current?.f9Key.wasPressedThisFrame == true) Select("Ultra");
         }
@@ -28,7 +34,7 @@ namespace ArcaneArchive.Visuals
             int index = Array.IndexOf(QualitySettings.names, name);
             if (index < 0) { Debug.LogError("Missing authored Milan quality profile: " + name); return; }
             ArcaneArchive.Core.WorldMergeSettings.SetQuality(name);
-            Application.targetFrameRate = 60;
+            if (!ArcaneArchive.Core.TrackedView.Active) Application.targetFrameRate = 60;
             if (TryGetComponent<ArcaneArchive.UI.RecoveryMenu>(out var menu)) menu.ShowQualityHint(name);
         }
     }

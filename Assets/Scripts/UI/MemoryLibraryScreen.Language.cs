@@ -265,9 +265,14 @@ namespace ArcaneArchive.UI
             ActionButton(card, "−", 65, 132, 70, 48, () => ChangeVolume(-10), Tone.Soft, Symbol.None, 22).gameObject.name = "MasterVolumeDown";
             Label(card, "Volume value", WorldMergeSettings.Volume + "%", 205, 132, 160, 48, 25, Ink, true, TextAlignmentOptions.Center);
             ActionButton(card, "+", 345, 132, 70, 48, () => ChangeVolume(10), Tone.Soft, Symbol.None, 22);
-            Label(card, "Quality", L("画质", "Quality"), 205, 80, 355, 32, 20, Muted);
-            ActionButton(card, L("均衡", "Balanced"), 111, 34, 170, 48, () => { WorldMergeSettings.SetQuality("Balanced"); ShowLanguageSettings(); }, WorldMergeSettings.Quality == "Balanced" ? Tone.Main : Tone.Soft, Symbol.None, 18);
-            ActionButton(card, L("高画质", "High"), 299, 34, 170, 48, () => { WorldMergeSettings.SetQuality("Ultra"); ShowLanguageSettings(); }, WorldMergeSettings.Quality == "Ultra" ? Tone.Main : Tone.Soft, Symbol.None, 18);
+            bool vr = TrackedView.Active;
+            Label(card, "Quality", vr ? L("VR 画质", "VR quality") : L("画质", "Quality"), 205, 80, 355, 32, 20, Muted);
+            ActionButton(card, vr ? L("流畅", "Performance") : L("均衡", "Balanced"), 111, 34, 170, 48,
+                () => { WorldMergeSettings.SetQuality("Balanced"); ShowLanguageSettings(); },
+                WorldMergeSettings.DisplayQuality == "Balanced" ? Tone.Main : Tone.Soft, Symbol.None, 18);
+            ActionButton(card, vr ? L("清晰", "Detail") : L("高画质", "High"), 299, 34, 170, 48,
+                () => { WorldMergeSettings.SetQuality("Ultra"); ShowLanguageSettings(); },
+                WorldMergeSettings.DisplayQuality == "Ultra" ? Tone.Main : Tone.Soft, Symbol.None, 18);
             if(TrackedView.Active)
             {
                 Label(card,"Turn",L("右摇杆分段转向","Right stick snap turn"),205,-18,355,32,20,Muted);

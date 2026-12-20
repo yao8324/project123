@@ -80,6 +80,7 @@ namespace ArcaneArchive.UI
             }
             if (readingIndex>=0)
             {
+                TrackedAimGuide.Reading(view);
                 int step = PageGesture(input);
                 if (step == 0) step = TrackedView.PageStep;
                 if (step != 0) { ChangeLeaf(step); return true; }

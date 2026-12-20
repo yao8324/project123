@@ -27,6 +27,10 @@ namespace ArcaneArchive.Core
         private const string VolumeKey = "TheSixthChime.Volume";
         private const string SubtitlesKey = "TheSixthChime.Subtitles";
         private const string QualityKey = "TheSixthChime.Quality";
+        private const string VrQualityKey = "TheSixthChime.VR.Quality";
+        private static bool? vrDetail;
+        public static bool VrDetail => vrDetail ??= LibraryPreferences.GetInt(VrQualityKey,0)==1;
+        public static string DisplayQuality => TrackedView.Active ? (VrDetail ? "Ultra" : "Balanced") : Quality;
         private const string SensitivityKey = "TheSixthChime.Sensitivity";
         private const string TurnKey = "TheSixthChime.SnapDegrees";
         private static int? volume, quality, sensitivity, turnDegrees;
@@ -62,6 +66,14 @@ namespace ArcaneArchive.Core
         }
         public static void SetQuality(string name)
         {
+            if (TrackedView.Active)
+            {
+                vrDetail = name == "Ultra";
+                LibraryPreferences.SetInt(VrQualityKey, vrDetail.Value ? 1 : 0);
+                LibraryPreferences.Save();
+                PcVrQuality.Refresh();
+                return;
+            }
             quality = name == "Ultra" ? 1 : 0;
             LibraryPreferences.SetInt(QualityKey, quality.Value);
             LibraryPreferences.Save();
@@ -83,6 +95,6 @@ namespace ArcaneArchive.Core
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetCache() { reducedMotion = null; subtitles = null; volume = quality = sensitivity = turnDegrees = null; }
+        private static void ResetCache() { reducedMotion = subtitles = vrDetail = null; volume = quality = sensitivity = turnDegrees = null; }
     }
 }

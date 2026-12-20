@@ -17,6 +17,11 @@ namespace ArcaneArchive.Core
         LineRenderer beam,tip,route;
         Material rayInk,trailInk;
         int sampleFrame=-1,hitFrame=-1,routeFrame=-1;
+        int readingFrame = -1;
+        internal static void Reading(Camera camera)
+        {
+            if (camera) For(camera).readingFrame = Time.frameCount;
+        }
         Ray ray;
         Vector3 end;
         bool hot,held;
@@ -158,10 +163,11 @@ namespace ArcaneArchive.Core
                 start=head.TransformPoint(new Vector3(.14f,-.135f,.24f));
             var stop=Vector3.MoveTowards(end,head.position,.009f);
             rayInk.color=held?Click:hot?Focus:Idle;
-            beam.widthMultiplier=hot?.0042f:.0027f;
+            bool paper = readingFrame == Time.frameCount && !hot;
+            beam.widthMultiplier = paper ? .0012f : hot ? .0042f : .0027f;
             beam.SetPosition(0,start);
             beam.SetPosition(1,stop);
-            tip.widthMultiplier=hot?.019f:.011f;
+            tip.widthMultiplier = paper ? .006f : hot ? .019f : .011f;
             tip.SetPosition(0,stop-head.right*.0006f);
             tip.SetPosition(1,stop+head.right*.0006f);
         }
