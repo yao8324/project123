@@ -34,6 +34,8 @@
 
 ## 测试与构建
 
+写报告可直接使用 [VR 素材库](Docs/TheSixthChime/VR-Report/README.md)，包含 5 段模拟录像、16 张高清原图和中文图注。
+
 组员补拍可用 **Arcane Archive → 跟踪交互预览 → 录制白馆导览**。会在独立目录保存一段入馆视频和五张画面。详见 [VR 模拟素材、操作步骤与报告图注](Docs/TheSixthChime/VRRecording-20261220.md)。
 
 真机测试从 **Arcane Archive → PC VR 真机测试 → 白馆 / 主线** 进入。两个入口均使用独立测试资料，不会载入正式馆藏。

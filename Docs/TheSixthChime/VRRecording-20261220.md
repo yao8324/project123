@@ -28,7 +28,7 @@
 
 - Unity 工程压缩包收录 `Assets`、`Packages`、`ProjectSettings` 和必要说明，含实际大文件。解压到较短路径后，用 Unity Hub 添加包含这三个目录的文件夹。首次导入需重建 Library，包管理器可能需要联网与 Git。打开 `Assets/CloudMemoryLibrary/Scenes/MemoryLibraryMenu.unity`。
 - Windows x64 压缩包使用此前已验证的 `038d337d` 游戏构建。本轮只改编辑器脚本与说明，运行时内容相同。完整解压后启动 `TheSixthChime.exe`。PC VR 使用 Windows 串流与两只运动手柄。
-- 本地交付位置为 `Builds/TheSixthChime/Delivery-20261220`。个人存档、测试资料、缓存、录制成品及压缩包不纳入源码提交。
+- [VR 报告素材库](VR-Report/README.md) 收录全部五段视频、十六张截图、图注和离线预览页。本地交付位置为 `Builds/TheSixthChime/Delivery-20261220`。个人存档、测试资料、缓存及压缩包留在本地。
 
 ## 脚本与复测
 
