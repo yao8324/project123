@@ -56,10 +56,77 @@ namespace ArcaneArchive.UI
             bookSpace.SetPositionAndRotation(point-frame*ReadingPosition,frame);
         }
 
+        bool sweepingPage;
+        Vector3 sweepOrigin;
+
+        int PageGesture(TrackedControls input)
+        {
+            if (!bookSpace || !heldBook || !input.Guard || input.Select ||
+                !TrackedView.TryHand(false, out var right))
+            {
+                sweepingPage = false;
+                return 0;
+            }
+            if (TrackedView.GuardStarted)
+            {
+                sweepingPage = true;
+                sweepOrigin = right.position;
+                return 0;
+            }
+            if (!sweepingPage) return 0;
+            Vector3 slide = heldBook.transform.InverseTransformDirection(right.position - sweepOrigin);
+            if (Mathf.Abs(slide.x) < .115f || Mathf.Abs(slide.x) < Mathf.Abs(slide.y) * 1.25f) return 0;
+            sweepingPage = false; // one leaf per grip
+            return slide.x < 0 ? 1 : -1;
+        }
+
         void FollowBookAnchor()
         {
-            var anchor=TrackedView.ReadingAnchor;
-            if(bookSpace && anchor)OrientBook(anchor.position,anchor.rotation);
+            if (!bookSpace) return;
+            var anchor = TrackedView.ReadingAnchor;
+            if (anchor) { OrientBook(anchor.position,anchor.rotation); return; }
+            if (!heldBook || handlingBook || pageMotion != null || readingIndex < 0) return;
+            var input = TrackedView.Sample(view);
+            if (!input.SkillModifier || input.Guard || input.Select || TrackedView.Centered ||
+                !TrackedView.TryHand(true, out var left)) return;
+
+            // Grip to move, release to pin. Use both palms for the lower corners when
+            // available. A single hand carries the left board without rolling the horizon.
+            var eye = view.transform;
+            var across = heldBook.transform.right;
+            Vector3 midpoint = left.position + across * .18f;
+            if (TrackedView.TryHand(false, out var right))
+            {
+                Vector3 span = right.position - left.position;
+                if (span.magnitude < .17f || span.magnitude > .69f || Vector3.Dot(span, across) < .1f) return;
+                midpoint = (left.position + right.position) * .5f;
+                across = span.normalized;
+            }
+            var forward = Vector3.ProjectOnPlane(midpoint-eye.position, Vector3.up);
+            if (forward.sqrMagnitude < .035f) return;
+            var upright = Quaternion.LookRotation(forward.normalized, Vector3.up);
+            var palms = Vector3.Cross(across, Vector3.up);
+            float yaw = Mathf.Clamp(Vector3.SignedAngle(forward, palms, Vector3.up), -28f, 28f);
+            float roll = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(across.y, -1f, 1f)) * Mathf.Rad2Deg, -13, 13);
+            float pitch = Mathf.Atan2(eye.position.y-midpoint.y-.12f, forward.magnitude) * Mathf.Rad2Deg;
+            var orientation = upright * Quaternion.Euler(Mathf.Clamp(pitch + 7,-16,47), yaw, roll);
+            var offset = midpoint + orientation * new Vector3(0,.12f,.026f) - eye.position;
+            float range = Mathf.Clamp(offset.magnitude,.41f,.83f);
+            var along = offset.normalized;
+            // Ease only the book, never the head. Refuse a position inside the furniture.
+            int count = Physics.BoxCastNonAlloc(eye.position, new Vector3(.206f,.15f,.022f), along,
+                bookClearance,orientation,range+.045f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; ++i)
+            {
+                var hit = bookClearance[i];
+                if (hit.transform.IsChildOf(player.transform)) continue;
+                range = Mathf.Min(range,hit.distance-.045f);
+            }
+            if (range < .36f) return;
+            float blend = 1 - Mathf.Exp(-18 * Time.unscaledDeltaTime);
+            var pose = heldBook.transform;
+            OrientBook(Vector3.Lerp(pose.position,eye.position + along*range,blend),
+                Quaternion.Slerp(pose.rotation,orientation,blend));
         }
 
         void PlaceReadingText(bool folding = false)
@@ -97,6 +164,7 @@ namespace ArcaneArchive.UI
 
         void ReleaseHeldVolume()
         {
+            sweepingPage = false;
             if(bookSpace)Destroy(bookSpace.gameObject);
             else if(heldBook)Destroy(heldBook);
             bookSpace=null;

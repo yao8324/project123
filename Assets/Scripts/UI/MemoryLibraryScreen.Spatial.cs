@@ -78,10 +78,11 @@ namespace ArcaneArchive.UI
                 if (!bookSpace) PositionPanel(false);
                 else if (!TrackedView.ReadingAnchor) CenterBook();
             }
-            if (readingIndex>=0 && TrackedView.PageStep!=0)
+            if (readingIndex>=0)
             {
-                ChangeLeaf(TrackedView.PageStep);
-                return true;
+                int step = PageGesture(input);
+                if (step == 0) step = TrackedView.PageStep;
+                if (step != 0) { ChangeLeaf(step); return true; }
             }
             if (TrackedView.Selected) pointer.Bind(card);
             return pointer.PointAt(card, input, true);

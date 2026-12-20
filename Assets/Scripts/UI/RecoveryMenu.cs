@@ -16,7 +16,7 @@ namespace ArcaneArchive.UI
     public sealed partial class RecoveryMenu : MonoBehaviour
     {
         private Page settingsReturnPage = Page.Menu;
-        public enum Page { Explore, Menu, Help, Settings, Gallery, Book, Reading, Upload, Search, Exit, DeepExplore, BattleResult, CombatControls, Equipment, CampaignStory, CampaignFieldPause, CampaignStoryPause }
+        public enum Page { Explore, Menu, Help, Settings, Gallery, Book, Reading, Upload, Search, Exit, DeepExplore, BattleResult, CombatControls, Equipment, CampaignStory, CampaignFieldPause, CampaignStoryPause, LocalFiles, QueryKeys }
         public ArcaneArchive.Core.KnightDefinition bookKnight;
         public TMP_FontAsset bookKnightFont;
         private ArcaneArchive.Core.BossEncounter Encounter => GetComponent<ArcaneArchive.Core.BossEncounter>();
@@ -248,6 +248,8 @@ namespace ArcaneArchive.UI
                 case Page.Settings:ShowPage(settingsReturnPage);break;
                 case Page.Upload:if(StoryArchive)Resume();else Open();break;
                 case Page.Search:ShowPage(Page.Upload);break;
+                case Page.LocalFiles:ShowPage(Page.Upload);break;
+                case Page.QueryKeys:ShowPage(Page.Search);break;
                 default:Open();break;
             }
         }
@@ -389,6 +391,8 @@ namespace ArcaneArchive.UI
                 case Page.Reading:BuildReading(inner.transform);break;
                 case Page.Upload:BuildForbiddenArchive(inner.transform);break;
                 case Page.Search:BuildForbiddenSearch(inner.transform);break;
+                case Page.LocalFiles:BuildArchiveControls(inner.transform,true);break;
+                case Page.QueryKeys:BuildArchiveControls(inner.transform,false);break;
                 case Page.Exit:BuildExit(inner.transform);break;
                 case Page.BattleResult:BuildBattleResult(inner.transform);break;
                 case Page.CombatControls:BuildCombatControls(inner.transform);break;

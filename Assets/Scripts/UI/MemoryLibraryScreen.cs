@@ -161,6 +161,7 @@ namespace ArcaneArchive.UI
             bool rightClick = mode == Mode.Visitor && Mouse.current?.rightButton.wasPressedThisFrame == true;
             if (back || player.Bindings.MenuAction.WasPressedThisFrame() || rightClick)
             {
+                if (returnFromTools != null) { returnFromTools(); return; }
                 if (readingIndex >= 0) StartCoroutine(PutBookBack());
                 else if (languageSettings) ReturnFromLanguageSettings();
                 else if (modal && (mode != Mode.Visitor || books.Length > 0)) CloseCard();
@@ -194,6 +195,7 @@ namespace ArcaneArchive.UI
 
         private void ChooseFiles(bool append)
         {
+            if (spatial) { ChooseTrackedFiles(append); return; }
             try
             {
                 var paths = ForbiddenBookFilePicker.SelectVisitorFiles();
@@ -437,6 +439,7 @@ namespace ArcaneArchive.UI
 
         private void RemoveCard()
         {
+            returnFromTools = null;
             if (veilUI)
             {
                 veilUI.gameObject.SetActive(false);

@@ -262,9 +262,10 @@ namespace ArcaneArchive.UI
             carriedBookVisual.transform.localScale = Vector3.one * (.43f * growth);
             Vector3 palm = archiveCarryView && archiveCarryView.shieldPivot ?
                 archiveCarryView.shieldPivot.position : eye.TransformPoint(new Vector3(.28f, -.28f, .51f));
+            var frame = ArcaneArchive.Core.TrackedView.TryHand(false, out var hand) ? hand.rotation : eye.rotation;
             carriedBookVisual.transform.SetPositionAndRotation(
-                palm + eye.up * (.095f + .028f * (1 - growth)) + eye.forward * .10f - eye.right * .035f,
-                eye.rotation * Quaternion.Euler(-42f, -18f, 12f));
+                palm + frame * new Vector3(-.035f, .095f + .028f * (1 - growth), .10f),
+                frame * Quaternion.Euler(-42f, -18f, 12f));
         }
 
         private void ClearCarriedBookPresentation()

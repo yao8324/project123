@@ -12,7 +12,9 @@ namespace ArcaneArchive.UI
     {
         private const int RowsPerPage = 5;
 
-        private void ShowSearch()
+        private void ShowSearch() => ShowSearchResults("");
+
+        private void ShowSearchResults(string initial)
         {
             OpenPanel(new Vector2(890, 594), indexSheets: true);
             PageHeading(L("检索馆藏", "Search library"), Symbol.Search,
@@ -29,6 +31,14 @@ namespace ArcaneArchive.UI
             var placeholder = Label(mask, "Placeholder", L("输入书名或正文关键词", "Search titles and full text"),
                 0, 0, 660, 42, 19, Muted);
             var field = input.gameObject.AddComponent<TMP_InputField>();
+            if (spatial)
+            {
+                mask.anchoredPosition = new Vector2(-78, 0);
+                mask.sizeDelta = new Vector2(508, 48);
+                value.rectTransform.sizeDelta = placeholder.rectTransform.sizeDelta = new Vector2(502, 42);
+                ActionButton(input, L("键盘", "Keyboard"), 267, 0, 137, 45,
+                    () => OpenSearchKeys(field.text), Tone.Main);
+            }
             field.targetGraphic = surface;
             field.textViewport = mask;
             field.textComponent = value;
@@ -93,9 +103,10 @@ namespace ArcaneArchive.UI
             }
             field.onValueChanged.AddListener(Refresh);
             field.onSubmit.AddListener(_ => { if (!field.wasCanceled && matches.Count == 1) HighlightBook(matches[0]); });
-            Refresh("");
+            field.SetTextWithoutNotify(initial);
+            Refresh(initial);
             if (spatial) ArcaneArchive.Core.TrackedView.BindSearch(field);
-            field.ActivateInputField();
+            else field.ActivateInputField();
         }
 
         private void ShowExcerpt(RectTransform parent, int index, string query)

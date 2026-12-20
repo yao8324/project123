@@ -9,6 +9,8 @@ namespace ArcaneArchive.Core
     public struct TrackedControls
     {
         public Ray Pointer;
+        // Optional world poses. A missing hand falls back independently to the authored rig.
+        public Pose? LeftHand, RightHand;
         public Vector2 Move, Navigate;
         public bool Select, Back, Recenter, List, Strike, Guard, Jump, Dash, SkillModifier;
         public int Skill; // 0 at rest, 1..4 for the four existing skill slots.
@@ -27,6 +29,8 @@ namespace ArcaneArchive.Core
 
         static int lastFrame = -2;
         static TrackedControls current, previous;
+        static Transform sampledEye;
+        static Vector3 sampledPosition;
         static bool axisArmed;
         static bool waitForRelease;
         static bool Current => lastFrame == Time.frameCount && Active;
@@ -49,6 +53,11 @@ namespace ArcaneArchive.Core
         internal static void TurnPointer(Camera eye, Vector3 previousEye, Quaternion turn)
         {
             if (!Current || !eye) return;
+            current.LeftHand = TurnHand(current.LeftHand);
+            current.RightHand = TurnHand(current.RightHand);
+            Pose? TurnHand(Pose? hand) => hand.HasValue ?
+                new Pose(eye.transform.position + turn * (hand.Value.position - previousEye), turn * hand.Value.rotation) : null;
+            sampledPosition = eye.transform.position;
             var ray = current.Pointer;
             current.Pointer = new Ray(eye.transform.position + turn * (ray.origin - previousEye), turn * ray.direction);
             TrackedAimGuide.Aim(eye, current.Pointer, current.Select);
@@ -58,6 +67,7 @@ namespace ArcaneArchive.Core
         {
             lastFrame = -2;
             current = previous = default;
+            sampledEye = null;
             waitForRelease = false;
             axisArmed = false;
             PageStep = 0;
@@ -76,6 +86,8 @@ namespace ArcaneArchive.Core
             lastFrame = Time.frameCount;
             previous = current;
             current = ReadControls != null ? ReadControls(view) : DeviceControls(view.transform);
+            sampledEye = view.transform;
+            sampledPosition = sampledEye.position;
             // A trigger held through a wall must not click the next target on returning.
             if (PcVrSession.HeadBlocked || waitForRelease)
             {
@@ -118,11 +130,52 @@ namespace ArcaneArchive.Core
                 head.TryGetFeatureValue(CommonUsages.deviceRotation, out rotation);
         }
 
+        internal static bool TryHand(bool left, out Pose pose)
+        {
+            var hand = left ? current.LeftHand : current.RightHand;
+            pose = hand.GetValueOrDefault();
+            if (!Current || !sampledEye || !hand.HasValue || PcVrSession.HeadBlocked ||
+                !(Quaternion.Dot(pose.rotation,pose.rotation) > .5f) ||
+                !((pose.position - sampledPosition).sqrMagnitude < 4f)) return false;
+            // Walking can move the rig after Update's first input sample.
+            pose.position += sampledEye.position - sampledPosition;
+            return true;
+        }
+
+        static bool ReadHand(InputDevice hand, Vector3 origin, Quaternion toWorld, Vector3 eye, out Pose pose)
+        {
+            pose = default;
+            if (!hand.isValid || (hand.TryGetFeatureValue(CommonUsages.isTracked, out bool visible) && !visible) ||
+                !hand.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 point) ||
+                !hand.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion rotation) ||
+                !((point - origin).sqrMagnitude < 4f) || !(Quaternion.Dot(rotation, rotation) > .5f)) return false;
+            pose = new Pose(eye + toWorld * (point - origin), toWorld * rotation);
+            return true;
+        }
+
+        static void ReadHands(Transform eye, InputDevice left, InputDevice right, ref TrackedControls input)
+        {
+            var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            if (!head.isValid || (head.TryGetFeatureValue(CommonUsages.isTracked, out bool valid) && !valid) ||
+                !HeadPose(head, out var origin, out var facing) || !(Quaternion.Dot(facing,facing) > .5f)) return;
+            var toWorld = eye.rotation * Quaternion.Inverse(facing);
+            if (ReadHand(left, origin, toWorld, eye.position, out var sword)) input.LeftHand = sword;
+            if (!ReadHand(right, origin, toWorld, eye.position, out var shield)) return;
+            input.RightHand = shield;
+            // The laser uses the OpenXR aim pose, not the shield's grip rotation.
+            if (right.TryGetFeatureValue(new InputFeatureUsage<Vector3>("PointerPosition"), out var aim) &&
+                right.TryGetFeatureValue(new InputFeatureUsage<Quaternion>("PointerRotation"), out var turn) &&
+                Quaternion.Dot(turn,turn) > .5f && (aim - origin).sqrMagnitude < 4f)
+                input.Pointer = new Ray(eye.position + toWorld * (aim-origin), toWorld * turn * Vector3.forward);
+            else input.Pointer = new Ray(shield.position,shield.rotation * Vector3.forward);
+        }
+
         static TrackedControls DeviceControls(Transform eye)
         {
             var input = new TrackedControls();
             var right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             var left = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            ReadHands(eye, left, right, ref input);
             if (left.isValid)
             {
                 left.TryGetFeatureValue(CommonUsages.primary2DAxis, out input.Move);
@@ -130,6 +183,7 @@ namespace ArcaneArchive.Core
                 left.TryGetFeatureValue(CommonUsages.secondaryButton, out input.Jump);
                 left.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out input.Dash);
                 input.Strike = Pressed(left, CommonUsages.triggerButton, CommonUsages.trigger, current.Strike);
+                input.SkillModifier = Pressed(left, CommonUsages.gripButton, CommonUsages.grip, current.SkillModifier);
             }
             if (!right.isValid) return input;
             right.TryGetFeatureValue(CommonUsages.primary2DAxis, out input.Navigate);
@@ -137,7 +191,6 @@ namespace ArcaneArchive.Core
 
             // Hold the off-hand grip and flick up, right, down or left.
             // Latch one skill until the stick is returned to centre.
-            input.SkillModifier = left.isValid && Pressed(left, CommonUsages.gripButton, CommonUsages.grip, current.SkillModifier);
             if (input.SkillModifier)
             {
                 var axis = input.Navigate;
@@ -150,20 +203,6 @@ namespace ArcaneArchive.Core
             right.TryGetFeatureValue(CommonUsages.primaryButton, out input.Recenter);
             input.Select = Pressed(right, CommonUsages.triggerButton, CommonUsages.trigger, current.Select);
 
-            var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
-            if (head.isValid && right.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) && tracked
-                && (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool seeing) || seeing)
-                && HeadPose(head, out var origin, out var facing)
-                && right.TryGetFeatureValue(CommonUsages.devicePosition, out var point)
-                && right.TryGetFeatureValue(CommonUsages.deviceRotation, out var rotation))
-            {
-                var toWorld = eye.rotation * Quaternion.Inverse(facing);
-                // Prefer the OpenXR aim pose. Older devices expose only the grip.
-                if (right.TryGetFeatureValue(new InputFeatureUsage<Vector3>("PointerPosition"),out var aim) &&
-                    right.TryGetFeatureValue(new InputFeatureUsage<Quaternion>("PointerRotation"),out var turn) &&
-                    Quaternion.Dot(turn,turn)>.5f) { point=aim; rotation=turn; }
-                input.Pointer = new Ray(eye.position + toWorld * (point-origin), toWorld * rotation * Vector3.forward);
-            }
             return input;
         }
     }

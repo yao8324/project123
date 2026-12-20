@@ -102,17 +102,47 @@ namespace ArcaneArchive.Player
             guardPulse=WorldMergeSettings.ReducedMotion?0:parry?1:.57f;
             if(parry && melee && melee.loadout)MeleeEffects.Burst(transform,shieldPivot.position+viewCamera.transform.forward*.14f,-viewCamera.transform.forward,melee.loadout.goldEffect,encounter,true);
         }
-        static void Grip(Transform pivot, Transform anchor, Vector3 position, Quaternion rotation)
+        float leftTracking, rightTracking;
+        void Grip(Transform pivot, Transform anchor, Vector3 position, Quaternion rotation, bool sword)
         {
             if (!pivot) return;
-            if (TrackedView.Active && anchor) pivot.SetPositionAndRotation(anchor.position,anchor.rotation);
-            else pivot.SetLocalPositionAndRotation(position,rotation);
+            if (TrackedView.Active && anchor)
+            {
+                pivot.SetPositionAndRotation(anchor.position,anchor.rotation);
+                return;
+            }
+            if (!TrackedView.Active)
+            {
+                leftTracking = rightTracking = 0;
+                pivot.SetLocalPositionAndRotation(position,rotation);
+                return;
+            }
+
+            bool tracked = TrackedView.TryHand(sword, out var hand);
+            ref float weight = ref (sword ? ref leftTracking : ref rightTracking);
+            weight = Mathf.MoveTowards(weight, tracked ? 1 : 0, Time.unscaledDeltaTime * 9f);
+            if (!tracked)
+            {
+                float blend = weight <= 0 ? 1 : 1 - Mathf.Exp(-24 * Time.unscaledDeltaTime);
+                pivot.SetLocalPositionAndRotation(Vector3.Lerp(pivot.localPosition, position, blend),
+                    Quaternion.Slerp(pivot.localRotation, rotation, blend));
+                return;
+            }
+            // Preserve the gameplay contact timing with a small wrist articulation. The
+            // hilt and the strap stay at the tracked palms even through a committed attack.
+            Quaternion bind = sword ? SwordRestRotation : Quaternion.Euler(ShieldRestAngles);
+            float arc = sword ? (melee && melee.Busy ? 34 : 0) : guardWeight * 12;
+            Quaternion aim = hand.rotation * Quaternion.RotateTowards(bind, rotation, arc);
+            Vector3 world = pivot.parent.TransformPoint(position);
+            Quaternion worldRotation = pivot.parent.rotation * rotation;
+            pivot.SetPositionAndRotation(Vector3.Lerp(world, hand.position, weight),
+                Quaternion.Slerp(worldRotation, aim, weight));
         }
 
         void ApplyPose()
         {
-            Grip(swordPivot,TrackedView.SwordGrip,swordPosition,swordRotation);
-            Grip(shieldPivot,TrackedView.ShieldGrip,shieldPosition,Quaternion.Euler(shieldAngles));
+            Grip(swordPivot,TrackedView.SwordGrip,swordPosition,swordRotation,true);
+            Grip(shieldPivot,TrackedView.ShieldGrip,shieldPosition,Quaternion.Euler(shieldAngles),false);
             if (arms==null || !viewCamera || (TrackedView.Active && TrackedView.HideCombatHands)) return;
             Transform eye=viewCamera.transform;
             float bottom=Mathf.Tan(viewCamera.fieldOfView * Mathf.Deg2Rad * .5f);

@@ -227,9 +227,16 @@ namespace ArcaneArchive.UI
         private void ImportArchiveFile()
         {
             if (!AtMemoryCircle) return;
+            if (ArcaneArchive.Core.TrackedView.Active) { ShowPage(Page.LocalFiles); return; }
+            try { ImportArchivePath(ForbiddenBookFilePicker.SelectText()); }
+            catch (Exception exception) when (IsArchiveError(exception)) { SetArchiveStatus(exception.Message); }
+        }
+
+        private void ImportArchivePath(string path)
+        {
+            if (!AtMemoryCircle) { ShowPage(Page.Upload); return; }
             try
             {
-                var path = ForbiddenBookFilePicker.SelectText();
                 if (string.IsNullOrEmpty(path))
                 {
                     SetArchiveStatus(T("已取消选择，可以重新选择文件。"));
@@ -318,7 +325,14 @@ namespace ArcaneArchive.UI
             field.characterLimit = 100;
             field.text = archiveQuery;
             field.onSubmit.AddListener(text => SearchArchive(text));
-            Button(parent, T("搜索"), new Vector2(253, 105), new Vector2(170, 42), () => SearchArchive(field.text));
+            if (ArcaneArchive.Core.TrackedView.Active)
+            {
+                field.richText = false;
+                Button(parent, ArcaneArchive.Core.LibraryLanguage.L("键盘", "Keyboard"), new Vector2(211,105),
+                    new Vector2(114,42), () => { draftSearch = field.text; ShowPage(Page.QueryKeys); });
+                Button(parent, T("搜索"), new Vector2(332,105), new Vector2(110,42), () => SearchArchive(field.text));
+            }
+            else Button(parent, T("搜索"), new Vector2(253, 105), new Vector2(170, 42), () => SearchArchive(field.text));
 
             List<ForbiddenBook> books;
             try { books = Archive.Search(archiveQuery); }

@@ -94,6 +94,9 @@ namespace ArcaneArchive.UI
                 Canvas.ForceUpdateCanvases();
                 scroll.verticalNormalizedPosition = ratio;
             }
+            if (bookSpace)
+                Label(card, "Holding guide", L("左握把捧书  ·  右握把横扫翻页", "Left grip to hold · Right to swipe"),
+                    -195, -151, 287, 31, 14, Muted, false, TextAlignmentOptions.Center);
             string guide = bookSpace ? L("右摇杆滚动及翻页", "Right stick to scroll / turn")
                 : L("滚轮浏览  ·  ← → 翻页", "Scroll  ·  ← → Turn page");
             Label(card, "Reading guide", guide, -170, -183, 254, 32, 14, Muted);
