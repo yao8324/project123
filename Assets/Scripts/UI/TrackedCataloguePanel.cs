@@ -243,10 +243,12 @@ namespace ArcaneArchive.UI
                     Choice(L("空格","Space"), -152, -98, 460, () => Type(value + " "));
                 }
                 Choice(L("清空","Clear"), 242, -98, 282, () => Type(""));
-                Choice(L("取消","Cancel"), -297, -153, 171, cancel);
-                Choice(chinese ? "ABC  123" : L("馆藏汉字","汉字  /  Chinese"), -58, -153, 270,
-                    () => { first = 0; chinese = !chinese; Render(); }, false, han.Count > 0);
-                Choice(L("检索", "Search"), 240, -153, 285, () => submit(value), true);
+                bool singleLayout = IsEnglish && han.Count == 0;
+                Choice(L("取消","Cancel"), singleLayout ? -195 : -297, -153, singleLayout ? 375 : 171, cancel);
+                if (!singleLayout)
+                    Choice(chinese ? "ABC  123" : L("馆藏汉字","Chinese"), -58, -153, 270,
+                        () => { first = 0; chinese = !chinese; Render(); }, false, han.Count > 0);
+                Choice(L("检索", "Search"), singleLayout ? 195 : 240, -153, singleLayout ? 375 : 285, () => submit(value), true);
                 refresh?.Invoke();
             }
             Render();

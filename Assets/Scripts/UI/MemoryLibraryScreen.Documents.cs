@@ -41,7 +41,7 @@ namespace ArcaneArchive.UI
             for (int i = 0; i < books.Length; i++) keys.Add(BookBody(i));
             void Back() => ShowSearchResults(initial);
             var tools = OpenDocumentControls(L("检索馆藏","Search library"), Symbol.Search,
-                L("用右扳机输入，汉字取自馆藏","Right trigger to type. Chinese from books."), Back);
+                L("用右扳机输入，汉字取自馆藏","Point at a key and press the right trigger."), Back);
             tools.Keyboard(keys, initial, 160, ShowSearchResults, Back);
         }
     }
